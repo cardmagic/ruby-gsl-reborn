@@ -169,11 +169,19 @@ class EigenTest < GSL::TestCase
 
   def _test_eigenvalues_complex(e_val, e_val2, desc, desc2)
     n = e_val.size
+    # GSL's absolute-value sort leaves a conjugate pair unordered, so gen and
+    # genv can return +imag and -imag in opposite order. Break those ties by
+    # real part, then imaginary part, before comparing.
+    order = lambda { |z|
+      [Math.hypot(z.real, z.imag), z.real, z.imag]
+    }
+    left = n.times.map { |i| e_val[i] }.sort_by(&order)
+    right = n.times.map { |i| e_val2[i] }.sort_by(&order)
 
     n.times { |i|
-      assert_rel e_val[i].real, e_val2[i].real, 10 * n * GSL::DBL_EPSILON,
+      assert_rel left[i].real, right[i].real, 10 * n * GSL::DBL_EPSILON,
         "#{desc}, direct eigenvalue(#{i}) real, #{desc2}"
-      assert_rel e_val[i].imag, e_val2[i].imag, 10 * n * GSL::DBL_EPSILON,
+      assert_rel left[i].imag, right[i].imag, 10 * n * GSL::DBL_EPSILON,
         "#{desc}, direct eigenvalue(#{i}) imag, #{desc2}"
     }
   end
@@ -424,12 +432,8 @@ class EigenTest < GSL::TestCase
     e_val = m.eigen_nonsymm.real.sort
     assert_abs e_val[0], 3, 1e-10, 'GSL::Matrix::eigen_nonsymm'
     assert_abs e_val[1], 3, 0, 'GSL::Matrix::eigen_nonsymm'
-    # 2008/Oct/17 YT
-    # This test fails in Darwin9.5.0-gcc4.0.1
-    #   expected: 5
-    #   obtained: 4.99999999999999911
-    #assert_abs e_val[2], 5, 0, 'GSL::Matrix::eigen_nonsymm'
-    assert_abs e_val[2], 4.99999999999999911, 0, 'GSL::Matrix::eigen_nonsymm'
+    # The third eigenvalue is 5. Some GSL builds return 5 - 1 ULP.
+    assert_abs e_val[2], 5, 8 * GSL::DBL_EPSILON, 'GSL::Matrix::eigen_nonsymm'
 
     m = GSL::Matrix[[-3, 1, -1], [-7, 5, -1], [-6, 6, -2]]
     e_val = m.eigen_nonsymm.real.sort
