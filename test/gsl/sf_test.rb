@@ -11,6 +11,16 @@ class SfTest < GSL::TestCase
   TEST_FACTOR = 100.0
   TEST_SIGMA = 1.5
 
+  # M(-10, -20, -100) is a terminating series whose sum is about 4.9303272e7.
+  # GSL through 2.8 returns an underflow (~1.6e-35); GSL 2.9 returns the sum.
+  _gsl_major, _gsl_minor, = GSL::VERSION.split('.').map(&:to_i)
+  HYPERG_1F1_INT_NEG100 =
+    if _gsl_major > 2 || (_gsl_major == 2 && _gsl_minor >= 9)
+      49303272.2624053732
+    else
+      1.64284868563391159e-35
+    end
+
   ERR_INCONS = 'value / expected not consistent within reported error'
 
   def test_mode
@@ -738,7 +748,7 @@ class SfTest < GSL::TestCase
       [:hyperg_1F1_int_e, [-10, -20, -1.0],  0.6025549561148035735, 0],
       # GSL 2.9 / Apple libm differs by about 1.7e-4 on |(a-b)/(a+b)|.
       [:hyperg_1F1_int_e, [-10, -20, -10.0],  0.00357079636732993491, 1.0e-4],
-      [:hyperg_1F1_int_e, [-10, -20, -100.0],  1.64284868563391159e-35, 2],
+      [:hyperg_1F1_int_e, [-10, -20, -100.0], HYPERG_1F1_INT_NEG100, 2],
       [:hyperg_1F1_int_e, [-10, -100, -1.0],  0.90442397250313899, 0],
       [:hyperg_1F1_int_e, [-10, -100, -10.0],  0.35061515251367215, 1],
       [:hyperg_1F1_int_e, [-10, -100, -100.0],  8.19512187960476424e-09, 2],

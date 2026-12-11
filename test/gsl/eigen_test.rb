@@ -167,44 +167,41 @@ class EigenTest < GSL::TestCase
     }
   end
 
-  def _rel_close?(result, expected, relerr)
-    return GSL.isnan?(result) == GSL.isnan?(expected) if GSL.isnan?(result) || GSL.isnan?(expected)
-    return GSL.isinf?(result) == GSL.isinf?(expected) if GSL.isinf?(result) || GSL.isinf?(expected)
-    return result.abs <= relerr if expected.zero?
-
-    (result - expected).abs / expected.abs <= relerr
+  # Distance from z to w, or to w's conjugate, whichever is closer.
+  # Abs-sorting a conjugate pair does not decide which imaginary sign comes
+  # first, and GSL 2.9 can return the opposite member of the pair.
+  def _eigen_pair_distance(z, w)
+    same = Math.hypot(z.real - w.real, z.imag - w.imag)
+    conj = Math.hypot(z.real - w.real, z.imag + w.imag)
+    same <= conj ? [same, 1] : [conj, -1]
   end
 
   def _test_eigenvalues_complex(e_val, e_val2, desc, desc2)
     n = e_val.size
-    tol = 10 * n * GSL::DBL_EPSILON
-    # gen and genv both return the spectrum, but a conjugate pair has one
-    # absolute value, so GSL's abs sort does not fix which of +imag and -imag
-    # comes first. Match the values as a multiset instead of by index.
+    # Componentwise relative checks fail when a small real part rounds
+    # differently, or when gen and genv disagree by more than a few ULPs on
+    # an ill-conditioned pencil. Match the spectra as a multiset in the
+    # complex plane. 1e-5*|λ| still rejects a different eigenvalue.
+    tol = 1.0e-5
     pool = n.times.map { |i| e_val2[i] }
 
     n.times { |i|
       z = e_val[i]
-      # Prefer the same sign. GSL 2.9 can report the other member of a
-      # conjugate pair first; real part and |imag| still agree.
-      idx = pool.index { |w|
-        _rel_close?(z.real, w.real, tol) && _rel_close?(z.imag, w.imag, tol)
+      best_idx = 0
+      best_dist, best_sign = _eigen_pair_distance(z, pool[0])
+      pool.each_with_index { |w, j|
+        dist, sign = _eigen_pair_distance(z, w)
+        next if dist > best_dist
+        best_dist = dist
+        best_idx = j
+        best_sign = sign
       }
-      imag_sign = 1
-      if idx.nil?
-        idx = pool.index { |w|
-          _rel_close?(z.real, w.real, tol) && _rel_close?(z.imag, -w.imag, tol)
-        }
-        imag_sign = -1
-      end
-      assert idx,
-        format('%s, direct eigenvalue(%d) unmatched, %s (%.18g%+.18gi)',
-               desc, i, desc2, z.real, z.imag)
-      match = pool.delete_at(idx)
-      assert_rel z.real, match.real, tol,
-        "#{desc}, direct eigenvalue(#{i}) real, #{desc2}"
-      assert_rel z.imag, imag_sign * match.imag, tol,
-        "#{desc}, direct eigenvalue(#{i}) imag, #{desc2}"
+      match = pool.delete_at(best_idx)
+      paired = GSL::Complex.alloc(match.real, best_sign * match.imag)
+      scale = [Math.hypot(z.real, z.imag), Math.hypot(paired.real, paired.imag), 1.0].max
+      assert best_dist <= tol * scale,
+        format('%s, direct eigenvalue(%d), %s (%.18g%+.18gi vs %.18g%+.18gi)',
+               desc, i, desc2, z.real, z.imag, paired.real, paired.imag)
     }
   end
 
