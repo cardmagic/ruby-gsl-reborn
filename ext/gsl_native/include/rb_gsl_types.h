@@ -20,6 +20,7 @@ extern const rb_data_type_t gsl_vector_view_data_type;
 extern const rb_data_type_t gsl_vector_tmp_data_type;  /* Stack-allocated vectors that must not be freed */
 extern const rb_data_type_t gsl_vector_int_data_type;
 extern const rb_data_type_t gsl_vector_complex_data_type;
+extern const rb_data_type_t gsl_vector_complex_view_data_type;
 
 /* Matrix Types */
 extern const rb_data_type_t gsl_matrix_data_type;
@@ -27,10 +28,13 @@ extern const rb_data_type_t gsl_matrix_view_data_type;
 extern const rb_data_type_t gsl_matrix_tmp_data_type;  /* Stack-allocated matrices that must not be freed */
 extern const rb_data_type_t gsl_matrix_int_data_type;
 extern const rb_data_type_t gsl_matrix_complex_data_type;
+extern const rb_data_type_t gsl_matrix_complex_view_data_type;
 
 /* Block Types */
 extern const rb_data_type_t gsl_block_data_type;
+extern const rb_data_type_t gsl_block_borrowed_data_type;
 extern const rb_data_type_t gsl_block_complex_data_type;
+extern const rb_data_type_t gsl_block_complex_borrowed_data_type;
 extern const rb_data_type_t gsl_block_uchar_data_type;
 
 /* Permutation & Combination */
@@ -40,6 +44,7 @@ extern const rb_data_type_t gsl_multiset_data_type;
 
 /* Complex */
 extern const rb_data_type_t gsl_complex_data_type;
+extern const rb_data_type_t gsl_complex_borrowed_data_type;
 
 /* Random Number Generators */
 extern const rb_data_type_t gsl_rng_data_type;
@@ -128,6 +133,7 @@ extern const rb_data_type_t gsl_odeiv_step_data_type;
 extern const rb_data_type_t gsl_odeiv_control_data_type;
 extern const rb_data_type_t gsl_odeiv_evolve_data_type;
 extern const rb_data_type_t gsl_odeiv_system_data_type;
+extern const rb_data_type_t gsl_odeiv_system_borrowed_data_type;
 
 /* Summation Types */
 extern const rb_data_type_t gsl_sum_levin_u_workspace_data_type;

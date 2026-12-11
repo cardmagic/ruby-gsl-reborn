@@ -98,8 +98,8 @@ static int calc_func(double t, const double y[], double dydt[], void *data)
   dydttmp.vector.data = dydt;
   dydttmp.vector.stride = 1;
   dydttmp.vector.size = dim;
-  vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, &ytmp);
-  vdydt = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, &dydttmp);
+  vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, &ytmp);
+  vdydt = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_tmp_data_type, &dydttmp);
 
   if (NIL_P(params)) /*result =*/ rb_funcall((VALUE) proc, RBGSL_ID_call, 3, rb_float_new(t),
                                              vy, vdydt);
@@ -131,9 +131,9 @@ static int calc_jac(double t, const double y[], double *dfdy, double dfdt[], voi
   dfdttmp.vector.size = dim;
   dfdttmp.vector.stride = 1;
   mv = gsl_matrix_view_array(dfdy, dim, dim);
-  vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, &ytmp);
-  vmjac = TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, &mv);
-  vdfdt = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, &dfdttmp);
+  vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, &ytmp);
+  vmjac = TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_tmp_data_type, &mv);
+  vdfdt = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_tmp_data_type, &dfdttmp);
   if (NIL_P(params)) /*result =*/ rb_funcall((VALUE) proc, RBGSL_ID_call, 4, rb_float_new(t),
                                              vy, vmjac, vdfdt);
   else /*result =*/ rb_funcall((VALUE) proc, RBGSL_ID_call, 5, rb_float_new(t),
@@ -141,8 +141,8 @@ static int calc_jac(double t, const double y[], double *dfdy, double dfdt[], voi
   return GSL_SUCCESS;
 }
 
-static void gsl_odeiv_system_mark(gsl_odeiv_system *sys);
-static void gsl_odeiv_system_mark(gsl_odeiv_system *sys)
+void gsl_odeiv_system_mark(gsl_odeiv_system *sys);
+void gsl_odeiv_system_mark(gsl_odeiv_system *sys)
 {
   rb_gc_mark((VALUE) sys->params);
 }
@@ -765,7 +765,7 @@ static VALUE rb_gsl_odeiv_solver_sys(VALUE obj)
 {
   gsl_odeiv_solver *gos = NULL;
   TypedData_Get_Struct(obj, gsl_odeiv_solver, &gsl_odeiv_solver_data_type, gos);
-  return TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_data_type, gos->sys);
+  return TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys);
 }
 
 static VALUE rb_gsl_odeiv_solver_set_sys(VALUE obj, VALUE ss)
@@ -828,7 +828,7 @@ static VALUE rb_gsl_odeiv_solver_set_params(int argc, VALUE *argv, VALUE obj)
   gsl_odeiv_solver *gos = NULL;
   TypedData_Get_Struct(obj, gsl_odeiv_solver, &gsl_odeiv_solver_data_type, gos);
   rb_gsl_odeiv_system_set_params(argc, argv,
-                                 TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_data_type, gos->sys));
+                                 TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys));
   return obj;
 }
 

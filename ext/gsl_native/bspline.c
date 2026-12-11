@@ -1,6 +1,11 @@
 #include "include/rb_gsl.h"
 #include "gsl/gsl_bspline.h"
 
+/* GSL 2.8 added gsl_bspline_ncontrol. It matches ncoeffs on older releases. */
+#ifndef HAVE_GSL_BSPLINE_NCONTROL
+#define gsl_bspline_ncontrol(w) gsl_bspline_ncoeffs(w)
+#endif
+
 static VALUE cBSWS;
 
 static VALUE rb_gsl_bspline_alloc(VALUE klass, VALUE k, VALUE n)
@@ -47,7 +52,7 @@ static VALUE rb_gsl_bspline_knots(VALUE obj, VALUE b)
     nm_bpts = NM_STORAGE_DENSE(b);
     v = gsl_vector_view_array((double*) nm_bpts->elements, NM_DENSE_COUNT(b));
     gsl_bspline_knots(&v.vector, w);
-    return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, w->knots);    
+    return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);    
   }
 #endif
   
@@ -55,7 +60,7 @@ static VALUE rb_gsl_bspline_knots(VALUE obj, VALUE b)
   CHECK_VECTOR(b);
   TypedData_Get_Struct(b, gsl_vector, &gsl_vector_data_type, bpts);
   gsl_bspline_knots(bpts, w);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, w->knots);    
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);
 }
 static VALUE rb_gsl_bspline_knots_uniform(int argc, VALUE *argv, VALUE obj)
 {
@@ -78,7 +83,7 @@ static VALUE rb_gsl_bspline_knots_uniform(int argc, VALUE *argv, VALUE obj)
   }
   if (argc2 != 2) rb_raise(rb_eArgError, "Wrong number of arguments.");
   gsl_bspline_knots_uniform(NUM2DBL(argv[0]), NUM2DBL(argv[1]), w);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, w->knots);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);
 }
 static VALUE rb_gsl_bspline_eval(int argc, VALUE *argv, VALUE obj)
 {

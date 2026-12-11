@@ -14,6 +14,22 @@
 
 static VALUE cgsl_combination_data;
 
+/* Combination#data returns a permutation-shaped view of the combination
+ * buffer. The struct itself is ALLOC'd, but p->data is owned by the
+ * combination, so GC must free only the struct. The parent type lets
+ * GSL::Permutation methods accept the object.
+ */
+static const rb_data_type_t gsl_combination_data_view_type = {
+    .wrap_struct_name = "GSL::Combination::Data",
+    .function = {
+        .dmark = NULL,
+        .dfree = RUBY_DEFAULT_FREE,
+        .dsize = NULL,
+    },
+    .parent = &gsl_permutation_data_type,
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 static VALUE rb_gsl_combination_new(VALUE klass, VALUE n, VALUE k)
 {
   gsl_combination *c = NULL;
@@ -116,7 +132,7 @@ static VALUE rb_gsl_combination_data(VALUE obj)
   p = ALLOC(gsl_permutation);
   p->size = c->k;
   p->data = c->data;
-  return TypedData_Wrap_Struct(cgsl_combination_data, &gsl_combination_data_type, p);
+  return TypedData_Wrap_Struct(cgsl_combination_data, &gsl_combination_data_view_type, p);
 }
 
 static VALUE rb_gsl_combination_valid(VALUE obj)

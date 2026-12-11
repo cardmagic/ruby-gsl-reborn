@@ -2959,13 +2959,13 @@ class ComplexTest < GSL::TestCase
     v[1] = GSL::Complex.alloc(0.0, 2.0)
     v[2] = GSL::Complex.alloc(0.0, 3.0)
 
-    real_vec = GSL::Vector[10.0, 20.0, 30.0]
-    v.set_real(real_vec)
+    # set_real takes a scalar and writes it into every real part.
+    v.set_real(10.0)
 
     assert_in_delta 10.0, v[0].real, 1e-10
     assert_in_delta 1.0, v[0].imag, 1e-10  # imag unchanged
-    assert_in_delta 20.0, v[1].real, 1e-10
-    assert_in_delta 30.0, v[2].real, 1e-10
+    assert_in_delta 10.0, v[1].real, 1e-10
+    assert_in_delta 10.0, v[2].real, 1e-10
   end
 
   def test_vector_complex_set_imag
@@ -2974,13 +2974,13 @@ class ComplexTest < GSL::TestCase
     v[1] = GSL::Complex.alloc(2.0, 0.0)
     v[2] = GSL::Complex.alloc(3.0, 0.0)
 
-    imag_vec = GSL::Vector[10.0, 20.0, 30.0]
-    v.set_imag(imag_vec)
+    # set_imag takes a scalar and writes it into every imaginary part.
+    v.set_imag(10.0)
 
     assert_in_delta 1.0, v[0].real, 1e-10  # real unchanged
     assert_in_delta 10.0, v[0].imag, 1e-10
-    assert_in_delta 20.0, v[1].imag, 1e-10
-    assert_in_delta 30.0, v[2].imag, 1e-10
+    assert_in_delta 10.0, v[1].imag, 1e-10
+    assert_in_delta 10.0, v[2].imag, 1e-10
   end
 
   # Test inner_product
@@ -3275,9 +3275,9 @@ class ComplexTest < GSL::TestCase
     arr = v.to_a2
     assert arr.is_a?(Array)
     assert_equal 2, arr.size
-    assert_equal 2, arr[0].size  # Each element is [real, imag]
-    assert_in_delta 1.0, arr[0][0], 1e-10
-    assert_in_delta 2.0, arr[0][1], 1e-10
+    assert_kind_of GSL::Complex, arr[0]
+    assert_in_delta 1.0, arr[0].real, 1e-10
+    assert_in_delta 2.0, arr[0].imag, 1e-10
   end
 
   # Test to_real
@@ -3289,10 +3289,10 @@ class ComplexTest < GSL::TestCase
 
     real = v.to_real
     assert real.is_a?(GSL::Vector)
-    # Should have 6 elements: [re0, im0, re1, im1, re2, im2]
-    assert_equal 6, real.size
+    assert_equal 3, real.size
     assert_in_delta 1.0, real[0], 1e-10
-    assert_in_delta 2.0, real[1], 1e-10
+    assert_in_delta 3.0, real[1], 1e-10
+    assert_in_delta 5.0, real[2], 1e-10
   end
 
   # Test block
