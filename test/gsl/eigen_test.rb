@@ -167,21 +167,34 @@ class EigenTest < GSL::TestCase
     }
   end
 
+  def _rel_close?(result, expected, relerr)
+    return GSL.isnan?(result) == GSL.isnan?(expected) if GSL.isnan?(result) || GSL.isnan?(expected)
+    return GSL.isinf?(result) == GSL.isinf?(expected) if GSL.isinf?(result) || GSL.isinf?(expected)
+    return result.abs <= relerr if expected.zero?
+
+    (result - expected).abs / expected.abs <= relerr
+  end
+
   def _test_eigenvalues_complex(e_val, e_val2, desc, desc2)
     n = e_val.size
-    # GSL's absolute-value sort leaves a conjugate pair unordered, so gen and
-    # genv can return +imag and -imag in opposite order. Break those ties by
-    # real part, then imaginary part, before comparing.
-    order = lambda { |z|
-      [Math.hypot(z.real, z.imag), z.real, z.imag]
-    }
-    left = n.times.map { |i| e_val[i] }.sort_by(&order)
-    right = n.times.map { |i| e_val2[i] }.sort_by(&order)
+    tol = 10 * n * GSL::DBL_EPSILON
+    # gen and genv both return the spectrum, but a conjugate pair has one
+    # absolute value, so GSL's abs sort does not fix which of +imag and -imag
+    # comes first. Match the values as a multiset instead of by index.
+    pool = n.times.map { |i| e_val2[i] }
 
     n.times { |i|
-      assert_rel left[i].real, right[i].real, 10 * n * GSL::DBL_EPSILON,
+      z = e_val[i]
+      idx = pool.index { |w|
+        _rel_close?(z.real, w.real, tol) && _rel_close?(z.imag, w.imag, tol)
+      }
+      assert idx,
+        format('%s, direct eigenvalue(%d) unmatched, %s (%.18g%+.18gi)',
+               desc, i, desc2, z.real, z.imag)
+      match = pool.delete_at(idx)
+      assert_rel z.real, match.real, tol,
         "#{desc}, direct eigenvalue(#{i}) real, #{desc2}"
-      assert_rel left[i].imag, right[i].imag, 10 * n * GSL::DBL_EPSILON,
+      assert_rel z.imag, match.imag, tol,
         "#{desc}, direct eigenvalue(#{i}) imag, #{desc2}"
     }
   end
