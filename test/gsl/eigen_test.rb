@@ -185,16 +185,25 @@ class EigenTest < GSL::TestCase
 
     n.times { |i|
       z = e_val[i]
+      # Prefer the same sign. GSL 2.9 can report the other member of a
+      # conjugate pair first; real part and |imag| still agree.
       idx = pool.index { |w|
         _rel_close?(z.real, w.real, tol) && _rel_close?(z.imag, w.imag, tol)
       }
+      imag_sign = 1
+      if idx.nil?
+        idx = pool.index { |w|
+          _rel_close?(z.real, w.real, tol) && _rel_close?(z.imag, -w.imag, tol)
+        }
+        imag_sign = -1
+      end
       assert idx,
         format('%s, direct eigenvalue(%d) unmatched, %s (%.18g%+.18gi)',
                desc, i, desc2, z.real, z.imag)
       match = pool.delete_at(idx)
       assert_rel z.real, match.real, tol,
         "#{desc}, direct eigenvalue(#{i}) real, #{desc2}"
-      assert_rel z.imag, match.imag, tol,
+      assert_rel z.imag, imag_sign * match.imag, tol,
         "#{desc}, direct eigenvalue(#{i}) imag, #{desc2}"
     }
   end
