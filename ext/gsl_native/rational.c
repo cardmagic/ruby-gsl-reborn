@@ -27,7 +27,7 @@ static const rb_data_type_t gsl_rational_data_type = {
     },
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
-gsl_rational* gsl_rational_alloc()
+gsl_rational* gsl_rational_alloc(void)
 {
   gsl_rational *r = NULL;
   r = ALLOC(gsl_rational);

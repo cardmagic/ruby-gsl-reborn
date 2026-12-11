@@ -118,7 +118,7 @@ void make_graphcommand(char *command, VALUE hash)
 }
 
 static void gsl_graph_init(gsl_graph *g);
-gsl_graph* gsl_graph_new()
+gsl_graph* gsl_graph_new(void)
 {
   gsl_graph *g = NULL;
   g = ALLOC(gsl_graph);

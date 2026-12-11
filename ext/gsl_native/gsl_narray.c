@@ -547,7 +547,7 @@ gsl_matrix_int_view* na_to_gm_int_view(VALUE nna)
   if(NA_TYPE(nna) != NA_LINT)
     rb_raise(rb_eTypeError, "GSL::Matrix::Int::View requires NArray be LINT");
   GetNArray(nna, na);
-  m = rb_gsl_matrix_int_view_alloc(na->shape[1], na->shape[0]);
+  m = rb_gsl_matrix_int_view_alloc();
   ary2 = na_change_type(nna, NA_LINT);
   m->matrix.data = NA_PTR_TYPE(ary2,int*);
   m->matrix.size1 = na->shape[1];

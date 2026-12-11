@@ -711,7 +711,7 @@ static VALUE rb_gsl_matrix_complex_fscanf(VALUE obj, VALUE io)
   return INT2FIX(status);
 }
 
-gsl_matrix_complex_view* gsl_matrix_complex_view_alloc()
+gsl_matrix_complex_view* gsl_matrix_complex_view_alloc(void)
 {
   gsl_matrix_complex_view *vv = NULL;
   vv = ALLOC(gsl_matrix_complex_view);

@@ -65,13 +65,13 @@ extern VALUE mgsl_narray;
 
 extern VALUE mDirac;
 
-gsl_matrix_view* gsl_matrix_view_alloc();
+gsl_matrix_view* gsl_matrix_view_alloc(void);
 void gsl_matrix_view_free(gsl_matrix_view * mv);
-gsl_vector_view* gsl_vector_view_alloc();
+gsl_vector_view* gsl_vector_view_alloc(void);
 void gsl_vector_view_free(gsl_vector_view * v);
-gsl_vector_complex_view* gsl_vector_complex_view_alloc();
+gsl_vector_complex_view* gsl_vector_complex_view_alloc(void);
 void gsl_vector_complex_view_free(gsl_vector_view * vv);
-gsl_matrix_complex_view* gsl_matrix_complex_view_alloc();
+gsl_matrix_complex_view* gsl_matrix_complex_view_alloc(void);
 void gsl_matrix_complex_view_free(gsl_matrix_view * vv);
 
 VALUE rb_gsl_vector_new(int argc, VALUE *argv, VALUE klass);
@@ -146,11 +146,11 @@ void Init_gsl_matrix_int(VALUE module);
 
 VALUE rb_gsl_range2ary(VALUE obj);
 
-void Init_gsl_vector_int();
+void Init_gsl_vector_int(VALUE module);
 gsl_vector_int_view* rb_gsl_vector_int_view_alloc(size_t n);
 void rb_gsl_vector_int_view_free(gsl_vector_int_view *v);
 gsl_vector_int* make_vector_int_clone(const gsl_vector_int *v);
-gsl_matrix_int_view* rb_gsl_matrix_int_view_alloc();
+gsl_matrix_int_view* rb_gsl_matrix_int_view_alloc(void);
 void rb_gsl_matrix_int_view_free(gsl_matrix_int_view *v);
 VALUE rb_gsl_matrix_to_i(VALUE obj);
 VALUE rb_gsl_matrix_int_to_f(VALUE obj);

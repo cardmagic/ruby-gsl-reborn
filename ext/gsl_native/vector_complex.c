@@ -680,7 +680,7 @@ static VALUE rb_gsl_vector_complex_to_a2(VALUE obj)
   return ary;
 }
 
-gsl_vector_complex_view* gsl_vector_complex_view_alloc()
+gsl_vector_complex_view* gsl_vector_complex_view_alloc(void)
 {
   gsl_vector_complex_view *vv = NULL;
   vv = ALLOC(gsl_vector_complex_view);

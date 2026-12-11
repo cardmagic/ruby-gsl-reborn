@@ -641,7 +641,7 @@ static VALUE rb_gsl_histogram2d_xrange(VALUE obj)
   gsl_histogram2d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_histogram2d, &gsl_histogram2d_data_type, h);
-  v = gsl_vector_view_alloc(h->nx);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->xrange;
   v->vector.size = h->nx + 1;
   v->vector.stride = 1;
@@ -653,7 +653,7 @@ static VALUE rb_gsl_histogram2d_yrange(VALUE obj)
   gsl_histogram2d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_histogram2d, &gsl_histogram2d_data_type, h);
-  v = gsl_vector_view_alloc(h->ny);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->yrange;
   v->vector.size = h->ny + 1;
   v->vector.stride = 1;
@@ -665,7 +665,7 @@ static VALUE rb_gsl_histogram2d_bin(VALUE obj)
   gsl_histogram2d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_histogram2d, &gsl_histogram2d_data_type, h);
-  v = gsl_vector_view_alloc(h->nx*h->ny);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->bin;
   v->vector.size = h->nx*h->ny;
   v->vector.stride = 1;

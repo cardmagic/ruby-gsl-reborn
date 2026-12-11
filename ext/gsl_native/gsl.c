@@ -62,7 +62,7 @@ static VALUE rb_gsl_not_implemeted(VALUE obj)
   return Qnil;
 }
 
-void Init_gsl_native()
+void Init_gsl_native(void)
 {
   VALUE mgsl;
 

@@ -444,7 +444,7 @@ void rb_gsl_vector_int_view_free(gsl_vector_int_view *v)
   free((gsl_vector_int_view *) v);
 }
 
-gsl_matrix_view* rb_gsl_matrix_view_alloc()
+gsl_matrix_view* rb_gsl_matrix_view_alloc(void)
 {
   gsl_matrix_view *mv = NULL;
   mv = ALLOC(gsl_matrix_view);
@@ -457,7 +457,7 @@ void rb_gsl_matrix_view_free(gsl_matrix_view * mv)
   free((gsl_matrix_view *) mv);
 }
 
-gsl_matrix_int_view* rb_gsl_matrix_int_view_alloc()
+gsl_matrix_int_view* rb_gsl_matrix_int_view_alloc(void)
 {
   gsl_matrix_int_view *mv = NULL;
   mv = ALLOC(gsl_matrix_int_view);

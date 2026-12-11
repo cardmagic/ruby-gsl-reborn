@@ -121,7 +121,7 @@ static VALUE rb_gsl_histogram3d_xrange(VALUE obj)
   mygsl_histogram3d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  v = gsl_vector_view_alloc(h->nx);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->xrange;
   v->vector.size = h->nx + 1;
   v->vector.stride = 1;
@@ -133,7 +133,7 @@ static VALUE rb_gsl_histogram3d_yrange(VALUE obj)
   mygsl_histogram3d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  v = gsl_vector_view_alloc(h->ny);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->yrange;
   v->vector.size = h->ny + 1;
   v->vector.stride = 1;
@@ -145,7 +145,7 @@ static VALUE rb_gsl_histogram3d_zrange(VALUE obj)
   mygsl_histogram3d *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  v = gsl_vector_view_alloc(h->nz);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->zrange;
   v->vector.size = h->nz + 1;
   v->vector.stride = 1;
@@ -158,7 +158,7 @@ static VALUE rb_gsl_histogram3d_bin(VALUE obj)
   size_t n = h->nx*h->ny*h->nz;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  v = gsl_vector_view_alloc(n);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->bin;
   v->vector.size = n;
   v->vector.stride = 1;

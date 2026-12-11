@@ -330,7 +330,7 @@ VALUE rb_gsl_range_to_gv(VALUE obj)
   for (i = 0; i < n; i++) gsl_vector_set(v, i, beg + (int)i);
   return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
-gsl_vector_view* gsl_vector_view_alloc()
+gsl_vector_view* gsl_vector_view_alloc(void)
 {
   gsl_vector_view *vv = NULL;
   vv = ALLOC(gsl_vector_view);

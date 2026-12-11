@@ -22,7 +22,7 @@ typedef struct ___gsl_rational
   gsl_poly *pden;
 } gsl_rational;
 
-gsl_rational* gsl_rational_alloc();
+gsl_rational* gsl_rational_alloc(void);
 gsl_rational* gsl_rational_new(const gsl_poly *num, const gsl_poly *den);
 gsl_rational* gsl_rational_new2(const gsl_poly *num, const gsl_poly *den);
 void gsl_rational_free(gsl_rational *r);

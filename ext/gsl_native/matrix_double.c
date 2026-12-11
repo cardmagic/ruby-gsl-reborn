@@ -289,7 +289,7 @@ static VALUE rb_gsl_matrix_to_complex(VALUE obj)
   return TypedData_Wrap_Struct(cgsl_matrix_complex, &gsl_matrix_complex_data_type, cm);
 }
 
-gsl_matrix_view* gsl_matrix_view_alloc()
+gsl_matrix_view* gsl_matrix_view_alloc(void)
 {
   gsl_matrix_view *mv = NULL;
   mv = ALLOC(gsl_matrix_view);
