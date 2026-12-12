@@ -10,6 +10,7 @@
 */
 #ifdef GSL_2_0_LATER
 #include "include/rb_gsl_interp2d.h"
+#include "include/rb_gsl_common.h"
 
 VALUE cgsl_interp2d_accel; /* this is used also in spline2d.c */
 extern VALUE cgsl_vector, cgsl_matrix;
@@ -191,6 +192,32 @@ static VALUE rb_gsl_interp2d_eval(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr
   return rb_gsl_interp_evaluate(self, xarr, yarr, zarr, xx, yy, gsl_interp2d_eval);
 }
 
+#ifdef GSL_2_6_LATER
+static double rb_interp2d_eval_extrap_e(const gsl_interp2d *interp,
+  const double xa[], const double ya[], const double za[],
+  const double x, const double y, gsl_interp_accel *xacc, gsl_interp_accel *yacc)
+{
+  double z = 0.0;
+  int status = gsl_interp2d_eval_extrap_e(interp, xa, ya, za, x, y, xacc, yacc, &z);
+
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_interp2d_eval_extrap_e", __FILE__, __LINE__, status);
+  return z;
+}
+
+static VALUE rb_gsl_interp2d_eval_extrap(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr,
+  VALUE xx, VALUE yy)
+{
+  return rb_gsl_interp_evaluate(self, xarr, yarr, zarr, xx, yy, gsl_interp2d_eval_extrap);
+}
+
+static VALUE rb_gsl_interp2d_eval_extrap_e(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr,
+  VALUE xx, VALUE yy)
+{
+  return rb_gsl_interp_evaluate(self, xarr, yarr, zarr, xx, yy, rb_interp2d_eval_extrap_e);
+}
+#endif
+
 /*
   Function that is called by the Ruby GC for cleaning up this structure.
 */
@@ -285,6 +312,10 @@ void Init_gsl_interp2d(VALUE module)
 
   rb_define_method(cgsl_interp2d, "init", rb_gsl_interp2d_init, 3);
   rb_define_method(cgsl_interp2d, "eval", rb_gsl_interp2d_eval, 5);
+#ifdef GSL_2_6_LATER
+  rb_define_method(cgsl_interp2d, "eval_extrap", rb_gsl_interp2d_eval_extrap, 5);
+  rb_define_method(cgsl_interp2d, "eval_extrap_e", rb_gsl_interp2d_eval_extrap_e, 5);
+#endif
   rb_define_method(cgsl_interp2d, "info", rb_gsl_interp2d_info, 0);
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.
+- Add `GSL::Interp2d#eval_extrap` and `#eval_extrap_e` for GSL 2.6, and `GSL::Spline2d#eval_extrap` and `#eval_extrap_e` for GSL 2.7.
+- Add `GSL::Integration::Fixed` (GSL 2.4), `GSL::Integration::Romberg` (GSL 2.5), and `GSL::Integration::Lebedev` (GSL 2.8).
+- Add GSL 2.9 `GSL::Deriv` adaptive, fixed, directional, gradient, and Jacobian methods. `GSL::Deriv.central`, `forward`, and `backward` are unchanged.
+- Add the GSL 2.9 `GSL::Root::FSolver::APS` selector for `gsl_root_fsolver_aps`.
+
 ## 2.2.0
 
 - Forked from [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) and published as the `ruby-gsl-reborn` gem.

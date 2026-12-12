@@ -55,6 +55,11 @@ class GSL::TestCase < Test::Unit::TestCase
     assert(result == expected, '%s (%d observed vs %d expected)' % [desc, result, expected])
   end
 
+  def gsl_version_at_least?(major, minor)
+    maj, min, = GSL::GSL_VERSION.split('.').map(&:to_i)
+    maj > major || (maj == major && min >= minor)
+  end
+
   def assert_tol(a, b, msg)
     assert((a - b).abs < (self.class::EPSREL * GSL.MIN(a.abs, b.abs) + self.class::EPSABS), msg)
   end

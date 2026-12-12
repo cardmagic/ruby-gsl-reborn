@@ -171,6 +171,10 @@ static VALUE rb_gsl_deriv_backward(int argc, VALUE *argv, VALUE obj)
   return rb_gsl_deriv_eval(ff, xx, hh, gsl_deriv_backward);
 }
 
+#ifdef GSL_2_9_LATER
+void Init_gsl_deriv_adaptive(VALUE mgsl_deriv);
+#endif
+
 void Init_gsl_deriv(VALUE module)
 {
   VALUE mgsl_deriv;
@@ -184,4 +188,8 @@ void Init_gsl_deriv(VALUE module)
   rb_define_singleton_method(mgsl_deriv, "central", rb_gsl_deriv_central, -1);
   rb_define_singleton_method(mgsl_deriv, "forward", rb_gsl_deriv_forward, -1);
   rb_define_singleton_method(mgsl_deriv, "backward", rb_gsl_deriv_backward, -1);
+
+#ifdef GSL_2_9_LATER
+  Init_gsl_deriv_adaptive(mgsl_deriv);
+#endif
 }
