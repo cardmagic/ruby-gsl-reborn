@@ -11,14 +11,24 @@ class SfTest < GSL::TestCase
   TEST_FACTOR = 100.0
   TEST_SIGMA = 1.5
 
-  # M(-10, -20, -100) is a terminating series whose sum is about 4.9303272e7.
-  # GSL through 2.8 returns an underflow (~1.6e-35); GSL 2.9 returns the sum.
-  _gsl_major, _gsl_minor, = GSL::VERSION.split('.').map(&:to_i)
+  # GSL 2.9 evaluates these terminating 1F1 series. Earlier releases
+  # return a much smaller value for the same arguments.
+  def self.gsl_version_at_least?(major, minor)
+    maj, min, = GSL::VERSION.split('.').map(&:to_i)
+    maj > major || (maj == major && min >= minor)
+  end
+
   HYPERG_1F1_INT_NEG100 =
-    if _gsl_major > 2 || (_gsl_major == 2 && _gsl_minor >= 9)
+    if gsl_version_at_least?(2, 9)
       49303272.2624053732
     else
       1.64284868563391159e-35
+    end
+  HYPERG_1F1_INT_M10_M100_M100 =
+    if gsl_version_at_least?(2, 9)
+      4.41482502054033638e-07
+    else
+      8.19512187960476424e-09
     end
 
   ERR_INCONS = 'value / expected not consistent within reported error'
@@ -751,7 +761,7 @@ class SfTest < GSL::TestCase
       [:hyperg_1F1_int_e, [-10, -20, -100.0], HYPERG_1F1_INT_NEG100, 2],
       [:hyperg_1F1_int_e, [-10, -100, -1.0],  0.90442397250313899, 0],
       [:hyperg_1F1_int_e, [-10, -100, -10.0],  0.35061515251367215, 1],
-      [:hyperg_1F1_int_e, [-10, -100, -100.0],  8.19512187960476424e-09, 2],
+      [:hyperg_1F1_int_e, [-10, -100, -100.0], HYPERG_1F1_INT_M10_M100_M100, 2],
       [:hyperg_1F1_int_e, [-100, -200, -1.0],  0.6061497939628952629, 0],
       [:hyperg_1F1_int_e, [-100, -200, -10.0],  0.0063278543908877674, 1],
       [:hyperg_1F1_int_e, [-100, -200, -100.0],  4.34111795007336552e-25, 2],
