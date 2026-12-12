@@ -91,11 +91,12 @@ static VALUE rb_gsl_blas_dgemm(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_blas_zgemm(int argc, VALUE *argv, VALUE obj)
 {
   gsl_matrix_complex *A = NULL, *B = NULL, *C = NULL;
-  gsl_complex *pa = NULL, *pb = NULL;
+  /* Default alpha = 1 and beta = 0. pa and pb alias these stack values. */
+  gsl_complex alpha, beta, *pa = &alpha, *pb = &beta;
   CBLAS_TRANSPOSE_t TransA, TransB;
   int flag = 0;
-  (*pa).dat[0] = 1.0; (*pa).dat[1] = 0.0;
-  (*pb).dat[0] = 0.0; (*pb).dat[1] = 0.0;
+  alpha = gsl_complex_rect(1.0, 0.0);
+  beta = gsl_complex_rect(0.0, 0.0);
   switch (argc) {
   case 2:
     CHECK_MATRIX_COMPLEX(argv[0]);
