@@ -13,6 +13,52 @@
 #include "include/rb_gsl_histogram.h"
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
+
+size_t
+rb_gsl_size_from_value(VALUE n)
+{
+  long v;
+
+  v = NUM2LONG(n);
+  if (v < 0)
+    rb_raise(rb_eRangeError, "size must be non-negative");
+  if (v > INT_MAX)
+    rb_raise(rb_eRangeError, "size %ld is too large", v);
+  return (size_t)v;
+}
+
+size_t
+rb_gsl_check_index(VALUE idx, size_t length)
+{
+  long i;
+  unsigned long mag;
+
+  /* NUM2LONG calls to_int once. Later bounds checks use this value. */
+  i = NUM2LONG(idx);
+  if (i < 0) {
+    if (i == LONG_MIN)
+      mag = (unsigned long)LONG_MAX + 1UL;
+    else
+      mag = (unsigned long)(-i);
+    if (mag > length || (length - mag) > (size_t)LONG_MAX)
+      rb_raise(rb_eRangeError, "index %ld outside length %lu",
+               i, (unsigned long)length);
+    i = (long)(length - mag);
+  }
+  if (i < 0 || (unsigned long)i >= length)
+    rb_raise(rb_eRangeError, "index %ld outside length %lu",
+             i, (unsigned long)length);
+  return (size_t)i;
+}
+
+size_t
+rb_gsl_mul_size(size_t a, size_t b)
+{
+  if (a != 0 && b > SIZE_MAX / a)
+    rb_raise(rb_eRangeError, "dimension product is too large");
+  return a * b;
+}
 
 FILE* rb_gsl_open_writefile(VALUE io, int *flag)
 {

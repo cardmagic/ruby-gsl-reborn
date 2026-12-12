@@ -12,9 +12,49 @@
 #include "include/rb_gsl_histogram.h"
 #include "include/rb_gsl_common.h"
 #include "include/rb_gsl_array.h"
+#include <limits.h>
 
 static VALUE cgsl_histogram3d;
 static VALUE cgsl_histogram3d_view;
+
+static size_t
+hist3d_bins_from_edges(size_t nedges)
+{
+  if (nedges < 2)
+    rb_raise(rb_eRangeError, "histogram range must contain at least two edges");
+  return nedges - 1;
+}
+
+static void
+hist3d_validate_span(VALUE first, int have_last, VALUE last, size_t length,
+                     size_t *start, size_t *end)
+{
+  long s = NUM2LONG(first);
+  long e = have_last ? NUM2LONG(last) : (long)length;
+
+  if (s < 0) {
+    unsigned long mag = (s == LONG_MIN) ? (unsigned long)LONG_MAX + 1UL
+                                         : (unsigned long)(-s);
+    if (mag > length)
+      rb_raise(rb_eRangeError, "projection start is outside the histogram");
+    s = (long)(length - mag);
+  }
+  if (have_last && e < 0) {
+    unsigned long mag = (e == LONG_MIN) ? (unsigned long)LONG_MAX + 1UL
+                                         : (unsigned long)(-e);
+    if (mag > length)
+      rb_raise(rb_eRangeError, "projection end is outside the histogram");
+    e = (long)(length - mag);
+  }
+  if (s < 0 || (size_t)s > length || e < 0)
+    rb_raise(rb_eRangeError, "projection range is outside the histogram");
+  if (!have_last)
+    e = (long)length;
+  else if ((size_t)e > length)
+    e = (long)length;
+  *start = (size_t)s;
+  *end = (size_t)e;
+}
 
 static VALUE rb_gsl_histogram3d_new(int argc, VALUE *argv, VALUE klass)
 {
@@ -26,13 +66,16 @@ static VALUE rb_gsl_histogram3d_new(int argc, VALUE *argv, VALUE klass)
   case 3:
     if (TYPE(argv[0]) == T_FIXNUM
         && TYPE(argv[1]) == T_FIXNUM && TYPE(argv[2]) == T_FIXNUM) {
-      h = mygsl_histogram3d_alloc(FIX2INT(argv[0]),
-                                  FIX2INT(argv[1]), FIX2INT(argv[2]));
+      h = mygsl_histogram3d_alloc(rb_gsl_size_from_value(argv[0]),
+                                  rb_gsl_size_from_value(argv[1]),
+                                  rb_gsl_size_from_value(argv[2]));
     } else if (VECTOR_P(argv[0]) && VECTOR_P(argv[1]) && VECTOR_P(argv[2])) {
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, xrange);
       TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, yrange);
       TypedData_Get_Struct(argv[2], gsl_vector, &gsl_vector_data_type, zrange);
-      h = mygsl_histogram3d_alloc(xrange->size-1, yrange->size-1, zrange->size-1);
+      h = mygsl_histogram3d_alloc(hist3d_bins_from_edges(xrange->size),
+                                  hist3d_bins_from_edges(yrange->size),
+                                  hist3d_bins_from_edges(zrange->size));
       mygsl_histogram3d_set_ranges(h, xrange->data, xrange->size,
                                    yrange->data, yrange->size,
                                    zrange->data, zrange->size);
@@ -41,7 +84,9 @@ static VALUE rb_gsl_histogram3d_new(int argc, VALUE *argv, VALUE klass)
       xrange = make_cvector_from_rarray(argv[0]);
       yrange = make_cvector_from_rarray(argv[1]);
       zrange = make_cvector_from_rarray(argv[2]);
-      h = mygsl_histogram3d_alloc(xrange->size-1, yrange->size-1, zrange->size-1);
+      h = mygsl_histogram3d_alloc(hist3d_bins_from_edges(xrange->size),
+                                  hist3d_bins_from_edges(yrange->size),
+                                  hist3d_bins_from_edges(zrange->size));
       mygsl_histogram3d_set_ranges(h, xrange->data, xrange->size,
                                    yrange->data, yrange->size,
                                    zrange->data, zrange->size);
@@ -56,7 +101,9 @@ static VALUE rb_gsl_histogram3d_new(int argc, VALUE *argv, VALUE klass)
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[2]); CHECK_FIXNUM(argv[4]);
     Check_Type(argv[1], T_ARRAY); Check_Type(argv[3], T_ARRAY);
     Check_Type(argv[5], T_ARRAY);
-    nx = FIX2INT(argv[0]); ny = FIX2INT(argv[2]); nz = FIX2INT(argv[4]);
+    nx = rb_gsl_size_from_value(argv[0]);
+    ny = rb_gsl_size_from_value(argv[2]);
+    nz = rb_gsl_size_from_value(argv[4]);
     xmin = NUM2DBL(rb_ary_entry(argv[1], 0));
     xmax = NUM2DBL(rb_ary_entry(argv[1], 1));
     ymin = NUM2DBL(rb_ary_entry(argv[3], 0));
@@ -68,7 +115,9 @@ static VALUE rb_gsl_histogram3d_new(int argc, VALUE *argv, VALUE klass)
     break;
   case 9:
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[3]); CHECK_FIXNUM(argv[6]);
-    nx = FIX2INT(argv[0]); ny = FIX2INT(argv[3]); nz = FIX2INT(argv[6]);
+    nx = rb_gsl_size_from_value(argv[0]);
+    ny = rb_gsl_size_from_value(argv[3]);
+    nz = rb_gsl_size_from_value(argv[6]);
     xmin = NUM2DBL(argv[1]);    xmax = NUM2DBL(argv[2]);
     ymin = NUM2DBL(argv[4]);    ymax = NUM2DBL(argv[5]);
     zmin = NUM2DBL(argv[7]);    zmax = NUM2DBL(argv[8]);
@@ -165,6 +214,17 @@ static VALUE rb_gsl_histogram3d_bin(VALUE obj)
   return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
 }
 
+static size_t
+hist3d_index_offset(size_t i, size_t ny, size_t nz, size_t j)
+{
+  size_t plane = rb_gsl_mul_size(ny, nz);
+  size_t base = rb_gsl_mul_size(i, plane);
+  size_t col = rb_gsl_mul_size(j, nz);
+  if (col > SIZE_MAX - base)
+    rb_raise(rb_eRangeError, "histogram index is too large");
+  return base + col;
+}
+
 static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
 {
   mygsl_histogram3d *h = NULL;
@@ -176,41 +236,40 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
   case 1:
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
-      i = FIX2INT(argv[0]);
+      i = rb_gsl_check_index(argv[0], h->nx);
       h2 = ALLOC(mygsl_histogram3d_view);
       h2->h.nx = h->ny;
       h2->h.ny = h->nz;
       h2->h.xrange = h->yrange;
       h2->h.yrange = h->zrange;
-      h2->h.bin = h->bin + i*h->ny*h->nz;
+      h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
       return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
       break;
     case T_ARRAY:
-      //      switch (RARRAY(argv[0])->len) {
       switch (RARRAY_LEN(argv[0])) {
       case 1:
-        i = FIX2INT(rb_ary_entry(argv[0], 0));
+        i = rb_gsl_check_index(rb_ary_entry(argv[0], 0), h->nx);
         h2 = ALLOC(mygsl_histogram3d_view);
         h2->h.nx = h->ny;
         h2->h.ny = h->nz;
         h2->h.xrange = h->yrange;
         h2->h.yrange = h->zrange;
-        h2->h.bin = h->bin + i*h->ny*h->nz;
+        h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
         return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
         break;
       case 2:
-        i = FIX2INT(rb_ary_entry(argv[0], 0));
-        j = FIX2INT(rb_ary_entry(argv[0], 1));
+        i = rb_gsl_check_index(rb_ary_entry(argv[0], 0), h->nx);
+        j = rb_gsl_check_index(rb_ary_entry(argv[0], 1), h->ny);
         h1 = ALLOC(mygsl_histogram2d_view);
         h1->h.n = h->nz;
         h1->h.range = h->zrange;
-        h1->h.bin = h->bin + i*h->ny*h->nz + j*h->nz;
+        h1->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, j);
         return TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1);
         break;
       case 3:
-        i = FIX2INT(rb_ary_entry(argv[0], 0));
-        j = FIX2INT(rb_ary_entry(argv[0], 1));
-        k = FIX2INT(rb_ary_entry(argv[0], 2));
+        i = rb_gsl_check_index(rb_ary_entry(argv[0], 0), h->nx);
+        j = rb_gsl_check_index(rb_ary_entry(argv[0], 1), h->ny);
+        k = rb_gsl_check_index(rb_ary_entry(argv[0], 2), h->nz);
         /* do the last line of this function */
         break;
       default:
@@ -218,23 +277,34 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
       }
       break;
     default:
+      if (rb_gsl_index_p(argv[0])) {
+        i = rb_gsl_check_index(argv[0], h->nx);
+        h2 = ALLOC(mygsl_histogram3d_view);
+        h2->h.nx = h->ny;
+        h2->h.ny = h->nz;
+        h2->h.xrange = h->yrange;
+        h2->h.yrange = h->zrange;
+        h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
+        return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
+      }
       rb_raise(rb_eTypeError, "wrong argument type %s (Fixnum or Array expected)",
                rb_class2name(CLASS_OF(argv[0])));
       break;
     }
     break;
   case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    i = FIX2INT(argv[0]); j = FIX2INT(argv[1]);
+    i = rb_gsl_check_index(argv[0], h->nx);
+    j = rb_gsl_check_index(argv[1], h->ny);
     h1 = ALLOC(mygsl_histogram2d_view);
     h1->h.n = h->nz;
     h1->h.range = h->zrange;
-    h1->h.bin = h->bin + i*h->ny*h->nz + j*h->nz;
+    h1->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, j);
     return TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1);
     break;
   case 3:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]); CHECK_FIXNUM(argv[2]);
-    i = FIX2INT(argv[0]); j = FIX2INT(argv[1]); k = FIX2INT(argv[2]);
+    i = rb_gsl_check_index(argv[0], h->nx);
+    j = rb_gsl_check_index(argv[1], h->ny);
+    k = rb_gsl_check_index(argv[2], h->nz);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arugments");
@@ -435,12 +505,10 @@ static VALUE rb_gsl_histogram3d_xyproject(int argc, VALUE *argv, VALUE obj)
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h3);
   switch (argc) {
   case 2:
-    kstart = (size_t) FIX2INT(argv[0]);
-    kend = (size_t) FIX2INT(argv[1]);
+    hist3d_validate_span(argv[0], 1, argv[1], h3->nz, &kstart, &kend);
     break;
   case 1:
-    kstart = (size_t) FIX2INT(argv[0]);
-    kend = h3->nz;
+    hist3d_validate_span(argv[0], 0, Qnil, h3->nz, &kstart, &kend);
     break;
   case 0:
     kend = h3->nz;
@@ -461,12 +529,10 @@ static VALUE rb_gsl_histogram3d_xzproject(int argc, VALUE *argv, VALUE obj)
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h3);
   switch (argc) {
   case 2:
-    jstart = (size_t) FIX2INT(argv[0]);
-    jend = (size_t) FIX2INT(argv[1]);
+    hist3d_validate_span(argv[0], 1, argv[1], h3->ny, &jstart, &jend);
     break;
   case 1:
-    jstart = (size_t) FIX2INT(argv[0]);
-    jend = h3->ny;
+    hist3d_validate_span(argv[0], 0, Qnil, h3->ny, &jstart, &jend);
     break;
   case 0:
     jend = h3->ny;
@@ -487,12 +553,10 @@ static VALUE rb_gsl_histogram3d_yzproject(int argc, VALUE *argv, VALUE obj)
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h3);
   switch (argc) {
   case 2:
-    istart = (size_t) FIX2INT(argv[0]);
-    iend = (size_t) FIX2INT(argv[1]);
+    hist3d_validate_span(argv[0], 1, argv[1], h3->nx, &istart, &iend);
     break;
   case 1:
-    istart = (size_t) FIX2INT(argv[0]);
-    iend = h3->nx;
+    hist3d_validate_span(argv[0], 0, Qnil, h3->nx, &istart, &iend);
     break;
   case 0:
     iend = h3->nx;

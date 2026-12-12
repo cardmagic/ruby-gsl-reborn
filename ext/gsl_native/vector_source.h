@@ -244,7 +244,7 @@ VALUE FUNCTION(rb_gsl_vector,new)(int argc, VALUE *argv, VALUE klass)
     case T_FIXNUM:
       /*! if an integer n is given, create an empty vector of length n */
       CHECK_FIXNUM(argv[0]);
-      n = FIX2INT(argv[0]);
+      n = rb_gsl_size_from_value(argv[0]);
       v = FUNCTION(gsl_vector,calloc)(n);
       if (v == NULL) rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
       break;
@@ -309,7 +309,7 @@ static VALUE FUNCTION(rb_gsl_vector,calloc)(VALUE klass, VALUE nn)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   CHECK_FIXNUM(nn);
-  v = FUNCTION(gsl_vector,calloc)(FIX2INT(nn));
+  v = FUNCTION(gsl_vector,calloc)(rb_gsl_size_from_value(nn));
   if (v == NULL) rb_raise(rb_eNoMemError, "gsl_vector_calloc failed");
   return TypedData_Wrap_Struct(klass, &VECTOR_DATA_TYPE, v);
 }
@@ -321,37 +321,26 @@ static VALUE FUNCTION(rb_gsl_vector,get)(int argc, VALUE *argv, VALUE obj)
   GSL_TYPE(gsl_vector) *v = NULL, *vnew = NULL;
   //  QUALIFIED_VIEW(gsl_vector,view) *vv;
   gsl_index *p;
-  int i;  /*! not size_t, since a negative index is allowed */
   size_t j, k;
   // If argc is not 1 or argv[0] is a Range
   if( argc != 1 || rb_obj_is_kind_of(argv[0], rb_cRange)) {
     // Treat as call to subvector
     retval = FUNCTION(rb_gsl_vector,subvector)(argc, argv, obj);
   } else {
-    // Handle views: views wrap gsl_vector_view* not gsl_vector*
-    if (VEC_VIEW_P(obj)) {
-      QUALIFIED_VIEW(gsl_vector,view) *vv = (QUALIFIED_VIEW(gsl_vector,view)*)RTYPEDDATA_DATA(obj);
-      v = &vv->vector;
-    } else {
-      v = (GSL_TYPE(gsl_vector)*)RTYPEDDATA_DATA(obj);
-    }
+    Data_Get_Vec(obj, v);
 
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
-      i = FIX2INT(argv[0]);
-      if (i < 0)
-        retval = C_TO_VALUE2(FUNCTION(gsl_vector,get)(v, (size_t) (v->size + i)));
-      else
-        retval = C_TO_VALUE2(FUNCTION(gsl_vector,get)(v, (size_t) (i)));
+      k = rb_gsl_check_index(argv[0], v->size);
+      retval = C_TO_VALUE2(FUNCTION(gsl_vector,get)(v, k));
       break;
     case T_ARRAY:
       vnew = FUNCTION(gsl_vector,alloc)(RARRAY_LEN(argv[0]));
+      if (vnew == NULL) rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
       for (j = 0; j < vnew->size; j++) {
-        i = NUMCONV(rb_ary_entry(argv[0], j));
-        if (i < 0) k = v->size + i;
-        //  else k = j;
-        else k = i;
+        k = rb_gsl_check_index(rb_ary_entry(argv[0], j), v->size);
         FUNCTION(gsl_vector,set)(vnew, j, FUNCTION(gsl_vector,get)(v, k));
+        RB_GSL_CHECK_INTS(j);
       }
       retval = TypedData_Wrap_Struct(GSL_TYPE(cgsl_vector), &VECTOR_DATA_TYPE, vnew);
       break;
@@ -359,12 +348,18 @@ static VALUE FUNCTION(rb_gsl_vector,get)(int argc, VALUE *argv, VALUE obj)
       if (PERMUTATION_P(argv[0])) {
         TypedData_Get_Struct(argv[0], gsl_index, &gsl_permutation_data_type, p);
         vnew = FUNCTION(gsl_vector,alloc)(p->size);
+        if (vnew == NULL) rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
         for (j = 0; j < p->size; j++) {
           k = p->data[j];
-          //if (k < 0) k = p->size + j;
+          if (k >= v->size)
+            rb_raise(rb_eRangeError, "index %lu outside length %lu",
+                     (unsigned long)k, (unsigned long)v->size);
           FUNCTION(gsl_vector,set)(vnew, j, FUNCTION(gsl_vector,get)(v, k));
         }
         retval = TypedData_Wrap_Struct(GSL_TYPE(cgsl_vector), &VECTOR_DATA_TYPE, vnew);
+      } else if (rb_gsl_index_p(argv[0])) {
+        k = rb_gsl_check_index(argv[0], v->size);
+        retval = C_TO_VALUE2(FUNCTION(gsl_vector,get)(v, k));
       } else {
         // TODO Support Vector::Int (and even Vector?)
         rb_raise(rb_eTypeError, "wrong argument type %s (Array, Range, GSL::Permutation, or Fixnum expected)", rb_class2name(CLASS_OF(argv[0])));
@@ -408,7 +403,12 @@ static VALUE FUNCTION(rb_gsl_vector,set_stride)(VALUE obj, VALUE ss)
   } else {
     v = (GSL_TYPE(gsl_vector)*)RTYPEDDATA_DATA(obj);
   }
-  v->stride = (size_t) FIX2INT(ss);
+  {
+    long stride = NUM2LONG(ss);
+    if (stride < 1 || stride > INT_MAX)
+      rb_raise(rb_eRangeError, "stride must be a positive integer");
+    v->stride = (size_t)stride;
+  }
   return obj;
 }
 
@@ -464,7 +464,6 @@ static VALUE FUNCTION(rb_gsl_vector,set)(int argc, VALUE *argv, VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v;
   VALUE other;
-  int ii;
 
   if(argc < 1 || argc > 4) {
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1-4)", argc);
@@ -480,11 +479,9 @@ static VALUE FUNCTION(rb_gsl_vector,set)(int argc, VALUE *argv, VALUE obj)
     } else {
       FUNCTION(gsl_vector,set_all)(v, NUMCONV2(other));
     }
-  } else if(argc == 2 && TYPE(argv[0]) == T_FIXNUM) {
-    // v[i] = x
-    ii = FIX2INT(argv[0]);
-    if(ii < 0) ii += v->size;
-    FUNCTION(gsl_vector,set)(v, (size_t)ii, NUMCONV2(other));
+  } else if(argc == 2 && rb_gsl_index_p(argv[0])) {
+    // v[i] = x. Convert the index once, then bounds-check that value.
+    FUNCTION(gsl_vector,set)(v, rb_gsl_check_index(argv[0], v->size), NUMCONV2(other));
   } else {
     // assignment to v.subvector(...)
     FUNCTION(rb_gsl_vector,set_subvector)(argc-1, argv, v, other);
@@ -517,9 +514,8 @@ static VALUE FUNCTION(rb_gsl_vector,set_zero)(VALUE obj)
 static VALUE FUNCTION(rb_gsl_vector,set_basis)(VALUE obj, VALUE ii)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
-  CHECK_FIXNUM(ii);
   Data_Get_Vec(obj, v);
-  FUNCTION(gsl_vector,set_basis)(v, (size_t) FIX2INT(ii));
+  FUNCTION(gsl_vector,set_basis)(v, rb_gsl_check_index(ii, v->size));
   return obj;
 }
 
@@ -744,7 +740,10 @@ static VALUE FUNCTION(rb_gsl_vector,sum)(VALUE obj)
   BASE sum = 0;
   size_t i;
   Data_Get_Vec(obj, v);
-  for (i = 0; i < v->size; i++) sum += FUNCTION(gsl_vector,get)(v, i);
+  for (i = 0; i < v->size; i++) {
+    sum += FUNCTION(gsl_vector,get)(v, i);
+    RB_GSL_CHECK_INTS(i);
+  }
   return C_TO_VALUE2(sum);
 }
 
@@ -759,6 +758,7 @@ static VALUE FUNCTION(rb_gsl_vector,sumsq)(VALUE obj)
   for (i = 0; i < v->size; i++) {
     x = FUNCTION(gsl_vector,get)(v, i);
     sum += x*x;
+    RB_GSL_CHECK_INTS(i);
   }
   return C_TO_VALUE2(sum);
 }
@@ -770,7 +770,10 @@ static VALUE FUNCTION(rb_gsl_vector,prod)(VALUE obj)
   BASE x = 1;
   size_t i;
   Data_Get_Vec(obj, v);
-  for (i = 0; i < v->size; i++) x *= FUNCTION(gsl_vector,get)(v, i);
+  for (i = 0; i < v->size; i++) {
+    x *= FUNCTION(gsl_vector,get)(v, i);
+    RB_GSL_CHECK_INTS(i);
+  }
   return C_TO_VALUE(x);
 }
 
@@ -914,9 +917,10 @@ static VALUE FUNCTION(rb_gsl_vector,swap)(VALUE obj, VALUE vv, VALUE ww)
 static VALUE FUNCTION(rb_gsl_vector,swap_elements)(VALUE obj, VALUE i, VALUE j)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
-  CHECK_FIXNUM(i);  CHECK_FIXNUM(j);
   Data_Get_Vec(obj, v);
-  FUNCTION(gsl_vector,swap_elements)(v, FIX2INT(i), FIX2INT(j));
+  FUNCTION(gsl_vector,swap_elements)(v,
+                                    rb_gsl_check_index(i, v->size),
+                                    rb_gsl_check_index(j, v->size));
   return obj;
 }
 
@@ -1843,14 +1847,23 @@ static VALUE FUNCTION(rb_gsl_vector,to_m)(VALUE obj, VALUE ii, VALUE jj)
 {
   GSL_TYPE(gsl_matrix) *m;
   GSL_TYPE(gsl_vector) *v = NULL;
-  size_t i, j, n;
+  size_t rows, cols, n, k;
   CHECK_FIXNUM(ii); CHECK_FIXNUM(jj);
   Data_Get_Vec(obj, v);
-  i = (size_t) FIX2INT(ii); j = (size_t) FIX2INT(jj);
-  n = i*j;
-  m = FUNCTION(gsl_matrix,alloc)(i, j);
-  memcpy(m->data, v->data, sizeof(BASE)*v->size);
-  for (i = n; i < v->size; i++) m->data[i] = (BASE) 0;
+  rows = rb_gsl_size_from_value(ii);
+  cols = rb_gsl_size_from_value(jj);
+  if (rows != 0 && cols > (SIZE_MAX / sizeof(BASE)) / rows)
+    rb_raise(rb_eRangeError, "matrix dimensions are too large");
+  n = rb_gsl_mul_size(rows, cols);
+  if (v->size > n)
+    rb_raise(rb_eRangeError, "vector length %lu exceeds %lu x %lu",
+             (unsigned long)v->size, (unsigned long)rows, (unsigned long)cols);
+  m = FUNCTION(gsl_matrix,calloc)(rows, cols);
+  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
+  for (k = 0; k < v->size; k++) {
+    FUNCTION(gsl_matrix,set)(m, k / cols, k % cols, FUNCTION(gsl_vector,get)(v, k));
+    RB_GSL_CHECK_INTS(k);
+  }
   return TypedData_Wrap_Struct(GSL_TYPE(cgsl_matrix), &MATRIX_DATA_TYPE, m);
 }
 
@@ -2297,7 +2310,7 @@ static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
     else break;
   }
   n = count_columns(buf);  /* number of vectors to be created */
-  x = (GSL_TYPE(gsl_vector)**)xmalloc(sizeof(GSL_TYPE(gsl_vector)*)*n);
+  x = (GSL_TYPE(gsl_vector)**)ruby_xmalloc2(n, sizeof(GSL_TYPE(gsl_vector)*));
   ary = rb_ary_new2(n);
   for (j = 0; j < n; j++) {
     x[j] = FUNCTION(gsl_vector,alloc)(lines);
@@ -2994,6 +3007,7 @@ static VALUE FUNCTION(rb_gsl_vector,cumsum)(VALUE obj)
   for (i = 0; i < v->size; i++) {
     sum += FUNCTION(gsl_vector,get)(v, i);
     FUNCTION(gsl_vector,set)(vnew, i, sum);
+    RB_GSL_CHECK_INTS(i);
   }
   return TypedData_Wrap_Struct(VEC_ROW_COL(obj), &VECTOR_DATA_TYPE, vnew);
 }
@@ -3008,6 +3022,7 @@ static VALUE FUNCTION(rb_gsl_vector,cumprod)(VALUE obj)
   for (i = 0; i < v->size; i++) {
     prod *= FUNCTION(gsl_vector,get)(v, i);
     FUNCTION(gsl_vector,set)(vnew, i, prod);
+    RB_GSL_CHECK_INTS(i);
   }
   return TypedData_Wrap_Struct(VEC_ROW_COL(obj), &VECTOR_DATA_TYPE, vnew);
 }

@@ -22,24 +22,32 @@ extern VALUE cgsl_vector_complex;
 
 static void GSL_FFT_Workspace_free(GSL_FFT_Workspace *space);
 
+static void *
+fft_alloc_checked(void *table)
+{
+  if (table == NULL) rb_raise(rb_eNoMemError, "failed to allocate FFT workspace");
+  return table;
+}
+
 static VALUE rb_gsl_fft_complex_wavetable_new(VALUE klass, VALUE n)
 {
   CHECK_FIXNUM(n);
-  return TypedData_Wrap_Struct(cgsl_fft_complex_wavetable, &gsl_fft_complex_wavetable_data_type, gsl_fft_complex_wavetable_alloc(FIX2INT(n)));
+  return TypedData_Wrap_Struct(cgsl_fft_complex_wavetable, &gsl_fft_complex_wavetable_data_type,
+                               fft_alloc_checked(gsl_fft_complex_wavetable_alloc(rb_gsl_size_from_value(n))));
 }
 
 static VALUE rb_gsl_fft_real_wavetable_new(VALUE klass, VALUE n)
 {
   CHECK_FIXNUM(n);
   return TypedData_Wrap_Struct(klass, &gsl_fft_real_wavetable_data_type,
-                               gsl_fft_real_wavetable_alloc(FIX2INT(n)));
+                               fft_alloc_checked(gsl_fft_real_wavetable_alloc(rb_gsl_size_from_value(n))));
 }
 
 static VALUE rb_gsl_fft_halfcomplex_wavetable_new(VALUE klass, VALUE n)
 {
   CHECK_FIXNUM(n);
   return TypedData_Wrap_Struct(klass, &gsl_fft_halfcomplex_wavetable_data_type,
-                               gsl_fft_halfcomplex_wavetable_alloc(FIX2INT(n)));
+                               fft_alloc_checked(gsl_fft_halfcomplex_wavetable_alloc(rb_gsl_size_from_value(n))));
 
 }
 
@@ -62,14 +70,14 @@ static VALUE rb_gsl_fft_complex_workspace_new(VALUE klass, VALUE n)
 {
   CHECK_FIXNUM(n);
   return TypedData_Wrap_Struct(klass, &gsl_fft_complex_workspace_data_type,
-                               gsl_fft_complex_workspace_alloc(FIX2INT(n)));
+                               fft_alloc_checked(gsl_fft_complex_workspace_alloc(rb_gsl_size_from_value(n))));
 }
 
 static VALUE rb_gsl_fft_real_workspace_new(VALUE klass, VALUE n)
 {
   CHECK_FIXNUM(n);
   return TypedData_Wrap_Struct(klass, &gsl_fft_real_workspace_data_type,
-                               gsl_fft_real_workspace_alloc(FIX2INT(n)));
+                               fft_alloc_checked(gsl_fft_real_workspace_alloc(rb_gsl_size_from_value(n))));
 }
 
 static void GSL_FFT_Workspace_free(GSL_FFT_Workspace *space)

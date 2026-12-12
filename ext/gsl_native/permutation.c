@@ -24,7 +24,8 @@ VALUE rb_gsl_permutation_alloc(VALUE klass, VALUE nn)
 {
   gsl_permutation *p = NULL;
   CHECK_FIXNUM(nn);
-  p = gsl_permutation_calloc(FIX2INT(nn));
+  p = gsl_permutation_calloc(rb_gsl_size_from_value(nn));
+  if (p == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_calloc failed");
   return TypedData_Wrap_Struct(klass, &gsl_permutation_data_type, p);
 }
 
@@ -32,7 +33,8 @@ static VALUE rb_gsl_permutation_calloc(VALUE klass, VALUE nn)
 {
   gsl_permutation *p = NULL;
   CHECK_FIXNUM(nn);
-  p = gsl_permutation_calloc(FIX2INT(nn));
+  p = gsl_permutation_calloc(rb_gsl_size_from_value(nn));
+  if (p == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_calloc failed");
   return TypedData_Wrap_Struct(klass, &gsl_permutation_data_type, p);
 }
 
@@ -61,7 +63,6 @@ static VALUE rb_gsl_permutation_get(int argc, VALUE *argv, VALUE obj)
   gsl_permutation *b, *bnew;
   gsl_index *p;
   long beg;
-  int i;
   size_t n, j, k;
   TypedData_Get_Struct(obj, gsl_permutation, &gsl_permutation_data_type, b);
   switch (argc) {
@@ -71,19 +72,14 @@ static VALUE rb_gsl_permutation_get(int argc, VALUE *argv, VALUE obj)
   case 1:
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
-      i = FIX2INT(argv[0]);
-      CHECK_RANGE_OFFSET(i);
-      if (i < 0) j = b->size + i; else j = (size_t) i;
-      return INT2FIX((int) b->data[j]);
+      return INT2FIX((int) b->data[rb_gsl_check_index(argv[0], b->size)]);
       break;
     case T_ARRAY:
-      //      n = RARRAY(argv[0])->len;
       n = RARRAY_LEN(argv[0]);
       bnew = gsl_permutation_alloc(n);
+      if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_alloc failed");
       for (j = 0; j < n; j++) {
-        i = FIX2INT(rb_ary_entry(argv[0], j));
-        CHECK_RANGE_OFFSET(i);
-        if (i < 0) k = b->size + i; else k = (size_t) i;
+        k = rb_gsl_check_index(rb_ary_entry(argv[0], j), b->size);
         bnew->data[j] = b->data[k];
       }
       return TypedData_Wrap_Struct(CLASS_OF(obj), &gsl_permutation_data_type, bnew);
@@ -92,16 +88,26 @@ static VALUE rb_gsl_permutation_get(int argc, VALUE *argv, VALUE obj)
       if (PERMUTATION_P(argv[0])) {
         TypedData_Get_Struct(argv[0], gsl_index, &gsl_permutation_data_type, p);
         bnew = gsl_permutation_alloc(p->size);
-        for (j = 0; j < p->size; j++) bnew->data[j] = b->data[p->data[j]];
+        if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_alloc failed");
+        for (j = 0; j < p->size; j++) {
+          if (p->data[j] >= b->size)
+            rb_raise(rb_eRangeError, "index %lu outside length %lu",
+                     (unsigned long)p->data[j], (unsigned long)b->size);
+          bnew->data[j] = b->data[p->data[j]];
+        }
         return TypedData_Wrap_Struct(CLASS_OF(argv[0]), &gsl_permutation_data_type, bnew);
       } else if (CLASS_OF(argv[0]) == rb_cRange) {
         rb_range_beg_len(argv[0], &beg, (long *) &n, (long) b->size, 2);
         if (n == 0) rb_raise(rb_eRangeError, "range overflow");
-        if (n > b->size) n = b->size;
+        if (beg < 0 || (size_t)beg >= b->size || n > b->size - (size_t)beg)
+          rb_raise(rb_eRangeError, "range is outside the permutation");
         bnew = gsl_permutation_alloc(n);
+        if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_alloc failed");
         for (j = 0; j < n; j++)
           bnew->data[j] = b->data[beg+j];
         return TypedData_Wrap_Struct(CLASS_OF(obj), &gsl_permutation_data_type, bnew);
+      } else if (rb_gsl_index_p(argv[0])) {
+        return INT2FIX((int) b->data[rb_gsl_check_index(argv[0], b->size)]);
       } else {
         rb_raise(rb_eArgError, "wrong argument type %s (Fixnum, Array, or Range expected)", rb_class2name(CLASS_OF(argv[0])));
         break;
@@ -110,10 +116,9 @@ static VALUE rb_gsl_permutation_get(int argc, VALUE *argv, VALUE obj)
     break;
   default:
     bnew = gsl_permutation_alloc(argc);
+    if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_permutation_alloc failed");
     for (j = 0; j < (size_t) argc; j++) {
-      i = FIX2INT(argv[j]);
-      if (i < 0) k = b->size + i; else k = i;
-      bnew->data[j] = b->data[k];
+      bnew->data[j] = b->data[rb_gsl_check_index(argv[j], b->size)];
     }
     return TypedData_Wrap_Struct(CLASS_OF(argv[0]), &gsl_permutation_data_type, bnew);
     break;
@@ -507,10 +512,14 @@ static VALUE rb_gsl_vector_permute_inverse(VALUE obj, VALUE pp)
 static VALUE rb_gsl_permutation_set(VALUE obj, VALUE ii, VALUE val)
 {
   gsl_permutation *p = NULL;
-  CHECK_FIXNUM(ii);
   CHECK_FIXNUM(val);
   TypedData_Get_Struct(obj, gsl_permutation, &gsl_permutation_data_type, p);
-  p->data[FIX2INT(ii)] = FIX2INT(val);
+  {
+    long stored = NUM2LONG(val);
+    if (stored < 0)
+      rb_raise(rb_eRangeError, "permutation value must be non-negative");
+    p->data[rb_gsl_check_index(ii, p->size)] = (size_t)stored;
+  }
   return obj;
 }
 

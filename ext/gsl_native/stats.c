@@ -390,14 +390,21 @@ static VALUE rb_gsl_stats_median_from_sorted_data(int argc, VALUE *argv, VALUE o
 
 static VALUE rb_gsl_stats_median(int argc, VALUE *argv, VALUE obj)
 {
-  size_t stride, size;
+  size_t stride, size, i;
   double median, *data = NULL, *data2 = NULL;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  data2 = (double *) malloc(sizeof(double)*size*stride);
-  memcpy(data2, data, sizeof(double)*size*stride);
-  gsl_sort(data2, stride, size);
-  median = gsl_stats_median_from_sorted_data(data2, stride, size);
-  free(data2);
+  /* Copy the strided samples into a dense buffer. Multiplying size by
+     stride walks past a column view, whose elements are not contiguous. */
+  if (size > 0 && stride > SIZE_MAX / size)
+    rb_raise(rb_eRangeError, "vector span is too large");
+  data2 = ALLOC_N(double, size == 0 ? 1 : size);
+  for (i = 0; i < size; i++) {
+    data2[i] = data[i * stride];
+    RB_GSL_CHECK_INTS(i);
+  }
+  gsl_sort(data2, 1, size);
+  median = gsl_stats_median_from_sorted_data(data2, 1, size);
+  xfree(data2);
   return rb_float_new(median);
 }
 

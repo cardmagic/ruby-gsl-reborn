@@ -699,10 +699,18 @@ VALUE FUNCTION(rb_gsl_poly,complex_solve)(int argc, VALUE *argv, VALUE obj)
   case 1:
     break;
   case 2:
-    if (TYPE(argv[1]) == T_FIXNUM) size = FIX2INT(argv[1]);
+    if (TYPE(argv[1]) == T_FIXNUM) {
+      size = FIX2INT(argv[1]);
+      if (size < 0)
+        rb_raise(rb_eRangeError, "size must be non-negative");
+    }
     break;
   case 3:
-    if (TYPE(argv[1]) == T_FIXNUM) size = FIX2INT(argv[1]);
+    if (TYPE(argv[1]) == T_FIXNUM) {
+      size = FIX2INT(argv[1]);
+      if (size < 0)
+        rb_raise(rb_eRangeError, "size must be non-negative");
+    }
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1-3)", argc);
@@ -1001,7 +1009,8 @@ static VALUE rb_gsl_poly_to_i(VALUE obj)
 static VALUE FUNCTION(rb_gsl_poly,workspace_new)(VALUE klass, VALUE n)
 {
   gsl_poly_complex_workspace *w = NULL;
-  w = gsl_poly_complex_workspace_alloc(FIX2INT(n));
+  w = gsl_poly_complex_workspace_alloc(rb_gsl_size_from_value(n));
+  if (w == NULL) rb_raise(rb_eNoMemError, "gsl_poly_complex_workspace_alloc failed");
   return TypedData_Wrap_Struct(klass, &gsl_poly_complex_workspace_data_type, w);
 }
 

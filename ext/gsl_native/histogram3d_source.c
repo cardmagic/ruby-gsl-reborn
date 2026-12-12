@@ -15,16 +15,33 @@
 
 #include "include/rb_gsl_histogram.h"
 
+static int
+hist3d_mul_ok(size_t a, size_t b, size_t *out)
+{
+  if (a != 0 && b > SIZE_MAX / a) return 0;
+  *out = a * b;
+  return 1;
+}
+
 mygsl_histogram3d* mygsl_histogram3d_alloc(const size_t nx, const size_t ny,
                                            const size_t nz)
 {
   mygsl_histogram3d *h = NULL;
+  size_t yz, bins;
   if (nx == 0) GSL_ERROR_VAL ("histogram3d length nx must be positive integer",
                               GSL_EDOM, 0);
   if (ny == 0) GSL_ERROR_VAL ("histogram3d length ny must be positive integer",
                               GSL_EDOM, 0);
   if (nz == 0) GSL_ERROR_VAL ("histogram3d length nz must be positive integer",
                               GSL_EDOM, 0);
+  if (nx == SIZE_MAX || ny == SIZE_MAX || nz == SIZE_MAX)
+    GSL_ERROR_VAL ("histogram3d dimension is too large", GSL_ENOMEM, 0);
+  if (!hist3d_mul_ok(ny, nz, &yz) || !hist3d_mul_ok(nx, yz, &bins) ||
+      bins > SIZE_MAX / sizeof(double) ||
+      (nx + 1) > SIZE_MAX / sizeof(double) ||
+      (ny + 1) > SIZE_MAX / sizeof(double) ||
+      (nz + 1) > SIZE_MAX / sizeof(double))
+    GSL_ERROR_VAL ("histogram3d dimension product is too large", GSL_ENOMEM, 0);
   h = (mygsl_histogram3d *) malloc(sizeof(mygsl_histogram3d));
   if (h == NULL) GSL_ERROR_VAL ("failed to allocate space for histogram3d struct",
                                 GSL_ENOMEM, 0);
