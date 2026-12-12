@@ -212,7 +212,7 @@
 #   and then <tt>pa</tt>.
 #
 #
-# {prev}[link:rdoc/matrix_rdoc.html]
+# {prev}[link:rdoc/spmatrix_rdoc.html]
 # {next}[link:rdoc/combi_rdoc.html]
 #
 # {Reference index}[link:rdoc/ref_rdoc.html]

@@ -11,6 +11,7 @@ class RuntimeWarningsTest < GSL::TestCase
       require "gsl"
       GSL::Vector.alloc(3)
       GSL::Matrix.alloc(2, 2)
+      GSL::SpMatrix.alloc(2, 2) if defined?(GSL::SpMatrix)
       GSL::Matrix::Complex.alloc(2, 2)
       GSL::Complex.alloc(1, 2)
       GSL::Rng.alloc

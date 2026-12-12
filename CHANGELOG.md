@@ -23,6 +23,7 @@
 - CI builds GNU GSL 2.9 from source and runs the suite on Ruby 3.4 with address and undefined-behavior sanitizers (`GSL_SANITIZE=1`).
 - Add `GSL::MovStat` and `GSL::Filter` for the GSL 2.5 moving-window statistics and digital filters. Builds against older GSL omit both modules.
 - Add multivariate Gaussian (GSL 2.2), Wishart (GSL 2.5), robust statistics (GSL 2.5), running statistics (`GSL::RStat`, GSL 2.2, with 2.8 and 2.9 methods), weighted running statistics (`GSL::WRStat`, GSL 2.9), and histogram variance (GSL 2.9). Each group is compiled only when that GSL is present.
+- Add `GSL::SpMatrix` for double-precision sparse matrices. The GSL 2.1 allocation and element API is always present; CCS/CRS conversion, transpose, and file I/O require GSL 2.2; compression, vector scaling, `min_index`, and `add_to_dense` require GSL 2.6; `dense_add`, `dense_sub`, and `norm1` require GSL 2.7. `add` rejects an output matrix that aliases either input. GSL 2.9 reports that alias with `GSL_EINVAL`; earlier releases returned success and a wrong sum.
 - Vector `join` builds its result in a Ruby string instead of reading an uninitialized buffer. Vector `zip` allocates one entry per argument.
 - `GSL::Matrix::Complex#*` multiplies matrices, including non-square shapes, and reports inner-dimension mismatches. Element-wise `mul_elements` and scalar multiplication are unchanged.
 - `GSL::Interp` created with a size is initialized from the arrays passed to `eval` when `init` has not been called yet. Sample vectors stay reachable for the duration of that call.
