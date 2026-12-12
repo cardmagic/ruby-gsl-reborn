@@ -123,4 +123,34 @@ class DerivAdaptiveTest < GSL::TestCase
     assert_raise(ArgumentError) { GSL::Deriv::Jacobian.alloc(@params, 0, 2) }
     assert_raise(TypeError) { GSL::Deriv.directional(@params, Object.new, x, direction) }
   end
+
+  def test_saved_callback_argument_stays_readable
+    x = GSL::Vector.alloc([1.0, 2.0])
+    saved = nil
+    seen = nil
+    quad = proc { |v|
+      saved ||= v
+      seen ||= [v[0], v[1]]
+      v[0] * v[0] + v[1] * v[1]
+    }
+    GSL::Deriv.gradient(@params, quad, x)
+    GC.start
+    assert_kind_of GSL::Vector, saved
+    assert_equal 2, saved.size
+    assert_in_delta seen[0], saved[0], 0.0
+    assert_in_delta seen[1], saved[1], 0.0
+
+    saved = nil
+    seen = nil
+    field = proc { |v|
+      saved ||= v
+      seen ||= [v[0], v[1]]
+      [v[0] * v[0], v[1]]
+    }
+    GSL::Deriv::Jacobian.alloc(@params, 2, 2).fixed(field, x, GSL::Vector.alloc([1e-4, 1e-4]))
+    GC.start
+    assert_kind_of GSL::Vector, saved
+    assert_in_delta seen[0], saved[0], 0.0
+    assert_in_delta seen[1], saved[1], 0.0
+  end
 end

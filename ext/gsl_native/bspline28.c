@@ -17,10 +17,10 @@ static gsl_bspline_workspace *rb_bspline_workspace(VALUE obj)
   return w;
 }
 
-static gsl_vector *rb_bspline_vector_arg(VALUE obj)
+static gsl_vector *rb_bspline_vector_arg(VALUE *owner)
 {
   gsl_vector *v;
-  Data_Get_Vector(obj, v);
+  Data_Get_Vector(*owner, v);
   return v;
 }
 
@@ -31,13 +31,13 @@ static gsl_matrix *rb_bspline_matrix_arg(VALUE obj)
   return m;
 }
 
-static gsl_vector *rb_bspline_weights(VALUE obj)
+static gsl_vector *rb_bspline_weights(VALUE *owner)
 {
   gsl_vector *wts;
 
-  if (NIL_P(obj))
+  if (NIL_P(*owner))
     return NULL;
-  Data_Get_Vector(obj, wts);
+  Data_Get_Vector(*owner, wts);
   return wts;
 }
 
@@ -120,7 +120,7 @@ static VALUE rb_gsl_bspline_init_periodic(VALUE obj, VALUE va, VALUE vb)
 static VALUE rb_gsl_bspline_init_greville(VALUE obj, VALUE abscissae)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(abscissae);
+  gsl_vector *x = rb_bspline_vector_arg(&abscissae);
   double abserr = 0.0;
 
   rb_bspline_status(gsl_bspline_init_greville(x, w, &abserr), "gsl_bspline_init_greville");
@@ -131,7 +131,7 @@ static VALUE rb_gsl_bspline_init_greville(VALUE obj, VALUE abscissae)
 static VALUE rb_gsl_bspline_init_interp(VALUE obj, VALUE vx)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
 
   rb_bspline_status(gsl_bspline_init_interp(x, w), "gsl_bspline_init_interp");
   RB_GC_GUARD(vx);
@@ -141,7 +141,7 @@ static VALUE rb_gsl_bspline_init_interp(VALUE obj, VALUE vx)
 static VALUE rb_gsl_bspline_init_hermite(VALUE obj, VALUE vnderiv, VALUE vx)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
   size_t nderiv = rb_bspline_nderiv(vnderiv);
 
   rb_bspline_status(gsl_bspline_init_hermite(nderiv, x, w), "gsl_bspline_init_hermite");
@@ -152,7 +152,7 @@ static VALUE rb_gsl_bspline_init_hermite(VALUE obj, VALUE vnderiv, VALUE vx)
 static VALUE rb_gsl_bspline_init_augment(VALUE obj, VALUE breaks)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *tau = rb_bspline_vector_arg(breaks);
+  gsl_vector *tau = rb_bspline_vector_arg(&breaks);
 
   rb_bspline_status(gsl_bspline_init_augment(tau, w), "gsl_bspline_init_augment");
   RB_GC_GUARD(breaks);
@@ -163,7 +163,7 @@ static VALUE rb_gsl_bspline_basis(VALUE obj, VALUE vx)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
   VALUE vbk = rb_bspline_new_vector(gsl_bspline_order(w));
-  gsl_vector *bk = rb_bspline_vector_arg(vbk);
+  gsl_vector *bk = rb_bspline_vector_arg(&vbk);
   size_t istart = 0;
 
   rb_bspline_status(gsl_bspline_basis(NUM2DBL(vx), bk, &istart, w), "gsl_bspline_basis");
@@ -195,7 +195,7 @@ static VALUE rb_gsl_bspline_basis_integ(VALUE obj, VALUE va, VALUE vb)
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
   double a, b;
   VALUE vbint = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  gsl_vector *bint = rb_bspline_vector_arg(vbint);
+  gsl_vector *bint = rb_bspline_vector_arg(&vbint);
 
   rb_bspline_interval(va, vb, &a, &b);
   rb_bspline_status(gsl_bspline_basis_integ(a, b, bint, w), "gsl_bspline_basis_integ");
@@ -207,7 +207,7 @@ static VALUE rb_gsl_bspline_eval_basis(VALUE obj, VALUE vx)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
   VALUE vB = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  gsl_vector *B = rb_bspline_vector_arg(vB);
+  gsl_vector *B = rb_bspline_vector_arg(&vB);
 
   rb_bspline_status(gsl_bspline_eval_basis(NUM2DBL(vx), B, w), "gsl_bspline_eval_basis");
   RB_GC_GUARD(vB);
@@ -235,7 +235,7 @@ static VALUE rb_gsl_bspline_eval_deriv_basis(VALUE obj, VALUE vx, VALUE vnderiv)
 static VALUE rb_gsl_bspline_calc(VALUE obj, VALUE vx, VALUE vc)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   double result = 0.0;
 
   rb_bspline_status(gsl_bspline_calc(NUM2DBL(vx), c, &result, w), "gsl_bspline_calc");
@@ -246,7 +246,7 @@ static VALUE rb_gsl_bspline_calc(VALUE obj, VALUE vx, VALUE vc)
 static VALUE rb_gsl_bspline_calc_deriv(VALUE obj, VALUE vx, VALUE vc, VALUE vnderiv)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   double result = 0.0;
 
   rb_bspline_status(gsl_bspline_calc_deriv(NUM2DBL(vx), c, rb_bspline_nderiv(vnderiv),
@@ -259,7 +259,7 @@ static VALUE rb_gsl_bspline_calc_deriv(VALUE obj, VALUE vx, VALUE vc, VALUE vnde
 static VALUE rb_gsl_bspline_calc_integ(VALUE obj, VALUE va, VALUE vb, VALUE vc)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   double a, b, result = 0.0;
 
   rb_bspline_interval(va, vb, &a, &b);
@@ -273,7 +273,7 @@ static VALUE rb_gsl_bspline_vector_calc(VALUE obj, VALUE vx, VALUE vc)
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
   gsl_matrix *c = rb_bspline_matrix_arg(vc);
   VALUE vr = rb_bspline_new_vector(c->size1);
-  gsl_vector *result = rb_bspline_vector_arg(vr);
+  gsl_vector *result = rb_bspline_vector_arg(&vr);
 
   rb_bspline_status(gsl_bspline_vector_calc(NUM2DBL(vx), c, result, w),
                     "gsl_bspline_vector_calc");
@@ -287,7 +287,7 @@ static VALUE rb_gsl_bspline_vector_calc_deriv(VALUE obj, VALUE vx, VALUE vc, VAL
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
   gsl_matrix *c = rb_bspline_matrix_arg(vc);
   VALUE vr = rb_bspline_new_vector(c->size1);
-  gsl_vector *result = rb_bspline_vector_arg(vr);
+  gsl_vector *result = rb_bspline_vector_arg(&vr);
 
   rb_bspline_status(gsl_bspline_vector_calc_deriv(NUM2DBL(vx), c, rb_bspline_nderiv(vnderiv),
                                                   result, w),
@@ -303,10 +303,10 @@ static VALUE rb_bspline_fit2(VALUE obj, VALUE vx, VALUE vy,
                              const char *what)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
   VALUE vc = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   double chisq = 0.0;
 
   rb_bspline_status(solve(x, y, c, &chisq, w), what);
@@ -323,11 +323,11 @@ static VALUE rb_bspline_fit3(VALUE obj, VALUE vx, VALUE vy, VALUE vwts,
                              const char *what)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
-  gsl_vector *wts = rb_bspline_weights(vwts);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
+  gsl_vector *wts = rb_bspline_weights(&vwts);
   VALUE vc = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   double chisq = 0.0;
 
   rb_bspline_status(solve(x, y, wts, c, &chisq, w), what);
@@ -361,14 +361,14 @@ static VALUE rb_gsl_bspline_pwlssolve(VALUE obj, VALUE vx, VALUE vy, VALUE vwts)
 static VALUE rb_gsl_bspline_plsqr(VALUE obj, VALUE vx, VALUE vy, VALUE vwts)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
-  gsl_vector *wts = rb_bspline_weights(vwts);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
+  gsl_vector *wts = rb_bspline_weights(&vwts);
   size_t ncoef = gsl_bspline_ncontrol(w) - gsl_bspline_order(w) + 1;
   VALUE vR = rb_bspline_new_matrix(ncoef, ncoef);
   VALUE vqty = rb_bspline_new_vector(ncoef);
   gsl_matrix *R = rb_bspline_matrix_arg(vR);
-  gsl_vector *qty = rb_bspline_vector_arg(vqty);
+  gsl_vector *qty = rb_bspline_vector_arg(&vqty);
   double rnorm = 0.0;
 
   rb_bspline_status(gsl_bspline_plsqr(x, y, wts, R, qty, &rnorm, w), "gsl_bspline_plsqr");
@@ -383,13 +383,13 @@ static VALUE rb_gsl_bspline_plsqr(VALUE obj, VALUE vx, VALUE vy, VALUE vwts)
 static VALUE rb_gsl_bspline_lsnormal(VALUE obj, VALUE vx, VALUE vy, VALUE vwts)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
-  gsl_vector *wts = rb_bspline_weights(vwts);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
+  gsl_vector *wts = rb_bspline_weights(&vwts);
   size_t n = gsl_bspline_ncontrol(w);
   VALUE vxty = rb_bspline_new_vector(n);
   VALUE vxtx = rb_bspline_new_matrix(n, gsl_bspline_order(w));
-  gsl_vector *xty = rb_bspline_vector_arg(vxty);
+  gsl_vector *xty = rb_bspline_vector_arg(&vxty);
   gsl_matrix *xtx = rb_bspline_matrix_arg(vxtx);
 
   rb_bspline_status(gsl_bspline_lsnormal(x, y, wts, xty, xtx, w), "gsl_bspline_lsnormal");
@@ -458,11 +458,11 @@ static VALUE rb_gsl_bspline_rcond(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_bspline_residuals(VALUE obj, VALUE vx, VALUE vy, VALUE vc)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
   VALUE vr = rb_bspline_new_vector(x->size);
-  gsl_vector *r = rb_bspline_vector_arg(vr);
+  gsl_vector *r = rb_bspline_vector_arg(&vr);
 
   rb_bspline_status(gsl_bspline_residuals(x, y, c, r, w), "gsl_bspline_residuals");
   RB_GC_GUARD(vx);
@@ -484,7 +484,7 @@ static VALUE rb_gsl_bspline_proj_rhs(VALUE obj, VALUE func)
              rb_class2name(CLASS_OF(func)));
   TypedData_Get_Struct(func, gsl_function, &gsl_function_data_type, F);
   vy = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  y = rb_bspline_vector_arg(vy);
+  y = rb_bspline_vector_arg(&vy);
   rb_bspline_status(gsl_bspline_proj_rhs(F, y, w), "gsl_bspline_proj_rhs");
   RB_GC_GUARD(func);
   RB_GC_GUARD(vy);
@@ -506,7 +506,7 @@ static VALUE rb_gsl_bspline_oprod(VALUE obj, VALUE vnderiv, VALUE vx)
 static VALUE rb_gsl_bspline_col_interp(VALUE obj, VALUE vtau)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *tau = rb_bspline_vector_arg(vtau);
+  gsl_vector *tau = rb_bspline_vector_arg(&vtau);
   size_t k = gsl_bspline_order(w);
   size_t cols = 3 * (k - 1) + 1;
   VALUE vxb = rb_bspline_new_matrix(gsl_bspline_ncontrol(w), cols);
@@ -521,11 +521,11 @@ static VALUE rb_gsl_bspline_col_interp(VALUE obj, VALUE vtau)
 static VALUE rb_gsl_bspline_interp_chermite(VALUE obj, VALUE vx, VALUE vy, VALUE vdy)
 {
   gsl_bspline_workspace *w = rb_bspline_workspace(obj);
-  gsl_vector *x = rb_bspline_vector_arg(vx);
-  gsl_vector *y = rb_bspline_vector_arg(vy);
-  gsl_vector *dy = rb_bspline_vector_arg(vdy);
+  gsl_vector *x = rb_bspline_vector_arg(&vx);
+  gsl_vector *y = rb_bspline_vector_arg(&vy);
+  gsl_vector *dy = rb_bspline_vector_arg(&vdy);
   VALUE vc = rb_bspline_new_vector(gsl_bspline_ncontrol(w));
-  gsl_vector *c = rb_bspline_vector_arg(vc);
+  gsl_vector *c = rb_bspline_vector_arg(&vc);
 
   rb_bspline_status(gsl_bspline_interp_chermite(x, y, dy, c, w),
                     "gsl_bspline_interp_chermite");

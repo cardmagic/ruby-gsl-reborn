@@ -11,6 +11,7 @@ static VALUE cJacobian;
 typedef struct {
   gsl_deriv_parameters params;
   VALUE scales;
+  VALUE scales_src;
 } rb_gsl_deriv_params;
 
 typedef struct {
@@ -23,6 +24,8 @@ static void rb_params_mark(void *p)
   rb_gsl_deriv_params *params = p;
   if (!NIL_P(params->scales))
     rb_gc_mark(params->scales);
+  if (!NIL_P(params->scales_src))
+    rb_gc_mark(params->scales_src);
 }
 
 static void rb_params_free(void *p)
@@ -101,10 +104,10 @@ static VALUE rb_deriv_proc(VALUE proc)
   return proc;
 }
 
-static gsl_vector *rb_deriv_vector(VALUE obj)
+static gsl_vector *rb_deriv_vector(VALUE *owner)
 {
   gsl_vector *v;
-  Data_Get_Vector(obj, v);
+  Data_Get_Vector(*owner, v);
   return v;
 }
 
@@ -139,10 +142,20 @@ static unsigned int rb_deriv_order_arg(VALUE v, const char *name, unsigned int m
   return order;
 }
 
+static VALUE rb_deriv_owned_vector(const gsl_vector *x)
+{
+  gsl_vector *copy = gsl_vector_alloc(x->size);
+
+  if (copy == NULL)
+    rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
+  gsl_vector_memcpy(copy, x);
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, copy);
+}
+
 static double rb_deriv_call(const gsl_vector *x, void *params)
 {
   VALUE proc = (VALUE)params;
-  VALUE vx = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, (void *)x);
+  VALUE vx = rb_deriv_owned_vector(x);
   VALUE result = rb_funcall(proc, RBGSL_ID_call, 1, vx);
   double y = NUM2DBL(result);
 
@@ -157,10 +170,11 @@ static void rb_deriv_store_result(VALUE result, gsl_vector *f)
   size_t i;
 
   if (VECTOR_P(result)) {
-    gsl_vector *v = rb_deriv_vector(result);
+    gsl_vector *v = rb_deriv_vector(&result);
     if (v->size != f->size)
       rb_raise(rb_eArgError, "function returned %zu values, expected %zu", v->size, f->size);
     gsl_vector_memcpy(f, v);
+    RB_GC_GUARD(result);
     return;
   }
   if (!RB_TYPE_P(result, T_ARRAY))
@@ -175,7 +189,7 @@ static void rb_deriv_store_result(VALUE result, gsl_vector *f)
 static int rb_deriv_vec_call(const gsl_vector *x, void *params, gsl_vector *f)
 {
   VALUE proc = (VALUE)params;
-  VALUE vx = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, (void *)x);
+  VALUE vx = rb_deriv_owned_vector(x);
   VALUE result = rb_funcall(proc, RBGSL_ID_call, 1, vx);
 
   rb_deriv_store_result(result, f);
@@ -194,6 +208,7 @@ static VALUE rb_deriv_default_parameters(VALUE module, VALUE vorder, VALUE vmeth
 
   (void)module;
   p->scales = Qnil;
+  p->scales_src = Qnil;
   memset(&p->params, 0, sizeof(p->params));
   obj = TypedData_Wrap_Struct(cParams, &rb_params_data_type, p);
   p->params = gsl_deriv_default_parameters(deriv_order, method_order);
@@ -295,15 +310,20 @@ static VALUE rb_params_set_filter(VALUE obj, VALUE v)
 static VALUE rb_params_set_scales(VALUE obj, VALUE scales)
 {
   rb_gsl_deriv_params *p = rb_params_get(obj);
+  VALUE source = scales;
 
   if (NIL_P(scales)) {
     p->scales = Qnil;
+    p->scales_src = Qnil;
     p->params.scales = NULL;
     return Qnil;
   }
-  p->params.scales = rb_deriv_vector(scales);
+  p->params.scales = rb_deriv_vector(&scales);
   p->scales = scales;
-  return scales;
+  p->scales_src = (scales == source) ? Qnil : source;
+  RB_GC_GUARD(scales);
+  RB_GC_GUARD(source);
+  return source;
 }
 
 static VALUE rb_params_scales(VALUE obj)
@@ -331,14 +351,14 @@ static VALUE rb_deriv_fixed_v(VALUE module, VALUE params, VALUE func, VALUE vx, 
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
   gsl_function *f = rb_deriv_function(func);
-  gsl_vector *x = rb_deriv_vector(vx);
+  gsl_vector *x = rb_deriv_vector(&vx);
   VALUE vresult = rb_deriv_new_vector(x->size);
   VALUE verr = rb_deriv_new_vector(x->size);
   unsigned int neval = 0;
 
   (void)module;
   rb_deriv_status(gsl_deriv_fixed_v(&p->params, f, x, NUM2DBL(vh),
-                                    rb_deriv_vector(vresult), rb_deriv_vector(verr), &neval),
+                                    rb_deriv_vector(&vresult), rb_deriv_vector(&verr), &neval),
                   "gsl_deriv_fixed_v");
   RB_GC_GUARD(params);
   RB_GC_GUARD(func);
@@ -369,7 +389,7 @@ static VALUE rb_deriv_adaptive_v(VALUE module, VALUE params, VALUE func, VALUE v
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
   gsl_function *f = rb_deriv_function(func);
-  gsl_vector *x = rb_deriv_vector(vx);
+  gsl_vector *x = rb_deriv_vector(&vx);
   VALUE vresult = rb_deriv_new_vector(x->size);
   VALUE verr = rb_deriv_new_vector(x->size);
   VALUE vstep = rb_deriv_new_vector(x->size);
@@ -377,8 +397,8 @@ static VALUE rb_deriv_adaptive_v(VALUE module, VALUE params, VALUE func, VALUE v
 
   (void)module;
   rb_deriv_status(gsl_deriv_adaptive_v(&p->params, f, x,
-                                       rb_deriv_vector(vresult), rb_deriv_vector(verr),
-                                       rb_deriv_vector(vstep), &neval, NULL),
+                                       rb_deriv_vector(&vresult), rb_deriv_vector(&verr),
+                                       rb_deriv_vector(&vstep), &neval, NULL),
                   "gsl_deriv_adaptive_v");
   RB_GC_GUARD(params);
   RB_GC_GUARD(func);
@@ -393,8 +413,8 @@ static VALUE rb_deriv_directional_fixed(VALUE module, VALUE params, VALUE proc, 
                                         VALUE vv, VALUE vh)
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
-  gsl_vector *x = rb_deriv_vector(vx);
-  gsl_vector *v = rb_deriv_vector(vv);
+  gsl_vector *x = rb_deriv_vector(&vx);
+  gsl_vector *v = rb_deriv_vector(&vv);
   VALUE vwork = rb_deriv_new_vector(x->size);
   gsl_deriv_function F;
   double result = 0.0, esterr = 0.0;
@@ -407,7 +427,7 @@ static VALUE rb_deriv_directional_fixed(VALUE module, VALUE params, VALUE proc, 
   F.params = (void *)proc;
   rb_deriv_status(gsl_deriv_directional_fixed(&p->params, &F, x, v, NUM2DBL(vh),
                                               &result, &esterr, &neval,
-                                              rb_deriv_vector(vwork)),
+                                              rb_deriv_vector(&vwork)),
                   "gsl_deriv_directional_fixed");
   RB_GC_GUARD(params);
   RB_GC_GUARD(proc);
@@ -420,8 +440,8 @@ static VALUE rb_deriv_directional_fixed(VALUE module, VALUE params, VALUE proc, 
 static VALUE rb_deriv_directional(VALUE module, VALUE params, VALUE proc, VALUE vx, VALUE vv)
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
-  gsl_vector *x = rb_deriv_vector(vx);
-  gsl_vector *v = rb_deriv_vector(vv);
+  gsl_vector *x = rb_deriv_vector(&vx);
+  gsl_vector *v = rb_deriv_vector(&vv);
   VALUE vwork = rb_deriv_new_vector(x->size);
   gsl_deriv_function F;
   double result = 0.0, esterr = 0.0, final_step = 0.0;
@@ -433,7 +453,7 @@ static VALUE rb_deriv_directional(VALUE module, VALUE params, VALUE proc, VALUE 
   F.n = x->size;
   F.params = (void *)proc;
   rb_deriv_status(gsl_deriv_directional(&p->params, &F, x, v, &result, &esterr,
-                                        &final_step, &neval, NULL, rb_deriv_vector(vwork)),
+                                        &final_step, &neval, NULL, rb_deriv_vector(&vwork)),
                   "gsl_deriv_directional");
   RB_GC_GUARD(params);
   RB_GC_GUARD(proc);
@@ -447,8 +467,8 @@ static VALUE rb_deriv_directional(VALUE module, VALUE params, VALUE proc, VALUE 
 static VALUE rb_deriv_gradient_fixed(VALUE module, VALUE params, VALUE proc, VALUE vx, VALUE vh)
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
-  gsl_vector *x = rb_deriv_vector(vx);
-  gsl_vector *h = rb_deriv_vector(vh);
+  gsl_vector *x = rb_deriv_vector(&vx);
+  gsl_vector *h = rb_deriv_vector(&vh);
   VALUE vresult = rb_deriv_new_vector(x->size);
   VALUE verr = rb_deriv_new_vector(x->size);
   VALUE vwork = rb_deriv_new_vector(x->size);
@@ -461,8 +481,8 @@ static VALUE rb_deriv_gradient_fixed(VALUE module, VALUE params, VALUE proc, VAL
   F.n = x->size;
   F.params = (void *)proc;
   rb_deriv_status(gsl_deriv_gradient_fixed(&p->params, &F, x, h,
-                                           rb_deriv_vector(vresult), rb_deriv_vector(verr),
-                                           &neval, rb_deriv_vector(vwork)),
+                                           rb_deriv_vector(&vresult), rb_deriv_vector(&verr),
+                                           &neval, rb_deriv_vector(&vwork)),
                   "gsl_deriv_gradient_fixed");
   RB_GC_GUARD(params);
   RB_GC_GUARD(proc);
@@ -477,7 +497,7 @@ static VALUE rb_deriv_gradient_fixed(VALUE module, VALUE params, VALUE proc, VAL
 static VALUE rb_deriv_gradient(VALUE module, VALUE params, VALUE proc, VALUE vx)
 {
   rb_gsl_deriv_params *p = rb_params_get(params);
-  gsl_vector *x = rb_deriv_vector(vx);
+  gsl_vector *x = rb_deriv_vector(&vx);
   VALUE vresult = rb_deriv_new_vector(x->size);
   VALUE verr = rb_deriv_new_vector(x->size);
   VALUE vstep = rb_deriv_new_vector(x->size);
@@ -491,8 +511,8 @@ static VALUE rb_deriv_gradient(VALUE module, VALUE params, VALUE proc, VALUE vx)
   F.n = x->size;
   F.params = (void *)proc;
   rb_deriv_status(gsl_deriv_gradient(&p->params, &F, x,
-                                     rb_deriv_vector(vresult), rb_deriv_vector(verr),
-                                     rb_deriv_vector(vstep), &neval, rb_deriv_vector(vwork)),
+                                     rb_deriv_vector(&vresult), rb_deriv_vector(&verr),
+                                     rb_deriv_vector(&vstep), &neval, rb_deriv_vector(&vwork)),
                   "gsl_deriv_gradient");
   RB_GC_GUARD(params);
   RB_GC_GUARD(proc);
@@ -542,8 +562,8 @@ static VALUE rb_jacobian_alloc(VALUE klass, VALUE params, VALUE vrows, VALUE vco
 static VALUE rb_jacobian_fixed(VALUE obj, VALUE proc, VALUE vx, VALUE vh)
 {
   rb_gsl_deriv_jacobian *jac = rb_jacobian_get(obj);
-  gsl_vector *x = rb_deriv_vector(vx);
-  gsl_vector *h = rb_deriv_vector(vh);
+  gsl_vector *x = rb_deriv_vector(&vx);
+  gsl_vector *h = rb_deriv_vector(&vh);
   VALUE vJ = rb_deriv_new_matrix(jac->w->nrows, jac->w->ncols);
   VALUE verr = rb_deriv_new_matrix(jac->w->nrows, jac->w->ncols);
   gsl_deriv_vec_function F;
@@ -568,7 +588,7 @@ static VALUE rb_jacobian_fixed(VALUE obj, VALUE proc, VALUE vx, VALUE vh)
 static VALUE rb_jacobian_adaptive(VALUE obj, VALUE proc, VALUE vx)
 {
   rb_gsl_deriv_jacobian *jac = rb_jacobian_get(obj);
-  gsl_vector *x = rb_deriv_vector(vx);
+  gsl_vector *x = rb_deriv_vector(&vx);
   VALUE vJ = rb_deriv_new_matrix(jac->w->nrows, jac->w->ncols);
   VALUE verr = rb_deriv_new_matrix(jac->w->nrows, jac->w->ncols);
   VALUE vstep = rb_deriv_new_matrix(jac->w->nrows, jac->w->ncols);

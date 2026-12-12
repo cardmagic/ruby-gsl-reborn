@@ -50,6 +50,7 @@ class IntegrationQuadTest < GSL::TestCase
     assert_raise(ArgumentError) { f.integration_romberg(1.0, 0.0) }
     assert_raise(ArgumentError) { GSL::Integration::Romberg.alloc(0) }
     assert_raise(ArgumentError) { f.integration_romberg(0.0, 1.0, -1.0, 1e-8) }
+    assert_raise(ArgumentError) { GSL::Integration.romberg }
   end
 
   def test_lebedev_sphere
@@ -75,5 +76,16 @@ class IntegrationQuadTest < GSL::TestCase
 
     assert_raise(GSL::ERROR::EDOM) { GSL::Integration::Lebedev.alloc(7) }
     assert_raise(ArgumentError) { leb.integrate }
+  end
+
+  def test_lebedev_failed_alloc_is_not_wrapped
+    omit 'GSL 2.8 Lebedev quadrature is required' unless gsl_version_at_least?(2, 8)
+
+    GSL.set_error_handler_off
+    begin
+      assert_raise(RuntimeError) { GSL::Integration::Lebedev.alloc(7) }
+    ensure
+      GSL.set_default_error_handler
+    end
   end
 end

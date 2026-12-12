@@ -34,6 +34,12 @@ static void rb_quad_status(int status, const char *what)
     rb_gsl_error_handler(what, __FILE__, __LINE__, status);
 }
 
+static void rb_quad_require(const void *ptr, const char *what)
+{
+  if (ptr == NULL)
+    rb_raise(rb_eRuntimeError, "%s failed", what);
+}
+
 #ifdef GSL_2_4_LATER
 
 static VALUE cFixed;
@@ -155,6 +161,7 @@ static VALUE rb_fixed_alloc(int argc, VALUE *argv, VALUE klass)
   alpha = argc > 4 ? NUM2DBL(argv[4]) : 0.0;
   beta = argc > 5 ? NUM2DBL(argv[5]) : 0.0;
   w = gsl_integration_fixed_alloc(type, n, a, b, alpha, beta);
+  rb_quad_require(w, "gsl_integration_fixed_alloc");
   return TypedData_Wrap_Struct(klass, &rb_fixed_data_type, w);
 }
 
@@ -260,6 +267,7 @@ static VALUE rb_romberg_alloc(VALUE klass, VALUE n)
 {
   gsl_integration_romberg_workspace *w;
   w = gsl_integration_romberg_alloc(rb_quad_size(n, "n"));
+  rb_quad_require(w, "gsl_integration_romberg_alloc");
   return TypedData_Wrap_Struct(klass, &rb_romberg_data_type, w);
 }
 
@@ -293,10 +301,11 @@ static VALUE rb_romberg_parse(int argc, VALUE *argv, VALUE func, int func_is_arg
   int narg = argc - base;
   double a, b, epsabs = 0.0, epsrel = 1.0e-10;
   VALUE ws;
-  VALUE function = func_is_argv0 ? argv[0] : func;
+  VALUE function;
 
   if (narg < 2 || narg > 5)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2..5)", narg);
+  function = func_is_argv0 ? argv[0] : func;
   a = NUM2DBL(argv[base]);
   b = NUM2DBL(argv[base + 1]);
   if (!(a < b))
@@ -373,6 +382,7 @@ static VALUE rb_lebedev_alloc(VALUE klass, VALUE n)
 {
   gsl_integration_lebedev_workspace *w;
   w = gsl_integration_lebedev_alloc(rb_quad_size(n, "n"));
+  rb_quad_require(w, "gsl_integration_lebedev_alloc");
   return TypedData_Wrap_Struct(klass, &rb_lebedev_data_type, w);
 }
 
