@@ -10,7 +10,7 @@
 gem "ruby-gsl-reborn"
 ```
 
-**What you get.** Calls stay in-process, at GSL's C speed: linear algebra, SVD, statistics, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
+**What you get.** Calls stay in-process, at GSL's C speed: linear algebra, SVD, statistics, moving-window statistics, digital filters, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
 
 **Compatibility.** GNU GSL 2.x, tested through GSL 2.9. The build finds libgsl with `pkg-config` when it is available and falls back to `gsl-config`. `--with-gsl-dir` and explicit `--with-gsl-version`, `--with-gsl-cflags`, and `--with-gsl-libs` overrides still apply. CI covers Ruby 3.2, 3.3, and 3.4, a GSL 2.9 build from source, and a Ruby 3.4 job that compiles with `GSL_SANITIZE=1` and runs the suite with address and undefined-behavior checks.
 

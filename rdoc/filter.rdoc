@@ -1,0 +1,95 @@
+#
+# = Digital Filtering
+# These methods wrap GSL's <tt>gsl_filter</tt> module. They are available when
+# the extension is built against GSL 2.5 or later. On an older library
+# <tt>GSL::Filter</tt> is not defined.
+#
+# == Endpoint handling
+# Filters use the same three endpoint rules as moving-window statistics:
+#
+# * <tt>GSL::Filter::END_PADZERO</tt>
+# * <tt>GSL::Filter::END_PADVALUE</tt>
+# * <tt>GSL::Filter::END_TRUNCATE</tt>
+#
+# The numeric values match <tt>GSL::MovStat::END_PADZERO</tt> and the other
+# <tt>GSL::MovStat</tt> end types.
+#
+# == Gaussian filter
+# The Gaussian kernel of length <tt>K</tt> is
+#
+#    G(x) = exp(-x^2 / (2 sigma^2))
+#
+# with <tt>x</tt> running from <tt>-1</tt> to <tt>1</tt> across the kernel.
+# <tt>alpha</tt> is the number of standard deviations that fit in half of that
+# kernel, so <tt>sigma = 1 / alpha</tt> on that unit interval. Order <tt>0</tt>
+# is the smoothing kernel. Orders <tt>1</tt> through
+# <tt>GSL::Filter::GAUSSIAN_MAX_ORDER</tt> (10) are derivatives of that kernel.
+# A normalized order-0 kernel sums to 1. <tt>alpha</tt> must be positive.
+#
+# ---
+# * GSL::Filter.gaussian_kernel(alpha, order, length[, normalize])
+# * GSL::Filter.gaussian_kernel(alpha, order, vector[, normalize])
+#
+#   Builds the kernel. <tt>length</tt> must be positive. <tt>normalize</tt>
+#   defaults to <tt>true</tt>. Pass a <tt>GSL::Vector</tt> to write the kernel
+#   into it; the same vector is returned.
+#
+# ---
+# * GSL::Filter::Gaussian.alloc(k)
+# * workspace.size
+# * workspace.apply(endtype, alpha, order, x[, y])
+#
+#   <tt>k</tt> is the kernel length and must be a positive odd integer. An even
+#   length would be rounded up by GSL; the binding rejects it instead.
+#   <tt>apply</tt> filters <tt>x</tt> and returns <tt>y</tt>. Omit <tt>y</tt> to
+#   allocate the output. A constant input and a normalized order-0 kernel, with
+#   <tt>END_PADVALUE</tt>, stays equal to that constant. The same input with
+#   order <tt>1</tt> is <tt>0</tt>, because the derivative kernel sums to zero.
+#
+#   The module form takes the workspace last:
+#
+#      y = GSL::Filter::Gaussian.apply(endtype, alpha, order, x, workspace)
+#
+# == Median filters
+# ---
+# * GSL::Filter::Median.alloc(k)
+# * workspace.apply(endtype, x[, y])
+#
+#   Standard median filter. It matches <tt>GSL::MovStat#median</tt> for the same
+#   odd window and end type. <tt>k</tt> must be a positive odd integer.
+#
+# ---
+# * GSL::Filter::RMedian.alloc(k)
+# * workspace.apply(endtype, x[, y])
+#
+#   Recursive median filter. <tt>k</tt> must be a positive odd integer.
+#   <tt>workspace.size</tt> is that length. A constant input is unchanged.
+#
+# == Impulse filter
+# A sample is replaced by the window median when it lies more than <tt>t</tt>
+# local scale units away from that median:
+#
+#    y[i] = median[i]    if |x[i] - median[i]| > t * scale[i]
+#    y[i] = x[i]         otherwise
+#
+# <tt>t</tt> must be non-negative. The scale is one of:
+#
+# * <tt>GSL::Filter::SCALE_MAD</tt> — median absolute deviation, scaled toward a Gaussian standard deviation
+# * <tt>GSL::Filter::SCALE_IQR</tt> — interquartile range, with GSL's Gaussian scale factor
+# * <tt>GSL::Filter::SCALE_SN</tt> — <tt>S_n</tt>
+# * <tt>GSL::Filter::SCALE_QN</tt> — <tt>Q_n</tt>
+#
+# ---
+# * GSL::Filter::Impulse.alloc(k)
+# * workspace.apply(endtype, scale, t, x)
+# * workspace.apply(endtype, scale, t, x, y, xmedian, xsigma, ioutlier)
+#
+#   <tt>k</tt> must be a positive odd integer. The return value is
+#
+#      [y, xmedian, xsigma, noutlier, ioutlier]
+#
+#   <tt>ioutlier</tt> is a <tt>GSL::Vector::Int</tt> of the same length as
+#   <tt>x</tt>, with <tt>1</tt> at each replaced sample and <tt>0</tt> elsewhere.
+#   <tt>noutlier</tt> is the number of <tt>1</tt>s. Pass the four output vectors
+#   to write into them; their lengths must match <tt>x</tt>.
+#
