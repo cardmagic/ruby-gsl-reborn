@@ -77,7 +77,13 @@ class InterpAllocTest < GSL::TestCase
         assert_linear_sample(sized, [3.5].to_gv)
 
         implicit = GSL::Interp.alloc('linear', @x.length)
-        assert_in_delta 3.5, implicit.eval(@x, @y, 3.5), 1e-12
+        values = implicit.eval(
+          [0, 1, 2, 3, 4].to_gv,
+          [0, 1, 2, 3, 4].to_gv,
+          [3.5, 2.5]
+        )
+        assert_in_delta 3.5, values[0], 1e-12
+        assert_in_delta 2.5, values[1], 1e-12
 
         loaded = GSL::Interp.alloc('linear', @x, @y)
         assert_linear_sample(loaded, 3.5)

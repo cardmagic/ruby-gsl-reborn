@@ -326,7 +326,6 @@ void gsl_matrix_complex_mul(gsl_matrix_complex *mnew, const gsl_matrix_complex *
                             const gsl_matrix_complex *mb)
 {
   gsl_complex alpha, beta;
-  /* Result is (m->size1 x mb->size2); the inner dimensions must agree. */
   if (m->size2 != mb->size1 || m->size1 != mnew->size1 || mb->size2 != mnew->size2) {
     rb_raise(rb_eIndexError,
              "matrix dimensions do not match for multiplication (%d x %d) * (%d x %d) -> (%d x %d)",
