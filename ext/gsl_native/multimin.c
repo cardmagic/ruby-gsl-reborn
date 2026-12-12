@@ -98,7 +98,12 @@ static VALUE rb_gsl_multimin_function_new(int argc, VALUE *argv, VALUE klass)
   default:
     rb_raise(rb_eArgError, "wrong number of arguments");
   }
-  return TypedData_Wrap_Struct(klass, &gsl_multimin_function_data_type, F);
+  {
+    VALUE ret = TypedData_Wrap_Struct(klass, &gsl_multimin_function_data_type, F);
+    /* Keep ary rooted until the wrapper's mark function can see it. */
+    RB_GC_GUARD(ary);
+    return ret;
+  }
 }
 
 void gsl_multimin_function_free(gsl_multimin_function *f)
@@ -216,12 +221,16 @@ static VALUE rb_gsl_multimin_function_fdf_new(int argc, VALUE *argv, VALUE klass
   F->df = &rb_gsl_multimin_function_fdf_df;
   F->fdf = &rb_gsl_multimin_function_fdf_fdf;
   ary = rb_ary_new2(4);
-  /*  (VALUE) F->params = ary;*/
   F->params = (void *) ary;
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
   set_function_fdf(argc, argv, F);
-  return TypedData_Wrap_Struct(klass, &gsl_multimin_function_fdf_data_type, F);
+  {
+    VALUE ret = TypedData_Wrap_Struct(klass, &gsl_multimin_function_fdf_data_type, F);
+    /* Keep ary rooted until the wrapper's mark function can see it. */
+    RB_GC_GUARD(ary);
+    return ret;
+  }
 }
 
 void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f)

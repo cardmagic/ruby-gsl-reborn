@@ -247,6 +247,69 @@ class BlasTest < GSL::TestCase
     assert_rel y[0].im, e[0].im, DBLEPS, 'zcopy imag'
   end
 
+  # zgemm: C = alpha * op(A) * op(B) + beta * C
+  # Two arguments use alpha = 1 and beta = 0.
+  def test_zgemm_two_arguments
+    a = complex_matrix([[[1, 1], [0, 0]], [[0, 0], [1, -1]]])
+    b = complex_matrix([[[2, 0], [0, 0]], [[0, 0], [3, 0]]])
+
+    c = GSL::Blas.zgemm(a, b)
+
+    assert_kind_of GSL::Matrix::Complex, c
+    assert_rel c[0, 0].re, 2.0, DBLEPS, 'zgemm two-arg [0,0] real'
+    assert_rel c[0, 0].im, 2.0, DBLEPS, 'zgemm two-arg [0,0] imag'
+    assert_rel c[0, 1].re, 0.0, DBLEPS, 'zgemm two-arg [0,1] real'
+    assert_rel c[0, 1].im, 0.0, DBLEPS, 'zgemm two-arg [0,1] imag'
+    assert_rel c[1, 0].re, 0.0, DBLEPS, 'zgemm two-arg [1,0] real'
+    assert_rel c[1, 0].im, 0.0, DBLEPS, 'zgemm two-arg [1,0] imag'
+    assert_rel c[1, 1].re, 3.0, DBLEPS, 'zgemm two-arg [1,1] real'
+    assert_rel c[1, 1].im, -3.0, DBLEPS, 'zgemm two-arg [1,1] imag'
+  end
+
+  def test_zgemm_explicit_alpha_beta
+    a = complex_matrix([[[1, 0], [0, 0]], [[0, 0], [1, 0]]])
+    b = complex_matrix([[[1, 0], [2, 0]], [[3, 0], [4, 0]]])
+    c = complex_matrix([[[10, 0], [20, 0]], [[30, 0], [40, 0]]])
+    alpha = GSL::Complex.alloc(2.0, 0.0)
+    beta = GSL::Complex.alloc(0.5, 0.0)
+
+    result = GSL::Blas.zgemm(GSL::Blas::NoTrans, GSL::Blas::NoTrans, alpha, a, b, beta, c)
+
+    assert_same c, result
+    # 2*B + 0.5*C = [[2, 4], [6, 8]] + [[5, 10], [15, 20]]
+    assert_rel c[0, 0].re, 7.0, DBLEPS, 'zgemm alpha/beta [0,0] real'
+    assert_rel c[0, 1].re, 14.0, DBLEPS, 'zgemm alpha/beta [0,1] real'
+    assert_rel c[1, 0].re, 21.0, DBLEPS, 'zgemm alpha/beta [1,0] real'
+    assert_rel c[1, 1].re, 28.0, DBLEPS, 'zgemm alpha/beta [1,1] real'
+    assert_rel c[0, 0].im, 0.0, DBLEPS, 'zgemm alpha/beta [0,0] imag'
+    assert_rel c[1, 1].im, 0.0, DBLEPS, 'zgemm alpha/beta [1,1] imag'
+  end
+
+  def test_zgemm_complex_alpha
+    a = complex_matrix([[[1, 0], [0, 0]], [[0, 0], [1, 0]]])
+    b = complex_matrix([[[4, 0], [0, 0]], [[0, 0], [5, 0]]])
+    c = complex_matrix([[[0, 0], [0, 0]], [[0, 0], [0, 0]]])
+    alpha = GSL::Complex.alloc(0.0, 1.0)
+    beta = GSL::Complex.alloc(0.0, 0.0)
+
+    GSL::Blas.zgemm(GSL::Blas::NoTrans, GSL::Blas::NoTrans, alpha, a, b, beta, c)
+
+    assert_rel c[0, 0].re, 0.0, DBLEPS, 'zgemm i*alpha [0,0] real'
+    assert_rel c[0, 0].im, 4.0, DBLEPS, 'zgemm i*alpha [0,0] imag'
+    assert_rel c[1, 1].re, 0.0, DBLEPS, 'zgemm i*alpha [1,1] real'
+    assert_rel c[1, 1].im, 5.0, DBLEPS, 'zgemm i*alpha [1,1] imag'
+  end
+
+  def complex_matrix(rows)
+    matrix = GSL::Matrix::Complex.alloc(rows.length, rows[0].length)
+    rows.each_with_index do |row, i|
+      row.each_with_index do |(re, im), j|
+        matrix[i, j] = GSL::Complex.alloc(re, im)
+      end
+    end
+    matrix
+  end
+
   def test_dnrm2
     return unless GSL.have_narray?
 

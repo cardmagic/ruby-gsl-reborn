@@ -94,6 +94,9 @@ static VALUE rb_gsl_multifit_ndlinear_alloc(int argc, VALUE *argv, VALUE klass)
   free((size_t*) N);
 
   wspace = TypedData_Wrap_Struct(cWorkspace, &Workspace_data_type, w);
+  /* params lives only in the workspace until the wrapper can mark it. */
+  RB_GC_GUARD(params);
+  RB_GC_GUARD(pp);
 
   return wspace;
 }

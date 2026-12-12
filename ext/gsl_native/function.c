@@ -73,13 +73,15 @@ void gsl_function_mark(gsl_function *f)
 static VALUE rb_gsl_function_alloc(int argc, VALUE *argv, VALUE klass)
 {
   gsl_function *f = NULL;
-  VALUE obj;
+  VALUE obj, params;
   f = ALLOC(gsl_function);
   f->function = &rb_gsl_function_f;
-  /*  (VALUE) f->params = rb_ary_new2(2);*/
-  f->params = (void *) rb_ary_new2(2);
-  rb_ary_store((VALUE) f->params, 1, Qnil);
+  params = rb_ary_new2(2);
+  rb_ary_store(params, 1, Qnil);
+  f->params = (void *) params;
   obj = TypedData_Wrap_Struct(klass, &gsl_function_data_type, f);
+  /* params lives only in malloc'd memory until the wrapper can mark it. */
+  RB_GC_GUARD(params);
   rb_gsl_function_set_f(argc, argv, obj);
   return obj;
 }
@@ -345,12 +347,16 @@ static VALUE rb_gsl_function_fdf_new(int argc, VALUE *argv, VALUE klass)
   F->df = &rb_gsl_function_fdf_df;
   F->fdf = &rb_gsl_function_fdf_fdf;
   ary = rb_ary_new2(4);
-  /*  (VALUE) F->params = ary;*/
   F->params = (void *) ary;
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
   for (i = 0; (int) i < argc; i++) setfunc(i, argv, F);
-  return TypedData_Wrap_Struct(klass, &gsl_function_fdf_data_type, F);
+  {
+    VALUE ret = TypedData_Wrap_Struct(klass, &gsl_function_fdf_data_type, F);
+    /* Keep ary rooted until the wrapper's mark function can see it. */
+    RB_GC_GUARD(ary);
+    return ret;
+  }
 }
 
 void gsl_function_fdf_free(gsl_function_fdf *f)

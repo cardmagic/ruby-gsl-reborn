@@ -448,6 +448,8 @@ static VALUE rb_ool_conmin_function_alloc(int argc, VALUE *argv, VALUE klass)
   rb_ary_store(ary, 4, Qnil);  /* params */
 //  set_functions(argc, argv, F);
   obj = TypedData_Wrap_Struct(klass, &ool_conmin_function_data_type, F);
+  /* ary lives only in malloc'd memory until the wrapper can mark it. */
+  RB_GC_GUARD(ary);
   rb_ool_conmin_function_set(argc, argv, obj);
   return obj;
 }
