@@ -11,25 +11,20 @@ class SfTest < GSL::TestCase
   TEST_FACTOR = 100.0
   TEST_SIGMA = 1.5
 
-  # GSL 2.9 evaluates these terminating 1F1 series. Earlier releases
-  # return a much smaller value for the same arguments.
+  # GSL 2.9 corrected several hypergeometric reference values. Earlier
+  # releases still return the legacy numbers, so the expectation follows
+  # the library that is linked.
   def self.gsl_version_at_least?(major, minor)
     maj, min, = GSL::VERSION.split('.').map(&:to_i)
     maj > major || (maj == major && min >= minor)
   end
 
-  HYPERG_1F1_INT_NEG100 =
-    if gsl_version_at_least?(2, 9)
-      49303272.2624053732
-    else
-      1.64284868563391159e-35
-    end
-  HYPERG_1F1_INT_M10_M100_M100 =
-    if gsl_version_at_least?(2, 9)
-      4.41482502054033638e-07
-    else
-      8.19512187960476424e-09
-    end
+  def self.gsl29(legacy, current)
+    gsl_version_at_least?(2, 9) ? current : legacy
+  end
+
+  HYPERG_1F1_INT_NEG100 = gsl29(1.64284868563391159e-35, 4.9303272262405369733e+7)
+  HYPERG_1F1_INT_M10_M100_M100 = gsl29(8.19512187960476424e-09, 4.4148250205403363517e-7)
 
   ERR_INCONS = 'value / expected not consistent within reported error'
 
@@ -756,8 +751,7 @@ class SfTest < GSL::TestCase
       [:hyperg_1F1_int_e, [-100, -200, 10.0],  139.38026829540687270, 0],
       [:hyperg_1F1_int_e, [-100, -200, 100.0],  1.1669433576237933752e+19, 1],
       [:hyperg_1F1_int_e, [-10, -20, -1.0],  0.6025549561148035735, 0],
-      # GSL 2.9 / Apple libm differs by about 1.7e-4 on |(a-b)/(a+b)|.
-      [:hyperg_1F1_int_e, [-10, -20, -10.0],  0.00357079636732993491, 1.0e-4],
+      [:hyperg_1F1_int_e, [-10, -20, -10.0], gsl29(0.00357079636732993491, 0.0035720118279457804742), 1],
       [:hyperg_1F1_int_e, [-10, -20, -100.0], HYPERG_1F1_INT_NEG100, 2],
       [:hyperg_1F1_int_e, [-10, -100, -1.0],  0.90442397250313899, 0],
       [:hyperg_1F1_int_e, [-10, -100, -10.0],  0.35061515251367215, 1],
@@ -1020,14 +1014,14 @@ class SfTest < GSL::TestCase
       [:hyperg_2F1_renorm_e, [8, 8, 5, 0.5], 175.2380952380952381, 1],
       [:hyperg_2F1_renorm_e, [9, 9, -1.5, 0.99], 1.6063266334913066551e+46, 2],
       [:hyperg_2F1_renorm_e, [9, 9, -1.5, -0.99], 0.06234327316254516616, 2],
-      [:hyperg_2F1_renorm_e, [5, 5, -1, 0.5], 4949760.0, 1],
-      [:hyperg_2F1_renorm_e, [5, 5, -10, 0.5], 139408493229637632000.0, 2],
-      [:hyperg_2F1_renorm_e, [5, 5, -100, 0.5], 3.0200107544594411315e+206, 3],
+      [:hyperg_2F1_renorm_e, [5, 5, -1, 0.5], gsl29(4949760.0, 1237440.0), 1],
+      [:hyperg_2F1_renorm_e, [5, 5, -10, 0.5], gsl29(139408493229637632000.0, 68070553334784000.0), 2],
+      [:hyperg_2F1_renorm_e, [5, 5, -100, 0.5], gsl29(3.0200107544594411315e+206, 1.191184208770032773e+176), 3],
       [:hyperg_2F1_conj_renorm_e, [9, 9, -1.5, 0.99], 5.912269095984229412e+49, 2],
       [:hyperg_2F1_conj_renorm_e, [9, 9, -1.5, -0.99], 0.10834020229476124874, 2],
-      [:hyperg_2F1_conj_renorm_e, [5, 5, -1, 0.5], 1.4885106335357933625e+08, 2],
-      [:hyperg_2F1_conj_renorm_e, [5, 5, -10, 0.5], 7.968479361426355095e+21, 2],
-      [:hyperg_2F1_conj_renorm_e, [5, 5, -100, 0.5], 3.1113180227052313057e+208, 3]
+      [:hyperg_2F1_conj_renorm_e, [5, 5, -1, 0.5], gsl29(1.4885106335357933625e+08, 37212765.838394834063), 2],
+      [:hyperg_2F1_conj_renorm_e, [5, 5, -10, 0.5], gsl29(7.968479361426355095e+21, 3890859063196462448.5), 2],
+      [:hyperg_2F1_conj_renorm_e, [5, 5, -100, 0.5], gsl29(3.1113180227052313057e+208, 1.2271985759108486647e+178), 3]
     ],
     :legendre => [
       [:legendre_P1_e, [-0.5], -0.5, 0],
