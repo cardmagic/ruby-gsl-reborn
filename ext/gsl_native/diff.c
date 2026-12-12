@@ -12,7 +12,81 @@
 #include "include/rb_gsl_common.h"
 #include "include/rb_gsl_function.h"
 #include <gsl/gsl_math.h>
-#include <gsl/gsl_diff.h>
+
+static int diff_backward(const gsl_function *f, double x, double *result, double *abserr)
+{
+  int i, k;
+  double h = GSL_SQRT_DBL_EPSILON;
+  double a[3], d[3], a2;
+
+  for (i = 0; i < 3; i++) {
+    a[i] = x + (i - 2.0) * h;
+    d[i] = GSL_FN_EVAL(f, a[i]);
+  }
+  for (k = 1; k < 4; k++) {
+    for (i = 0; i < 3 - k; i++)
+      d[i] = (d[i + 1] - d[i]) / (a[i + k] - a[i]);
+  }
+  a2 = fabs(d[0] + d[1] + d[2]);
+  if (a2 < 100.0 * GSL_SQRT_DBL_EPSILON)
+    a2 = 100.0 * GSL_SQRT_DBL_EPSILON;
+  h = sqrt(GSL_SQRT_DBL_EPSILON / (2.0 * a2));
+  if (h > 100.0 * GSL_SQRT_DBL_EPSILON)
+    h = 100.0 * GSL_SQRT_DBL_EPSILON;
+  *result = (GSL_FN_EVAL(f, x) - GSL_FN_EVAL(f, x - h)) / h;
+  *abserr = fabs(10.0 * a2 * h);
+  return GSL_SUCCESS;
+}
+
+static int diff_forward(const gsl_function *f, double x, double *result, double *abserr)
+{
+  int i, k;
+  double h = GSL_SQRT_DBL_EPSILON;
+  double a[3], d[3], a2;
+
+  for (i = 0; i < 3; i++) {
+    a[i] = x + i * h;
+    d[i] = GSL_FN_EVAL(f, a[i]);
+  }
+  for (k = 1; k < 4; k++) {
+    for (i = 0; i < 3 - k; i++)
+      d[i] = (d[i + 1] - d[i]) / (a[i + k] - a[i]);
+  }
+  a2 = fabs(d[0] + d[1] + d[2]);
+  if (a2 < 100.0 * GSL_SQRT_DBL_EPSILON)
+    a2 = 100.0 * GSL_SQRT_DBL_EPSILON;
+  h = sqrt(GSL_SQRT_DBL_EPSILON / (2.0 * a2));
+  if (h > 100.0 * GSL_SQRT_DBL_EPSILON)
+    h = 100.0 * GSL_SQRT_DBL_EPSILON;
+  *result = (GSL_FN_EVAL(f, x + h) - GSL_FN_EVAL(f, x)) / h;
+  *abserr = fabs(10.0 * a2 * h);
+  return GSL_SUCCESS;
+}
+
+static int diff_central(const gsl_function *f, double x, double *result, double *abserr)
+{
+  int i, k;
+  double h = GSL_SQRT_DBL_EPSILON;
+  double a[4], d[4], a3;
+
+  for (i = 0; i < 4; i++) {
+    a[i] = x + (i - 2.0) * h;
+    d[i] = GSL_FN_EVAL(f, a[i]);
+  }
+  for (k = 1; k < 5; k++) {
+    for (i = 0; i < 4 - k; i++)
+      d[i] = (d[i + 1] - d[i]) / (a[i + k] - a[i]);
+  }
+  a3 = fabs(d[0] + d[1] + d[2] + d[3]);
+  if (a3 < 100.0 * GSL_SQRT_DBL_EPSILON)
+    a3 = 100.0 * GSL_SQRT_DBL_EPSILON;
+  h = pow(GSL_SQRT_DBL_EPSILON / (2.0 * a3), 1.0 / 3.0);
+  if (h > 100.0 * GSL_SQRT_DBL_EPSILON)
+    h = 100.0 * GSL_SQRT_DBL_EPSILON;
+  *result = (GSL_FN_EVAL(f, x + h) - GSL_FN_EVAL(f, x - h)) / (2.0 * h);
+  *abserr = fabs(100.0 * a3 * h * h);
+  return GSL_SUCCESS;
+}
 
 static int get_func(int argc, VALUE *argv, VALUE obj, VALUE *ff, VALUE *xx);
 
@@ -43,7 +117,7 @@ static VALUE rb_gsl_diff_eval(VALUE obj, VALUE xx,
 {
   gsl_function *f = NULL;
   double result, abserr;
-  VALUE x, ary, aerr;
+  VALUE x, ary, aerr, rvnew, rverr, rmnew, rmerr;
   gsl_vector *v = NULL, *vnew = NULL, *verr = NULL;
   gsl_matrix *m = NULL, *mnew = NULL, *merr = NULL;
   size_t n, i, j;
@@ -96,18 +170,30 @@ static VALUE rb_gsl_diff_eval(VALUE obj, VALUE xx,
       TypedData_Get_Struct(xx, gsl_vector, &gsl_vector_data_type, v);
       vnew = gsl_vector_alloc(v->size);
       verr = gsl_vector_alloc(v->size);
+      if (vnew == NULL || verr == NULL) {
+        gsl_vector_free(vnew);
+        gsl_vector_free(verr);
+        rb_raise(rb_eNoMemError, "failed to allocate vector");
+      }
+      rvnew = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
+      rverr = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, verr);
       for (i = 0; i < v->size; i++) {
         (*diff)(f, gsl_vector_get(v, i), &result, &abserr);
         gsl_vector_set(vnew, i, result);
         gsl_vector_set(verr, i, abserr);
       }
-      return rb_ary_new3(2,
-                         TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew),
-                         TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, verr));
+      return rb_ary_new3(2, rvnew, rverr);
     } else if (MATRIX_P(xx)) {
       TypedData_Get_Struct(xx, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       merr = gsl_matrix_alloc(m->size1, m->size2);
+      if (mnew == NULL || merr == NULL) {
+        gsl_matrix_free(mnew);
+        gsl_matrix_free(merr);
+        rb_raise(rb_eNoMemError, "failed to allocate matrix");
+      }
+      rmnew = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
+      rmerr = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, merr);
       for (i = 0; i < m->size1; i++) {
         for (j = 0; j < m->size2; j++) {
           (*diff)(f, gsl_matrix_get(m, i, j), &result, &abserr);
@@ -115,9 +201,7 @@ static VALUE rb_gsl_diff_eval(VALUE obj, VALUE xx,
           gsl_matrix_set(merr, i, j, abserr);
         }
       }
-      return rb_ary_new3(2,
-                         TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew),
-                         TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, merr));
+      return rb_ary_new3(2, rmnew, rmerr);
     } else {
       rb_raise(rb_eTypeError, "wrong argument type");
     }
@@ -130,21 +214,21 @@ static VALUE rb_gsl_diff_central(int argc, VALUE *argv, VALUE obj)
 {
   VALUE ff, xx;
   get_func(argc, argv, obj, &ff, &xx);
-  return rb_gsl_diff_eval(ff, xx, gsl_diff_central);
+  return rb_gsl_diff_eval(ff, xx, diff_central);
 }
 
 static VALUE rb_gsl_diff_forward(int argc, VALUE *argv, VALUE obj)
 {
   VALUE ff, xx;
   get_func(argc, argv, obj, &ff, &xx);
-  return rb_gsl_diff_eval(ff, xx, gsl_diff_forward);
+  return rb_gsl_diff_eval(ff, xx, diff_forward);
 }
 
 static VALUE rb_gsl_diff_backward(int argc, VALUE *argv, VALUE obj)
 {
   VALUE ff, xx;
   get_func(argc, argv, obj, &ff, &xx);
-  return rb_gsl_diff_eval(ff, xx, gsl_diff_backward);
+  return rb_gsl_diff_eval(ff, xx, diff_backward);
 }
 
 void Init_gsl_diff(VALUE module)

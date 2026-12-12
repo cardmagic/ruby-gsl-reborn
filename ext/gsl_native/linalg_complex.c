@@ -10,9 +10,86 @@
 */
 
 #include <gsl/gsl_math.h>
+#include <gsl/gsl_complex_math.h>
+#include <gsl/gsl_blas.h>
 #include "include/rb_gsl_array.h"
 #include "include/rb_gsl_common.h"
 #include "include/rb_gsl_linalg.h"
+
+struct complex_hh_apply {
+  gsl_complex tau;
+  gsl_vector_complex *v;
+  gsl_matrix_complex *A;
+  gsl_vector_complex *work;
+  gsl_complex saved_v0;
+  int restore_v0;
+};
+
+static int complex_householder_right(struct complex_hh_apply *h)
+{
+  gsl_complex mtau;
+  int status;
+
+  if (h->v->size != h->A->size2)
+    GSL_ERROR("matrix must match Householder vector dimensions", GSL_EBADLEN);
+  if (h->work->size != h->A->size1)
+    GSL_ERROR("workspace must match matrix", GSL_EBADLEN);
+  if (GSL_REAL(h->tau) == 0.0 && GSL_IMAG(h->tau) == 0.0)
+    return GSL_SUCCESS;
+
+  h->saved_v0 = gsl_vector_complex_get(h->v, 0);
+  h->restore_v0 = 1;
+  gsl_vector_complex_set(h->v, 0, gsl_complex_rect(1.0, 0.0));
+  status = gsl_blas_zgemv(CblasNoTrans, GSL_COMPLEX_ONE, h->A, h->v,
+                          GSL_COMPLEX_ZERO, h->work);
+  if (status)
+    return status;
+  GSL_SET_COMPLEX(&mtau, -GSL_REAL(h->tau), -GSL_IMAG(h->tau));
+  return gsl_blas_zgerc(mtau, h->work, h->v, h->A);
+}
+
+static VALUE complex_hh_right_body(VALUE arg)
+{
+  complex_householder_right((struct complex_hh_apply *)arg);
+  return Qnil;
+}
+
+#ifdef HAVE_GSL_LINALG_COMPLEX_HOUSEHOLDER_LEFT
+static VALUE complex_hh_left_body(VALUE arg)
+{
+  struct complex_hh_apply *h = (struct complex_hh_apply *)arg;
+
+  gsl_linalg_complex_householder_left(h->tau, h->v, h->A, h->work);
+  return Qnil;
+}
+#endif
+
+static VALUE complex_hh_ensure(VALUE arg)
+{
+  struct complex_hh_apply *h = (struct complex_hh_apply *)arg;
+
+  if (h->restore_v0)
+    gsl_vector_complex_set(h->v, 0, h->saved_v0);
+  gsl_vector_complex_free(h->work);
+  h->work = NULL;
+  return Qnil;
+}
+
+static void complex_hh_run(VALUE (*body)(VALUE), gsl_complex tau,
+                           gsl_vector_complex *v, gsl_matrix_complex *A,
+                           size_t work_size)
+{
+  struct complex_hh_apply h;
+
+  h.tau = tau;
+  h.v = v;
+  h.A = A;
+  h.restore_v0 = 0;
+  h.work = gsl_vector_complex_alloc(work_size);
+  if (h.work == NULL)
+    rb_raise(rb_eNoMemError, "failed to allocate Householder workspace");
+  rb_ensure(body, (VALUE)&h, complex_hh_ensure, (VALUE)&h);
+}
 
 extern VALUE mgsl_linalg;
 extern VALUE cgsl_complex;
@@ -571,7 +648,11 @@ static VALUE rb_gsl_linalg_complex_householder_hm(VALUE obj, VALUE t, VALUE vv, 
   TypedData_Get_Struct(t, gsl_complex, &gsl_complex_data_type, tau);
   TypedData_Get_Struct(vv, gsl_vector_complex, &gsl_vector_complex_data_type, v);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
+#ifdef HAVE_GSL_LINALG_COMPLEX_HOUSEHOLDER_LEFT
+  complex_hh_run(complex_hh_left_body, *tau, v, A, A->size2);
+#else
   gsl_linalg_complex_householder_hm(*tau, v, A);
+#endif
   return aa;
 }
 
@@ -586,7 +667,7 @@ static VALUE rb_gsl_linalg_complex_householder_mh(VALUE obj, VALUE t, VALUE vv, 
   TypedData_Get_Struct(t, gsl_complex, &gsl_complex_data_type, tau);
   TypedData_Get_Struct(vv, gsl_vector_complex, &gsl_vector_complex_data_type, v);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
-  gsl_linalg_complex_householder_hm(*tau, v, A);
+  complex_hh_run(complex_hh_right_body, *tau, v, A, A->size1);
   return aa;
 }
 

@@ -1,6 +1,9 @@
 require 'mkmf'
 require 'shellwords'
 
+extra_cppflags = ENV.fetch('CPPFLAGS', '').strip
+$CPPFLAGS = "#{$CPPFLAGS} #{extra_cppflags}" unless extra_cppflags.empty?
+
 def command_output(cmd, env = nil)
   popen_arg = env ? [env, *cmd] : cmd
   output = IO.popen(popen_arg, &:read)
@@ -249,6 +252,10 @@ have_func('gsl_sf_mathieu_ce_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_se_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_Mc_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_Ms_e', 'gsl/gsl_sf_mathieu.h');
+
+have_func('gsl_sf_log1p', 'gsl/gsl_sf_log.h')
+have_func('gsl_sf_log1pmx', 'gsl/gsl_sf_log.h')
+have_func('gsl_linalg_complex_householder_left', 'gsl/gsl_linalg.h')
 
 # Opt-in address and undefined-behavior instrumentation. Ruby's normal
 # optimization flags stay in place; only sanitizer flags are appended.

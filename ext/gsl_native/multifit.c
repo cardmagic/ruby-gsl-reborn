@@ -12,6 +12,7 @@
 #include "include/rb_gsl_fit.h"
 #include "include/rb_gsl_function.h"
 #include "include/rb_gsl_common.h"
+#include "include/rb_gsl_multifit.h"
 
 #ifdef HAVE_NDLINEAR_GSL_MULTIFIT_NDLINEAR_H
 #include <ndlinear/gsl_multifit_ndlinear.h>
@@ -338,7 +339,7 @@ static VALUE rb_gsl_multifit_fdfsolver_test_gradient(int argc, VALUE *argv, VALU
     gsl_multifit_gradient(solver->J, solver->f, g);
 #else
     J = gsl_matrix_alloc(solver->f->size, solver->x->size);
-    gsl_multifit_fdfsolver_jac(solver, J);
+    rb_gsl_multifit_fdfsolver_jac(solver, J);
     gsl_multifit_gradient(J, solver->f, g);
     gsl_matrix_free(J);
 #endif
@@ -369,7 +370,7 @@ static VALUE rb_gsl_multifit_fdfsolver_gradient(int argc, VALUE *argv, VALUE obj
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
 #ifndef HAVE_GSL_MULTIFIT_FDFSOLVER_J
   J = gsl_matrix_alloc(solver->f->size, solver->x->size);
-  gsl_multifit_fdfsolver_jac(solver, J);
+  rb_gsl_multifit_fdfsolver_jac(solver, J);
 #endif
   if (argc == 1) {
 #ifndef HAVE_GSL_MULTIFIT_FDFSOLVER_J
@@ -408,7 +409,7 @@ static VALUE rb_gsl_multifit_fdfsolver_covar(int argc, VALUE *argv, VALUE obj)
   epsrel = NUM2DBL(argv[0]);
 #ifndef HAVE_GSL_MULTIFIT_FDFSOLVER_J
   gsl_matrix *J = gsl_matrix_alloc(solver->f->size, solver->x->size);
-  gsl_multifit_fdfsolver_jac(solver, J);
+  rb_gsl_multifit_fdfsolver_jac(solver, J);
 #endif
   switch (argc) {
 #ifndef HAVE_GSL_MULTIFIT_FDFSOLVER_J
@@ -469,7 +470,7 @@ static VALUE rb_gsl_multifit_fdfsolver_J(VALUE obj)
   return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_tmp_data_type, solver->J);
 #else
   gsl_matrix *J = gsl_matrix_alloc(solver->f->size, solver->x->size);
-  gsl_multifit_fdfsolver_jac(solver, J);
+  rb_gsl_multifit_fdfsolver_jac(solver, J);
   return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, J);
 #endif
 }
@@ -1756,7 +1757,7 @@ static VALUE rb_gsl_multifit_fit(int argc, VALUE *argv, VALUE klass)
   gsl_multifit_covar(solver->J, 0.0, covar);
 #else
   gsl_matrix *J = gsl_matrix_alloc(n,p);
-  gsl_multifit_fdfsolver_jac(solver, J);
+  rb_gsl_multifit_fdfsolver_jac(solver, J);
   gsl_multifit_covar(J, 0.0, covar);
   gsl_matrix_free(J);
 #endif
