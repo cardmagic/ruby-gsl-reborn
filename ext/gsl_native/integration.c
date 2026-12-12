@@ -1033,6 +1033,8 @@ static VALUE rb_gsl_integration_glfixed(VALUE obj, VALUE aa, VALUE bb, VALUE tt)
   return rb_float_new(res);
 }
 
+void Init_gsl_integration_quad(VALUE mgsl_integ);
+
 void Init_gsl_integration(VALUE module)
 {
   VALUE mgsl_integ;
@@ -1138,6 +1140,8 @@ void Init_gsl_integration(VALUE module)
   rb_define_singleton_method(cgsl_integration_glfixed_table, "alloc",
                              rb_gsl_integration_glfixed_table_alloc, 1);
   rb_define_method(cgsl_function, "glfixed", rb_gsl_integration_glfixed, 3);
+
+  Init_gsl_integration_quad(mgsl_integ);
 }
 
 #undef EPSABS_DEFAULT

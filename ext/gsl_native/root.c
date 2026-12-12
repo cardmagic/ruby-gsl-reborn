@@ -23,6 +23,9 @@ enum {
   GSL_ROOT_FDFSOLVER_NEWTON,
   GSL_ROOT_FDFSOLVER_SECANT,
   GSL_ROOT_FDFSOLVER_STEFFENSON,
+#ifdef GSL_2_9_LATER
+  GSL_ROOT_FSOLVER_APS,
+#endif
 };
 
 /*****/
@@ -41,9 +44,17 @@ static VALUE rb_gsl_fsolver_new(VALUE klass, VALUE t)
       T = gsl_root_fsolver_falsepos;
     } else if (!str_tail_grep(name, "brent")) {
       T = gsl_root_fsolver_brent;
+#ifdef GSL_2_9_LATER
+    } else if (!str_tail_grep(name, "aps")) {
+      T = gsl_root_fsolver_aps;
+#endif
     } else {
       rb_raise(rb_eTypeError,
+#ifdef GSL_2_9_LATER
+               "type must be \"bisection\", \"falsepos\", \"brent\", or \"aps\".");
+#else
                "type must be \"bisection\" or \"falsepos\", or \"brent\".");
+#endif
     }
     break;
   case T_FIXNUM:
@@ -57,8 +68,18 @@ static VALUE rb_gsl_fsolver_new(VALUE klass, VALUE t)
     case GSL_ROOT_FSOLVER_BRENT:
       T = gsl_root_fsolver_brent;
       break;
+#ifdef GSL_2_9_LATER
+    case GSL_ROOT_FSOLVER_APS:
+      T = gsl_root_fsolver_aps;
+      break;
+#endif
     default:
-      rb_raise(rb_eTypeError, "type must be BISECTION or FALSEPOS, or BRENT.");
+      rb_raise(rb_eTypeError,
+#ifdef GSL_2_9_LATER
+               "type must be BISECTION, FALSEPOS, BRENT, or APS.");
+#else
+               "type must be BISECTION or FALSEPOS, or BRENT.");
+#endif
       break;
     }
     break;
@@ -397,6 +418,10 @@ void Init_gsl_root(VALUE module)
   rb_define_const(cgsl_fsolver, "Bisection", INT2FIX(GSL_ROOT_FSOLVER_BISECTION));
   rb_define_const(cgsl_fsolver, "Falsepos", INT2FIX(GSL_ROOT_FSOLVER_FALSEPOS));
   rb_define_const(cgsl_fsolver, "Brent", INT2FIX(GSL_ROOT_FSOLVER_BRENT));
+#ifdef GSL_2_9_LATER
+  rb_define_const(cgsl_fsolver, "APS", INT2FIX(GSL_ROOT_FSOLVER_APS));
+  rb_define_const(cgsl_fsolver, "Aps", INT2FIX(GSL_ROOT_FSOLVER_APS));
+#endif
 
   rb_define_const(cgsl_fdfsolver, "NEWTON", INT2FIX(GSL_ROOT_FDFSOLVER_NEWTON));
   rb_define_const(cgsl_fdfsolver, "SECANT", INT2FIX(GSL_ROOT_FDFSOLVER_SECANT));

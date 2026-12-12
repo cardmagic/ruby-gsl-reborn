@@ -10,6 +10,7 @@
 */
 #ifdef GSL_2_0_LATER
 #include "include/rb_gsl_interp2d.h"
+#include "include/rb_gsl_common.h"
 
 extern VALUE cgsl_interp2d_accel;  /* defined in interp2d.c */
 static void rb_gsl_spline2d_free(rb_gsl_spline2d *fr);
@@ -185,6 +186,29 @@ static VALUE rb_gsl_spline2d_eval(VALUE self, VALUE xx, VALUE yy)
   return rb_gsl_spline2d_evaluate(self, xx, yy, gsl_spline2d_eval);
 }
 
+#ifdef GSL_2_7_LATER
+static double rb_spline2d_eval_extrap_e(const gsl_spline2d *interp, double x, double y,
+  gsl_interp_accel *xacc, gsl_interp_accel *yacc)
+{
+  double z = 0.0;
+  int status = gsl_spline2d_eval_extrap_e(interp, x, y, xacc, yacc, &z);
+
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_spline2d_eval_extrap_e", __FILE__, __LINE__, status);
+  return z;
+}
+
+static VALUE rb_gsl_spline2d_eval_extrap(VALUE self, VALUE xx, VALUE yy)
+{
+  return rb_gsl_spline2d_evaluate(self, xx, yy, gsl_spline2d_eval_extrap);
+}
+
+static VALUE rb_gsl_spline2d_eval_extrap_e(VALUE self, VALUE xx, VALUE yy)
+{
+  return rb_gsl_spline2d_evaluate(self, xx, yy, rb_spline2d_eval_extrap_e);
+}
+#endif
+
 static VALUE rb_gsl_spline2d_info(VALUE self)
 {
   rb_gsl_spline2d *p = NULL;
@@ -227,6 +251,10 @@ void Init_gsl_spline2d(VALUE module)
   rb_define_method(cgsl_spline2d, "init", rb_gsl_spline2d_init, 3);
   rb_define_method(cgsl_spline2d, "accel", rb_gsl_spline2d_accel, 0);
   rb_define_method(cgsl_spline2d, "eval", rb_gsl_spline2d_eval, 2);
+#ifdef GSL_2_7_LATER
+  rb_define_method(cgsl_spline2d, "eval_extrap", rb_gsl_spline2d_eval_extrap, 2);
+  rb_define_method(cgsl_spline2d, "eval_extrap_e", rb_gsl_spline2d_eval_extrap_e, 2);
+#endif
   rb_define_alias(cgsl_spline2d, "[]", "eval");
   rb_define_method(cgsl_spline2d, "info", rb_gsl_spline2d_info, 0);
 }

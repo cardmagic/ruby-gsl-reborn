@@ -122,6 +122,10 @@ static VALUE rb_gsl_bspline_greville_abscissa(VALUE obj, VALUE i)
   return rb_float_new(gsl_bspline_greville_abscissa(i, w));
 }
 
+#ifdef GSL_2_8_LATER
+void Init_gsl_bspline_28(VALUE klass);
+#endif
+
 void Init_bspline(VALUE module)
 {
   cBSWS = rb_define_class_under(module, "BSpline", cGSL_Object);
@@ -137,4 +141,8 @@ void Init_bspline(VALUE module)
   rb_define_singleton_method(cBSWS, "knots_uniform", rb_gsl_bspline_knots_uniform, -1);
   rb_define_method(cBSWS, "eval", rb_gsl_bspline_eval, -1);
   rb_define_method(cBSWS, "greville_abscissa", rb_gsl_bspline_greville_abscissa, 1);
+
+#ifdef GSL_2_8_LATER
+  Init_gsl_bspline_28(cBSWS);
+#endif
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.
+- Add `GSL::Interp2d#eval_extrap` and `#eval_extrap_e` for GSL 2.6, and `GSL::Spline2d#eval_extrap` and `#eval_extrap_e` for GSL 2.7.
+- Add `GSL::Integration::Fixed` (GSL 2.4), `GSL::Integration::Romberg` (GSL 2.5), and `GSL::Integration::Lebedev` (GSL 2.8).
+- Add GSL 2.9 `GSL::Deriv` adaptive, fixed, directional, gradient, and Jacobian methods. `GSL::Deriv.central`, `forward`, and `backward` are unchanged.
+- Add the GSL 2.9 `GSL::Root::FSolver::APS` selector for `gsl_root_fsolver_aps`.
 - The extension builds and loads when GSL is compiled with `-DGSL_DISABLE_DEPRECATED`, including `CPPFLAGS="-DGSL_DISABLE_DEPRECATED"`.
 - `GSL.expm1` uses C99 `expm1`. Associated Legendre array methods use the scalar Legendre functions. `GSL::Sf.log_1plusx` uses `gsl_sf_log1p` when that symbol is present.
 - Complex Householder `hm` uses `gsl_linalg_complex_householder_left` when present. Complex Householder `mh` applies the transformation on the right.
