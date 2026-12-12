@@ -533,15 +533,13 @@ static VALUE rb_sp_io_close_write(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
   int failed = 0;
+  int status;
 
   if (io->fp == NULL)
     return Qnil;
-  if (io->owned) {
-    if (fclose(io->fp) != 0)
-      failed = errno ? errno : EIO;
-  } else if (fflush(io->fp) != 0) {
+  status = io->owned ? fclose(io->fp) : fflush(io->fp);
+  if (status != 0)
     failed = errno ? errno : EIO;
-  }
   io->fp = NULL;
   io->close_errno = failed;
   return Qnil;
