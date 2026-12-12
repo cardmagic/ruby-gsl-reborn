@@ -12,6 +12,8 @@ gem "ruby-gsl-reborn"
 
 **What you get.** Calls stay in-process, at GSL's C speed: linear algebra, SVD, statistics, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
 
+**Compatibility.** GNU GSL 2.x, tested through GSL 2.9. The build finds libgsl with `pkg-config` when it is available and falls back to `gsl-config`. `--with-gsl-dir` and explicit `--with-gsl-version`, `--with-gsl-cflags`, and `--with-gsl-libs` overrides still apply. CI covers Ruby 3.2, 3.3, and 3.4, a GSL 2.9 build from source, and a Ruby 3.4 job that compiles with `GSL_SANITIZE=1` and runs the suite with address and undefined-behavior checks.
+
 Permission is granted to copy, distribute and/or modify this document under
 the terms of the GNU Free Documentation License.
 
@@ -19,7 +21,7 @@ the terms of the GNU Free Documentation License.
 It is a Ruby interface to the [GNU Scientific Library](https://www.gnu.org/software/gsl/)
 (GSL), for numerical computing with [Ruby](https://www.ruby-lang.org/).
 
-The fork includes the TypedData API migration and builds on Ruby 3.4.
+The fork includes the TypedData API migration, builds on Ruby 3.4, and is tested with GNU GSL 2.x through 2.9.
 The require path, library layout, and module name are unchanged from rb-gsl:
 install this gem, then `require "gsl"` and use `GSL` exactly as before.
 
@@ -169,6 +171,12 @@ cd ruby-gsl-reborn
 bundle install
 bundle exec rake compile
 bundle exec rake test
+```
+
+Compile with address and undefined-behavior checks when you want that instrumentation:
+
+```sh
+GSL_SANITIZE=1 bundle exec rake compile
 ```
 
 `bash test.sh` also runs the suite with and without NMatrix and NArray.

@@ -10,5 +10,9 @@
 - `info` strings append with `snprintf` instead of overlapping `sprintf`, so class, dimension, and range lines are kept.
 - C prototypes use explicit parameter lists so the extension builds with GCC 15's C23 default (`void fn();` is no longer an unspecified argument list).
 - Continuous integration builds and tests on Ruby 3.2, 3.3, and 3.4.
+- Locates libgsl with `pkg-config` when available, then `gsl-config`. `--with-gsl-dir` and explicit version, cflags, and libs overrides still apply.
+- Defines `GSL_2_2_LATER` through `GSL_2_9_LATER` from the detected GSL version.
+- CI builds GNU GSL 2.9 from source and runs the suite on Ruby 3.4 with address and undefined-behavior sanitizers (`GSL_SANITIZE=1`).
+- Vector `join` builds its result in a Ruby string instead of reading an uninitialized buffer. Vector `zip` allocates one entry per argument.
 
 Earlier history is in `ChangeLog`.

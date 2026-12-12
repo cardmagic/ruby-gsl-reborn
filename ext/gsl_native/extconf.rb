@@ -1,9 +1,77 @@
 require 'mkmf'
+require 'shellwords'
+
+def command_output(cmd, env = nil)
+  popen_arg = env ? [env, *cmd] : cmd
+  output = IO.popen(popen_arg, &:read)
+  return nil unless $?.success?
+
+  output.to_s.strip
+rescue Errno::ENOENT
+  nil
+end
+
+def configure_value(key)
+  return nil unless defined?($configure_args) && $configure_args
+
+  value = $configure_args[key]
+  return nil if value.nil? || value == true || value == false
+
+  value.to_s
+end
+
+def gsl_prefix_pc_dirs(prefix)
+  dirs = []
+  %w[lib lib64].each do |lib|
+    base = File.join(prefix, lib)
+    dirs << File.join(base, 'pkgconfig')
+    dirs.concat(Dir[File.join(base, '*', 'pkgconfig')])
+  end
+  dirs.select { |dir| File.directory?(dir) }.uniq
+end
+
+# --with-gsl-dir is applied before discovery so pkg-config and gsl-config
+# prefer that prefix. dir_config still adds its -I/-L overrides.
+def honor_gsl_prefix
+  prefix = configure_value('--with-gsl-dir')
+  return if prefix.nil? || prefix.empty?
+
+  bin = File.join(prefix, 'bin')
+  if File.directory?(bin)
+    ENV['PATH'] = [bin, ENV['PATH']].compact.reject(&:empty?).join(File::PATH_SEPARATOR)
+  end
+
+  pc_dirs = gsl_prefix_pc_dirs(prefix)
+  return if pc_dirs.empty?
+
+  current = ENV['PKG_CONFIG_PATH'].to_s.split(File::PATH_SEPARATOR)
+  ENV['PKG_CONFIG_PATH'] = (pc_dirs + current).uniq.join(File::PATH_SEPARATOR)
+end
+
+def gsl_pkg_config(arg)
+  flag = arg.to_s == 'version' ? '--modversion' : "--#{arg}"
+  command_output(['pkg-config', flag, 'gsl'])
+end
+
+def gsl_config_output(arg)
+  binary = 'gsl-config'
+  if RUBY_PLATFORM =~ /mingw/
+    command_output(['sh', binary, "--#{arg}"])
+  else
+    command_output([binary, "--#{arg}"])
+  end
+end
+
+def gsl_tool_value(arg)
+  from_pkg = gsl_pkg_config(arg)
+  return from_pkg unless from_pkg.nil?
+
+  gsl_config_output(arg)
+end
 
 def gsl_config_arg(arg)
   yield arg_config("--with-gsl-#{arg}") {
-    sh = 'sh ' if RUBY_PLATFORM =~ /mingw/
-    IO.popen("#{sh}gsl-config --#{arg}") { |f| f.gets.chomp }
+    gsl_tool_value(arg)
   }, lambda { |val| puts "checking gsl #{arg}... #{val}"; val }
 rescue => err
   abort "*** ERROR: missing required library to compile this module: #{err}"
@@ -91,6 +159,9 @@ if ENV['GCOV']
   $LDFLAGS += ' --coverage'
 end
 
+dir_config('gsl')
+honor_gsl_prefix
+
 gsl_config_arg(:version) { |version, check|
   gsl_def(:GSL_VERSION, check[version])
 
@@ -113,7 +184,7 @@ gsl_config_arg(:version) { |version, check|
 
   raise 'Ruby/GSL requires gsl-1.15 or later.' unless later['1.15']
 
-  %w[1.15 1.16 2.0 2.1].each { |v| later[v] }
+  %w[1.15 1.16 2.0 2.1 2.2 2.3 2.4 2.5 2.6 2.7 2.8 2.9].each { |v| later[v] }
 }
 
 gsl_config_arg(:cflags) { |cflags, check|
@@ -178,6 +249,22 @@ have_func('gsl_sf_mathieu_ce_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_se_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_Mc_e', 'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_Ms_e', 'gsl/gsl_sf_mathieu.h');
+
+# Opt-in address and undefined-behavior instrumentation. Ruby's normal
+# optimization flags stay in place; only sanitizer flags are appended.
+# Applied after feature tests so those probes are not instrumented.
+if ENV['GSL_SANITIZE'] == '1'
+  $CFLAGS += ' -g -fno-omit-frame-pointer -fsanitize=address,undefined'
+  cc = RbConfig::CONFIG['CC'].to_s
+  cc_bin = cc.shellsplit.first
+  cc_version = cc_bin ? command_output([cc_bin, '--version']).to_s : ''
+  if cc.match?(/clang/i) || cc_version.match?(/clang/i)
+    $CFLAGS += ' -mllvm -asan-stack=0'
+  else
+    $CFLAGS += ' --param asan-stack=0'
+  end
+  $LDFLAGS += ' -fsanitize=address,undefined'
+end
 
 create_conf_h('gsl_config.h')
 create_makefile('gsl_native')

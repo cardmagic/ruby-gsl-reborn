@@ -2927,9 +2927,13 @@ static VALUE FUNCTION(rb_gsl_vector,zip)(int argc, VALUE *argv, VALUE obj)
   for (i = 0; (int) i < argc2; i++) {
     CHECK_VEC(argv2[i]);
   }
-  vp = (GSL_TYPE(gsl_vector)**)malloc(sizeof(GSL_TYPE(gsl_vector)**));
-  for (i = 0; (int) i < argc2; i++) {
-    Data_Get_Vec(argv2[i], vp[i]);
+  vp = NULL;
+  if (argc2 > 0) {
+    vp = (GSL_TYPE(gsl_vector)**)malloc(sizeof(GSL_TYPE(gsl_vector)*) * (size_t)argc2);
+    if (vp == NULL) rb_raise(rb_eNoMemError, "failed to allocate vector list");
+    for (i = 0; (int) i < argc2; i++) {
+      Data_Get_Vec(argv2[i], vp[i]);
+    }
   }
   ary = rb_ary_new2(v0->size);
   for (i = 0; i < v0->size; i++) {
@@ -2952,31 +2956,31 @@ static VALUE FUNCTION(rb_gsl_vector,join)(int argc, VALUE *argv, VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v;
   VALUE str, sep;
-  char *p, buf[16];
+  char buf[64];
   size_t i;
   switch (argc) {
   case 0:
     sep = rb_str_new2(" ");
     break;
   case 1:
-    sep = argv[0];
+    sep = rb_string_value(&argv[0]);
     break;
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments (%d for 0 or 1)", argc);
   }
   Data_Get_Vec(obj, v);
-  //  p = (char *) malloc((10+RSTRING(sep))*v->size + 1);
-  p = (char *) malloc((10+RSTRING_LEN(sep))*v->size + 1);
-  str = rb_str_new2(p);
+  str = rb_str_buf_new(v->size * 16);
   for (i = 0; i < v->size; i++) {
 #ifdef BASE_DOUBLE
-    sprintf(buf, "%4.3e", FUNCTION(gsl_vector,get)(v, i));
+    snprintf(buf, sizeof(buf), "%4.3e", FUNCTION(gsl_vector,get)(v, i));
 #else
-    sprintf(buf, "%d", FUNCTION(gsl_vector,get)(v, i));
+    snprintf(buf, sizeof(buf), "%d", FUNCTION(gsl_vector,get)(v, i));
 #endif
-    rb_str_concat(str, rb_str_new2(buf));
+    rb_str_cat(str, buf, strlen(buf));
     if (i != v->size-1) rb_str_concat(str, sep);
   }
+  RB_GC_GUARD(sep);
+  RB_GC_GUARD(str);
   return str;
 }
 

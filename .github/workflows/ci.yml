@@ -4,7 +4,6 @@ on:
   push:
     branches: [master, main]
   pull_request:
-    branches: [master, main]
 
 jobs:
   test:
@@ -93,3 +92,107 @@ jobs:
             echo "Packaged gem contains build artifacts or junk" >&2
             exit 1
           fi
+
+  gsl-2-9:
+    name: GSL 2.9
+    runs-on: ubuntu-latest
+    env:
+      GSL_PREFIX: ${{ github.workspace }}/.gsl-2.9
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache GSL 2.9 prefix
+        id: cache-gsl
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GSL_PREFIX }}
+          key: gsl-2.9-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Build and install GSL 2.9
+        run: |
+          set -euo pipefail
+          if [ -x "$GSL_PREFIX/bin/gsl-config" ] && [ "$("$GSL_PREFIX/bin/gsl-config" --version)" = "2.9" ]; then
+            echo "Using cached GSL 2.9"
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+          src=$(mktemp -d)
+          curl -fsSL -o "$src/gsl-2.9.tar.gz" https://ftp.gnu.org/gnu/gsl/gsl-2.9.tar.gz
+          tar -xzf "$src/gsl-2.9.tar.gz" -C "$src"
+          cd "$src/gsl-2.9"
+          ./configure --prefix="$GSL_PREFIX"
+          make -j"$(nproc)"
+          make install
+
+      - name: Set up Ruby 3.4
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: Compile C extension against GSL 2.9
+        env:
+          PKG_CONFIG_PATH: ${{ env.GSL_PREFIX }}/lib/pkgconfig:${{ env.GSL_PREFIX }}/lib64/pkgconfig
+          LD_LIBRARY_PATH: ${{ env.GSL_PREFIX }}/lib:${{ env.GSL_PREFIX }}/lib64
+        run: bundle exec rake compile
+
+      - name: Assert GSL 2.9 and run tests
+        env:
+          PKG_CONFIG_PATH: ${{ env.GSL_PREFIX }}/lib/pkgconfig:${{ env.GSL_PREFIX }}/lib64/pkgconfig
+          LD_LIBRARY_PATH: ${{ env.GSL_PREFIX }}/lib:${{ env.GSL_PREFIX }}/lib64
+        run: |
+          set -euo pipefail
+          bundle exec ruby -e 'require "gsl"; abort("expected GSL::VERSION 2.9, got #{GSL::VERSION.inspect}") unless GSL::VERSION == "2.9"'
+          bundle exec rake test
+
+  sanitize:
+    name: Ruby 3.4 ASan/UBSan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GSL and libasan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgsl-dev libasan8
+
+      - name: Set up Ruby 3.4
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: Compile C extension with sanitizers
+        run: GSL_SANITIZE=1 bundle exec rake compile
+
+      - name: Verify sanitizer instrumentation
+        run: |
+          set -euo pipefail
+          so=$(find lib ext -name 'gsl_native.so' -print -quit)
+          test -n "$so"
+          nm -D "$so" | grep -q '__asan_'
+          nm -D "$so" | grep -q '__ubsan_'
+          # The instrumented extension pulls in the sanitizer runtime after Ruby.
+          # Allow that load so this check can read $LOADED_FEATURES. The test
+          # step preloads libasan instead.
+          ASAN_OPTIONS=verify_asan_link_order=0 bundle exec ruby -e '
+            so = File.expand_path(ARGV[0])
+            require "gsl"
+            loaded = $LOADED_FEATURES.map { |feature| File.expand_path(feature) }
+            abort("Ruby did not load #{so}") unless loaded.include?(so)
+          ' "$so"
+
+      - name: Run tests under ASan and UBSan
+        run: |
+          set -euo pipefail
+          LIBASAN=$(gcc -print-file-name=libasan.so)
+          if [[ "$LIBASAN" != /* ]]; then
+            echo "libasan.so path is not absolute: ${LIBASAN}" >&2
+            exit 1
+          fi
+          export LIBASAN
+          export LD_PRELOAD="$LIBASAN"
+          export ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0
+          export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+          bundle exec rake test
