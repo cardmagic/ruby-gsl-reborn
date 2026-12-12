@@ -49,6 +49,22 @@
     } \
 } while (0)
 
+#ifndef RB_GSL_TO_INT_DEFINED
+#define RB_GSL_TO_INT_DEFINED
+#include <limits.h>
+/* One to_int conversion. Values that do not fit in a C int are rejected. */
+static int
+rb_gsl_to_int(VALUE n)
+{
+  long v;
+
+  v = NUM2LONG(n);
+  if (v > INT_MAX || v < INT_MIN)
+    rb_raise(rb_eRangeError, "integer %ld is out of range", v);
+  return (int)v;
+}
+#endif
+
 void FUNCTION(get_range,beg_en_n)(VALUE range, BASE *beg, BASE *en, size_t *n, int *step);
 
 void get_range_beg_en_n_for_size(VALUE range,
@@ -106,8 +122,7 @@ void parse_subvector_args(int argc, VALUE *argv, size_t size,
       }
       *stride = (size_t)step;
     } else {
-      CHECK_FIXNUM(argv[0]);
-      length = FIX2INT(argv[0]);
+      length = rb_gsl_to_int(argv[0]);
       if((length < 0 && -length > (int) size) || (length > 0 && length > (int) size)) {
         rb_raise(rb_eRangeError,
                  "length %d is out of range for Vector of length %d",
@@ -134,8 +149,7 @@ void parse_subvector_args(int argc, VALUE *argv, size_t size,
                  "end value %d is out of range for Vector of length %d",
                  (int) end, (int) size);
       }
-      CHECK_FIXNUM(argv[1]);
-      step = FIX2INT(argv[1]);
+      step = rb_gsl_to_int(argv[1]);
       if(step == 0 && begin != end) {
         rb_raise(rb_eArgError, "stride must be non-zero");
       } else if((step < 0 && begin <= end) || (step > 0 && end < begin)) {
@@ -148,9 +162,8 @@ void parse_subvector_args(int argc, VALUE *argv, size_t size,
       }
       *stride = (size_t)step;
     } else {
-      CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-      begin = FIX2INT(argv[0]);
-      length = FIX2INT(argv[1]);
+      begin = rb_gsl_to_int(argv[0]);
+      length = rb_gsl_to_int(argv[1]);
       if(length < 0) {
         length = -length;
         *stride = -1;
@@ -159,10 +172,9 @@ void parse_subvector_args(int argc, VALUE *argv, size_t size,
     }
     break;
   case 3:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]); CHECK_FIXNUM(argv[2]);
-    begin = FIX2INT(argv[0]);
-    step = FIX2INT(argv[1]);
-    length = FIX2INT(argv[2]);
+    begin = rb_gsl_to_int(argv[0]);
+    step = rb_gsl_to_int(argv[1]);
+    length = rb_gsl_to_int(argv[2]);
     if(length < 0) {
       step = -step;
       length = -length;
@@ -394,21 +406,66 @@ static VALUE FUNCTION(rb_gsl_vector,stride)(VALUE obj)
   return INT2FIX(v->stride);
 }
 
+/* Keep every element inside the memory this vector already refers to.
+   size == 0 reads nothing. Otherwise element i lives at
+   data[i * stride], so the last element is (size - 1) * stride past data. */
+static void FUNCTION(rb_gsl_vector,apply_stride)(GSL_TYPE(gsl_vector) *v, size_t stride)
+{
+  GSL_TYPE(gsl_block) *block;
+  size_t offset, available, span;
+
+  if (v->size == 0) {
+    v->stride = stride;
+    return;
+  }
+
+  block = v->block;
+  if (block == NULL || block->data == NULL || v->data == NULL) {
+    /* No backing block. A larger stride can walk past the current span. */
+    if (v->data == NULL ||
+        (v->size > 1 && (v->stride == 0 || stride > v->stride)))
+      rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+               (unsigned long)stride);
+    v->stride = stride;
+    return;
+  }
+
+  if (v->data < block->data)
+    rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+             (unsigned long)stride);
+  offset = (size_t)(v->data - block->data);
+  if (offset > block->size)
+    rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+             (unsigned long)stride);
+  available = block->size - offset;
+  if (v->size == 1) {
+    if (available < 1)
+      rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+               (unsigned long)stride);
+  } else {
+    span = v->size - 1;
+    if (available == 0 || stride > (available - 1) / span)
+      rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+               (unsigned long)stride);
+  }
+  v->stride = stride;
+}
+
 static VALUE FUNCTION(rb_gsl_vector,set_stride)(VALUE obj, VALUE ss)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
+  long stride;
   if (VEC_VIEW_P(obj)) {
     QUALIFIED_VIEW(gsl_vector,view) *vv = (QUALIFIED_VIEW(gsl_vector,view)*)RTYPEDDATA_DATA(obj);
     v = &vv->vector;
   } else {
     v = (GSL_TYPE(gsl_vector)*)RTYPEDDATA_DATA(obj);
   }
-  {
-    long stride = NUM2LONG(ss);
-    if (stride < 1 || stride > INT_MAX)
-      rb_raise(rb_eRangeError, "stride must be a positive integer");
-    v->stride = (size_t)stride;
-  }
+  /* NUM2LONG calls to_int once. The bounds check below uses this value. */
+  stride = NUM2LONG(ss);
+  if (stride < 1 || stride > INT_MAX)
+    rb_raise(rb_eRangeError, "stride must be a positive integer");
+  FUNCTION(rb_gsl_vector,apply_stride)(v, (size_t)stride);
   return obj;
 }
 
@@ -1421,8 +1478,7 @@ static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv
   Data_Get_Vec(obj, v);
   switch (argc) {
   case 1:
-    CHECK_FIXNUM(argv[0]);
-    step = FIX2INT(argv[0]);
+    step = rb_gsl_to_int(argv[0]);
     if(step == 0) {
       rb_raise(rb_eArgError, "stride must be non-zero");
     }
@@ -1431,9 +1487,8 @@ static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv
     n = (v->size-1)/stride + 1;
     break;
   case 2:
-    CHECK_FIXNUM(argv[0]);    CHECK_FIXNUM(argv[1]);
-    offset = FIX2INT(argv[0]);
-    step = FIX2INT(argv[1]);
+    offset = rb_gsl_to_int(argv[0]);
+    step = rb_gsl_to_int(argv[1]);
     if(offset < 0) {
       offset += v->size;
       if(offset < 0) {
@@ -1450,10 +1505,9 @@ static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv
     n = (v->size-(size_t)offset-1)/stride + 1;
     break;
   case 3:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]); CHECK_FIXNUM(argv[2]);
-    offset = FIX2INT(argv[0]);
-    step = FIX2INT(argv[1]);
-    length = FIX2INT(argv[2]);
+    offset = rb_gsl_to_int(argv[0]);
+    step = rb_gsl_to_int(argv[1]);
+    length = rb_gsl_to_int(argv[2]);
     if(offset < 0) {
       offset += v->size;
       if(offset < 0) {
@@ -1587,6 +1641,9 @@ QUALIFIED_VIEW(gsl_vector,view)* FUNCTION(rb_gsl_make_vector,view)(BASE *data, s
   v->vector.stride = stride;
   v->vector.owner = 0;
   v->vector.data = data;
+  /* Foreign memory has no GSL block. Leave the pointer unset so stride
+     checks do not read uninitialized storage. */
+  v->vector.block = NULL;
   return v;
 }
 
