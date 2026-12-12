@@ -39,6 +39,7 @@
 # 1. {Polynomials}[link:rdoc/poly_rdoc.html]
 # 1. {Special Functions}[link:rdoc/sf_rdoc.html]
 # 1. {Vectors}[link:rdoc/vector_rdoc.html] and {Matrices}[link:rdoc/matrix_rdoc.html]
+# 1. {Sparse Matrices}[link:rdoc/spmatrix_rdoc.html] (GSL 2.1)
 # 1. {Permutations}[link:rdoc/perm_rdoc.html]
 # 1. {Combinations}[link:rdoc/combi_rdoc.html]
 --
