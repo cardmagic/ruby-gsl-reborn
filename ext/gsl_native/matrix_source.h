@@ -97,15 +97,19 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
     break;
 
   // Fixnum -> Same as submatrix(i/size2, i%size2, 1, 1)
-  case 1:
-    CHECK_FIXNUM(argv[0]);
-    ii = FIX2INT(argv[0]);
-    *n1 = size1 * size2;
-    if(ii < 0) ii += *n1;
-    // TODO Bounds check?
-    *i = ii / size2; *j = ii % size2;
+  case 1: {
+    size_t flat, span;
+    if (size2 == 0)
+      rb_raise(rb_eRangeError, "matrix has no columns");
+    if (size1 != 0 && size2 > (SIZE_MAX / sizeof(BASE)) / size1)
+      rb_raise(rb_eRangeError, "matrix dimensions are too large");
+    span = rb_gsl_mul_size(size1, size2);
+    flat = rb_gsl_check_index(argv[0], span);
+    *i = flat / size2;
+    *j = flat % size2;
     *n1 = 1; *n2 = 1;
     break;
+  }
 
 
   // nil, nil -> all rows, all cols (Matrix::View)
@@ -252,12 +256,11 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
   case 4:
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
     CHECK_FIXNUM(argv[2]); CHECK_FIXNUM(argv[3]);
-    ii = FIX2INT(argv[0]);  ij = FIX2INT(argv[1]);
     in1 = FIX2INT(argv[2]);  in2 = FIX2INT(argv[3]);
-    if(ii < 0) ii += size1;
-    if(ij < 0) ij += size2;
-    // TODO Bounds check?
-    *i = (size_t)ii; *j = (size_t)ij;
+    if (in1 < 0 || in2 < 0)
+      rb_raise(rb_eRangeError, "submatrix lengths must be non-negative");
+    *i = rb_gsl_check_index(argv[0], size1);
+    *j = rb_gsl_check_index(argv[1], size2);
     *n1 = (size_t)in1; *n2 = (size_t)in2;
     break;
   default:
@@ -278,6 +281,12 @@ VALUE FUNCTION(rb_gsl_matrix,do_something)(VALUE obj, void (*f)(GSL_TYPE (gsl_ma
 static VALUE FUNCTION(create_matrix,from_range_shape)(VALUE range, VALUE nn1, VALUE nn2);
 static VALUE FUNCTION(create_matrix,from_ranges)(int argc, VALUE *argv);
 GSL_TYPE(gsl_matrix)* FUNCTION(gsl_matrix,alloc_from_colvectors)(int argc, VALUE *argv);
+
+static void FUNCTION(check_matrix,dimensions)(size_t n1, size_t n2)
+{
+  if (n1 != 0 && n2 > (SIZE_MAX / sizeof(BASE)) / n1)
+    rb_raise(rb_eRangeError, "matrix dimensions are too large");
+}
 
 static VALUE FUNCTION(rb_gsl_matrix,alloc)(int argc, VALUE *argv, VALUE klass)
 {
@@ -307,8 +316,10 @@ static VALUE FUNCTION(rb_gsl_matrix,alloc)(int argc, VALUE *argv, VALUE klass)
   case T_FIXNUM:
     if (argc != 2) rb_raise(rb_eArgError, "wrong number of arguments (%d for 2)",
                             argc);
-    CHECK_FIXNUM(argv[1]);
-    n1 = FIX2INT(argv[0]); n2 = FIX2INT(argv[1]);
+    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
+    FUNCTION(check_matrix,dimensions)(n1, n2);
     m = FUNCTION(gsl_matrix,calloc)(n1, n2);
     break;
   case T_ARRAY:
@@ -358,6 +369,7 @@ static VALUE FUNCTION(rb_gsl_matrix,alloc)(int argc, VALUE *argv, VALUE klass)
     }
     break;
   }
+  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
   return TypedData_Wrap_Struct(GSL_TYPE(cgsl_matrix), &MATRIX_DATA_TYPE, m);
 }
 
@@ -392,9 +404,12 @@ static GSL_TYPE(gsl_matrix)* FUNCTION(cr_matrix,from_range_shape)(VALUE range, V
 {
   size_t n1, n2;
   GSL_TYPE(gsl_matrix) *m;
-  n1 = FIX2INT(nn1);  n2 = FIX2INT(nn2);
+  n1 = rb_gsl_size_from_value(nn1);
+  n2 = rb_gsl_size_from_value(nn2);
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,alloc)(n1, n2);
-  FUNCTION(set_ptr_data,by_range)(m->data, n1*n2, range);
+  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
+  FUNCTION(set_ptr_data,by_range)(m->data, rb_gsl_mul_size(n1, n2), range);
   return m;
 }
 
@@ -472,8 +487,9 @@ GSL_TYPE(gsl_matrix)* FUNCTION(gsl_matrix,alloc_from_array_sizes)(VALUE ary,
   size_t i, j, k;
   CHECK_FIXNUM(nn1); CHECK_FIXNUM(nn2);
   Check_Type(ary, T_ARRAY);
-  n1 = FIX2INT(nn1);
-  n2 = FIX2INT(nn2);
+  n1 = rb_gsl_size_from_value(nn1);
+  n2 = rb_gsl_size_from_value(nn2);
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,alloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
   k = 0;
@@ -499,7 +515,9 @@ GSL_TYPE(gsl_matrix)* FUNCTION(gsl_matrix,alloc_from_vector_sizes)(VALUE ary,
   CHECK_VEC(ary);
   CHECK_FIXNUM(nn1); CHECK_FIXNUM(nn2);
   Data_Get_Vec(ary, v);
-  n1 = FIX2INT(nn1); n2 = FIX2INT(nn2);
+  n1 = rb_gsl_size_from_value(nn1);
+  n2 = rb_gsl_size_from_value(nn2);
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,alloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
   k = 0;
@@ -517,8 +535,12 @@ GSL_TYPE(gsl_matrix)* FUNCTION(gsl_matrix,alloc_from_vector_sizes)(VALUE ary,
 static VALUE FUNCTION(rb_gsl_matrix,calloc)(VALUE klass, VALUE nn1, VALUE nn2)
 {
   GSL_TYPE(gsl_matrix) *m = NULL;
+  size_t n1, n2;
   CHECK_FIXNUM(nn1); CHECK_FIXNUM(nn2);
-  m = FUNCTION(gsl_matrix,calloc)(FIX2INT(nn1), FIX2INT(nn2));
+  n1 = rb_gsl_size_from_value(nn1);
+  n2 = rb_gsl_size_from_value(nn2);
+  FUNCTION(check_matrix,dimensions)(n1, n2);
+  m = FUNCTION(gsl_matrix,calloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_calloc failed");
   return TypedData_Wrap_Struct(klass, &MATRIX_DATA_TYPE, m);
 }
@@ -534,8 +556,10 @@ static VALUE FUNCTION(rb_gsl_matrix,diagonal_singleton)(int argc, VALUE *argv, V
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
     case T_FLOAT:
-      len = FIX2INT(argv[0]);
+      len = rb_gsl_size_from_value(argv[0]);
+      FUNCTION(check_matrix,dimensions)(len, len);
       m = FUNCTION(gsl_matrix,alloc)(len, len);
+      if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
       for (i = 0; i < len; i++)
         FUNCTION(gsl_matrix,set)(m, i, i, 1);
       return TypedData_Wrap_Struct(klass, &MATRIX_DATA_TYPE, m);
@@ -584,22 +608,25 @@ static VALUE FUNCTION(rb_gsl_matrix,eye)(int argc, VALUE *argv, VALUE klass)
   switch (argc) {
   case 1:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     n1 = n2 = n;
     break;
   case 2:
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    n1 = FIX2INT(argv[0]); n2 = FIX2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     n = GSL_MIN_INT(n1, n2);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
     break;
   }
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,calloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_calloc failed");
   for (i = 0; i < n; i++) {
     FUNCTION(gsl_matrix,set)(m, i, i, 1);
+    RB_GSL_CHECK_INTS(i);
   }
   return TypedData_Wrap_Struct(klass, &MATRIX_DATA_TYPE, m);
 }
@@ -611,24 +638,27 @@ static VALUE FUNCTION(rb_gsl_matrix,ones)(int argc, VALUE *argv, VALUE klass)
   switch (argc) {
   case 1:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     n1 = n2 = n;
     break;
   case 2:
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    n1 = FIX2INT(argv[0]); n2 = FIX2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     n = GSL_MIN_INT(n1, n2);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
     break;
   }
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,calloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_calloc failed");
   for (i = 0; i < n1; i++) {
     for (j = 0; j < n2; j++) {
       FUNCTION(gsl_matrix,set)(m, i, j, (BASE) 1);
     }
+    RB_GSL_CHECK_INTS(i);
   }
   return TypedData_Wrap_Struct(klass, &MATRIX_DATA_TYPE, m);
 }
@@ -640,24 +670,27 @@ static VALUE FUNCTION(rb_gsl_matrix,zeros)(int argc, VALUE *argv, VALUE klass)
   switch (argc) {
   case 1:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     n1 = n2 = n;
     break;
   case 2:
     CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    n1 = FIX2INT(argv[0]); n2 = FIX2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     n = GSL_MIN_INT(n1, n2);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
     break;
   }
+  FUNCTION(check_matrix,dimensions)(n1, n2);
   m = FUNCTION(gsl_matrix,calloc)(n1, n2);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_calloc failed");
   for (i = 0; i < n1; i++) {
     for (j = 0; j < n2; j++) {
       FUNCTION(gsl_matrix,set)(m, i, j, (BASE) 0);
     }
+    RB_GSL_CHECK_INTS(i);
   }
   return TypedData_Wrap_Struct(klass, &MATRIX_DATA_TYPE, m);
 }
@@ -667,7 +700,8 @@ static VALUE FUNCTION(rb_gsl_matrix,identity)(VALUE klass, VALUE nn)
   GSL_TYPE(gsl_matrix) *m = NULL;
   size_t n, i;
   CHECK_FIXNUM(nn);
-  n = FIX2INT(nn);
+  n = rb_gsl_size_from_value(nn);
+  FUNCTION(check_matrix,dimensions)(n, n);
   m = FUNCTION(gsl_matrix,calloc)(n, n);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_calloc failed");
   for (i = 0; i < n; i++) {
@@ -702,31 +736,30 @@ static VALUE FUNCTION(rb_gsl_matrix,get)(int argc, VALUE *argv, VALUE obj)
 {
   GSL_TYPE(gsl_matrix) *m = NULL;
   VALUE retval;
-  int ii, ij;
+  size_t ii, ij, flat, n;
 
-  if(argc == 2 && TYPE(argv[0]) == T_FIXNUM && TYPE(argv[1]) == T_FIXNUM) {
-    // m[i,j]
+  if(argc == 2 && rb_gsl_index_p(argv[0]) && rb_gsl_index_p(argv[1])) {
+    // m[i,j]. Each index is converted once, then bounds-checked.
     Data_Get_Mat(obj, m);
-    ii = FIX2INT(argv[0]);
-    ij = FIX2INT(argv[1]);
-    if(ii < 0) ii += m->size1;
-    if(ij < 0) ij += m->size2;
-    retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, (size_t)ii, (size_t)ij));
-  } else if(argc == 1 && TYPE(argv[0]) == T_FIXNUM) {
+    ii = rb_gsl_check_index(argv[0], m->size1);
+    ij = rb_gsl_check_index(argv[1], m->size2);
+    retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, ii, ij));
+  } else if(argc == 1 && rb_gsl_index_p(argv[0])) {
     // m[i]
     Data_Get_Mat(obj, m);
-    ii = FIX2INT(argv[0]);
-    if(ii < 0) ii += m->size1 * m->size2;
-    retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, (size_t)(ii / m->size2), (size_t)(ii % m->size2)));
+    if (m->size2 == 0)
+      rb_raise(rb_eRangeError, "matrix has no columns");
+    FUNCTION(check_matrix,dimensions)(m->size1, m->size2);
+    n = rb_gsl_mul_size(m->size1, m->size2);
+    flat = rb_gsl_check_index(argv[0], n);
+    retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, flat / m->size2, flat % m->size2));
   } else if(argc == 1 && TYPE(argv[0]) == T_ARRAY) {
     // m[[i,j]], to support m[m.max_index]
     if(RARRAY_LEN(argv[0]) == 2) {
       Data_Get_Mat(obj, m);
-      ii = FIX2INT(RARRAY_PTR(argv[0])[0]);
-      ij = FIX2INT(RARRAY_PTR(argv[0])[1]);
-      if(ii < 0) ii += m->size1;
-      if(ij < 0) ij += m->size2;
-      retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, (size_t)ii, (size_t)ij));
+      ii = rb_gsl_check_index(rb_ary_entry(argv[0], 0), m->size1);
+      ij = rb_gsl_check_index(rb_ary_entry(argv[0], 1), m->size2);
+      retval = C_TO_VALUE2(FUNCTION(gsl_matrix,get)(m, ii, ij));
     } else {
       rb_raise(rb_eArgError, "Array index must have length 2, not %d", (int) RARRAY_LEN(argv[0]));
     }
@@ -743,7 +776,7 @@ static VALUE FUNCTION(rb_gsl_matrix,set)(int argc, VALUE *argv, VALUE obj)
   QUALIFIED_VIEW(gsl_matrix,view) mv;
   QUALIFIED_VIEW(gsl_vector,view) vv;
   VALUE other, row, row_set_argv[2];
-  int ii, ij, step;
+  int step;
   size_t i, j, k, n1, n2, nother;
   BASE beg, end;
 
@@ -770,18 +803,18 @@ static VALUE FUNCTION(rb_gsl_matrix,set)(int argc, VALUE *argv, VALUE obj)
     FUNCTION(gsl_matrix,set_all)(m, NUMCONV2(other));
   } else if(argc==2 && TYPE(argv[0]) == T_ARRAY && TYPE(argv[1]) != T_ARRAY) {
     // m.set([i, j], x) or m[[i,j]] = x
-    ii = FIX2INT(rb_ary_entry(argv[0], 0));
-    ij = FIX2INT(rb_ary_entry(argv[0], 1));
-    if(ii < 0) ii += m->size1;
-    if(ij < 0) ij += m->size2;
-    FUNCTION(gsl_matrix,set)(m, (size_t)ii, (size_t)ij, NUMCONV2(argv[1]));
-  } else if(argc == 3 && TYPE(argv[0]) == T_FIXNUM && TYPE(argv[1]) == T_FIXNUM) {
+    if (RARRAY_LEN(argv[0]) != 2)
+      rb_raise(rb_eArgError, "array index must have length 2, not %d", (int) RARRAY_LEN(argv[0]));
+    FUNCTION(gsl_matrix,set)(m,
+                             rb_gsl_check_index(rb_ary_entry(argv[0], 0), m->size1),
+                             rb_gsl_check_index(rb_ary_entry(argv[0], 1), m->size2),
+                             NUMCONV2(argv[1]));
+  } else if(argc == 3 && rb_gsl_index_p(argv[0]) && rb_gsl_index_p(argv[1])) {
     // m[i,j] = x
-    ii = FIX2INT(argv[0]);
-    ij = FIX2INT(argv[1]);
-    if(ii < 0) ii += m->size1;
-    if(ij < 0) ij += m->size2;
-    FUNCTION(gsl_matrix,set)(m, (size_t)ii, (size_t)ij, NUMCONV2(other));
+    FUNCTION(gsl_matrix,set)(m,
+                             rb_gsl_check_index(argv[0], m->size1),
+                             rb_gsl_check_index(argv[1], m->size2),
+                             NUMCONV2(other));
   } else if(TYPE(argv[0]) == T_ARRAY) {
     // m.set(row0,row1,...)
     n1 = argc;
@@ -1407,17 +1440,22 @@ static VALUE FUNCTION(rb_gsl_matrix,return_vector_view)(VALUE obj, VALUE index,
 
 static VALUE FUNCTION(rb_gsl_matrix,row)(VALUE obj, VALUE i)
 {
-  return FUNCTION(rb_gsl_matrix,return_vector_view)(obj, i, FUNCTION(gsl_matrix,row));
+  GSL_TYPE(gsl_matrix) *m = NULL;
+  size_t idx;
+  Data_Get_Mat(obj, m);
+  idx = rb_gsl_check_index(i, m->size1);
+  /* Pass the already checked index. The second conversion is of this Fixnum. */
+  return FUNCTION(rb_gsl_matrix,return_vector_view)(obj, ULONG2NUM(idx),
+                                                    FUNCTION(gsl_matrix,row));
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,column)(VALUE obj, VALUE j)
 {
   GSL_TYPE(gsl_matrix) *m = NULL;
   QUALIFIED_VIEW(gsl_vector,view) *vv = NULL;
-  CHECK_FIXNUM(j);
   Data_Get_Mat(obj, m);
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
-  *vv = FUNCTION(gsl_matrix,column)(m, FIX2INT(j));
+  *vv = FUNCTION(gsl_matrix,column)(m, rb_gsl_check_index(j, m->size2));
   return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv);
 }
 
@@ -1428,7 +1466,10 @@ static VALUE FUNCTION(rb_gsl_matrix,subrow)(VALUE obj, VALUE i, VALUE offset,
   QUALIFIED_VIEW(gsl_vector,view) *vv = NULL;
   Data_Get_Mat(obj, m);
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
-  *vv = FUNCTION(gsl_matrix,subrow)(m, FIX2INT(i), FIX2INT(offset), FIX2INT(n));
+  *vv = FUNCTION(gsl_matrix,subrow)(m,
+                                   rb_gsl_check_index(i, m->size1),
+                                   rb_gsl_size_from_value(offset),
+                                   rb_gsl_size_from_value(n));
   return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv);
 }
 static VALUE FUNCTION(rb_gsl_matrix,subcolumn)(VALUE obj, VALUE j, VALUE offset,
@@ -1438,7 +1479,10 @@ static VALUE FUNCTION(rb_gsl_matrix,subcolumn)(VALUE obj, VALUE j, VALUE offset,
   QUALIFIED_VIEW(gsl_vector,view) *vv = NULL;
   Data_Get_Mat(obj, m);
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
-  *vv = FUNCTION(gsl_matrix,subcolumn)(m, FIX2INT(j), FIX2INT(offset), FIX2INT(n));
+  *vv = FUNCTION(gsl_matrix,subcolumn)(m,
+                                      rb_gsl_check_index(j, m->size2),
+                                      rb_gsl_size_from_value(offset),
+                                      rb_gsl_size_from_value(n));
   return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv);
 }
 
@@ -1468,7 +1512,8 @@ static VALUE FUNCTION(rb_gsl_matrix,vector_view)(VALUE obj)
   QUALIFIED_VIEW(gsl_vector,view) *vv;
   Data_Get_Mat(obj, m);
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
-  vv->vector.size = m->size1*m->size2;
+  FUNCTION(check_matrix,dimensions)(m->size1, m->size2);
+  vv->vector.size = rb_gsl_mul_size(m->size1, m->size2);
   vv->vector.owner = 0;
   vv->vector.stride = 1;
   vv->vector.data = m->data;

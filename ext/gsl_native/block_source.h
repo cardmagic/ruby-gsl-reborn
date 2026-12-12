@@ -28,7 +28,8 @@ static VALUE FUNCTION(rb_gsl_block,new)(VALUE klass, VALUE nn)
 {
   GSL_TYPE(gsl_block) *block = NULL;
   CHECK_FIXNUM(nn);
-  block = FUNCTION(gsl_block,alloc)(FIX2INT(nn));
+  block = FUNCTION(gsl_block,alloc)(rb_gsl_size_from_value(nn));
+  if (block == NULL) rb_raise(rb_eNoMemError, "gsl_block_alloc failed");
   return TypedData_Wrap_Struct(klass, &BLOCK_DATA_TYPE, block);
 }
 
@@ -36,7 +37,8 @@ static VALUE FUNCTION(rb_gsl_block,calloc)(VALUE klass, VALUE nn)
 {
   GSL_TYPE(gsl_block) *block = NULL;
   CHECK_FIXNUM(nn);
-  block = FUNCTION(gsl_block,calloc)(FIX2INT(nn));
+  block = FUNCTION(gsl_block,calloc)(rb_gsl_size_from_value(nn));
+  if (block == NULL) rb_raise(rb_eNoMemError, "gsl_block_calloc failed");
   return TypedData_Wrap_Struct(klass, &BLOCK_DATA_TYPE, block);
 }
 
@@ -183,7 +185,7 @@ static VALUE FUNCTION(rb_gsl_block,get)(int argc, VALUE *argv, VALUE obj)
 {
   GSL_TYPE(gsl_block) *b, *bnew;
   gsl_index *p;
-  int beg, en, i, step;
+  int beg, en, step;
   size_t n, j, k;
 
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, b);
@@ -194,18 +196,16 @@ static VALUE FUNCTION(rb_gsl_block,get)(int argc, VALUE *argv, VALUE obj)
   case 1:
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
-      i = FIX2INT(argv[0]);
-      if (i < 0) j = b->size + i; else j = (size_t) i;
-      return C_TO_VALUE(b->data[j]);
+      return C_TO_VALUE(b->data[rb_gsl_check_index(argv[0], b->size)]);
       break;
     case T_ARRAY:
-      //      n = RARRAY(argv[0])->len;
       n = RARRAY_LEN(argv[0]);
       bnew = FUNCTION(gsl_block,alloc)(n);
+      if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_block_alloc failed");
       for (j = 0; j < n; j++) {
-        i = FIX2INT(rb_ary_entry(argv[0], j));
-        if (i < 0) k = b->size + i; else k = i;
+        k = rb_gsl_check_index(rb_ary_entry(argv[0], j), b->size);
         bnew->data[j] = b->data[k];
+        RB_GSL_CHECK_INTS(j);
       }
       return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, bnew);
       break;
@@ -213,14 +213,25 @@ static VALUE FUNCTION(rb_gsl_block,get)(int argc, VALUE *argv, VALUE obj)
       if (PERMUTATION_P(argv[0])) {
         TypedData_Get_Struct(argv[0], gsl_index, &gsl_permutation_data_type, p);
         bnew = FUNCTION(gsl_block,alloc)(p->size);
-        for (j = 0; j < p->size; j++) bnew->data[j] = b->data[p->data[j]];
+        if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_block_alloc failed");
+        for (j = 0; j < p->size; j++) {
+          if (p->data[j] >= b->size)
+            rb_raise(rb_eRangeError, "index %lu outside length %lu",
+                     (unsigned long)p->data[j], (unsigned long)b->size);
+          bnew->data[j] = b->data[p->data[j]];
+        }
         return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, bnew);
       } else if (CLASS_OF(argv[0]) == rb_cRange) {
         get_range_int_beg_en_n(argv[0], &beg, &en, &n, &step);
+        if (beg < 0 || (size_t)beg >= b->size || n > b->size - (size_t)beg)
+          rb_raise(rb_eRangeError, "range is outside the block");
         bnew = FUNCTION(gsl_block,alloc)(n);
+        if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_block_alloc failed");
         for (j = 0; j < n; j++)
           bnew->data[j] = b->data[beg+j];
         return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, bnew);
+      } else if (rb_gsl_index_p(argv[0])) {
+        return C_TO_VALUE(b->data[rb_gsl_check_index(argv[0], b->size)]);
       } else {
         rb_raise(rb_eArgError, "wrong argument type %s (Fixnum, Array, or Range expected)", rb_class2name(CLASS_OF(argv[0])));
         break;
@@ -229,10 +240,9 @@ static VALUE FUNCTION(rb_gsl_block,get)(int argc, VALUE *argv, VALUE obj)
     break;
   default:
     bnew = FUNCTION(gsl_block,alloc)(argc);
+    if (bnew == NULL) rb_raise(rb_eNoMemError, "gsl_block_alloc failed");
     for (j = 0; (int) j < argc; j++) {
-      i = FIX2INT(argv[j]);
-      if (i < 0) k = b->size + i; else k = i;
-      bnew->data[j] = b->data[k];
+      bnew->data[j] = b->data[rb_gsl_check_index(argv[j], b->size)];
     }
     return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, bnew);
 
@@ -245,12 +255,9 @@ static VALUE FUNCTION(rb_gsl_block,set)(VALUE obj, VALUE ii, VALUE xx)
 {
   GSL_TYPE(gsl_block) *b;
   BASE x;
-  size_t i;
-  CHECK_FIXNUM(ii);
-  i = FIX2INT(ii);
   x = (BASE) NUMCONV(xx);
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, b);
-  b->data[i] = x;
+  b->data[rb_gsl_check_index(ii, b->size)] = x;
   return obj;
 }
 

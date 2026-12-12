@@ -409,4 +409,30 @@ VALUE rb_gsl_nmatrix_eval1(VALUE ary, double (*f)(double));
 #endif
 
 extern VALUE cGSL_Object;
+
+/* Convert a Ruby integer to a GSL length. Rejects negatives and values
+   above INT_MAX, which is the range FIX2INT accepted. */
+size_t rb_gsl_size_from_value(VALUE n);
+
+/* Convert idx once, count a negative index from the end, then require
+   the result to lie in [0, length). */
+size_t rb_gsl_check_index(VALUE idx, size_t length);
+
+/* Product of two sizes. Raises RangeError when the product would wrap. */
+size_t rb_gsl_mul_size(size_t a, size_t b);
+
+/* True for Fixnum, Bignum, and objects that implement to_int. */
+static inline int
+rb_gsl_index_p(VALUE idx)
+{
+  /* Fixnums and objects that implement to_int can be used as indexes. */
+  if (RB_TYPE_P(idx, T_BIGNUM)) return 0;
+  return FIXNUM_P(idx) || rb_respond_to(idx, rb_intern("to_int"));
+}
+
+/* Let pending interrupts run during long element loops. */
+#define RB_GSL_CHECK_INTS(i) do { \
+    if ((((size_t)(i)) & (size_t)1023) == 0) rb_thread_check_ints(); \
+  } while (0)
+
 #endif

@@ -916,7 +916,7 @@ static VALUE rb_gsl_vector_filescan_na(VALUE klass, VALUE file)
   if (fgets(buf, 1024, fp) == NULL)
     rb_sys_fail(0);
   n = count_columns(buf);   /* number of vectors created */
-  ptr = (double**) xmalloc(sizeof(double**)*n);
+  ptr = (double**) ruby_xmalloc2(n, sizeof(double *));
   ary = rb_ary_new2(n);
   p = buf;
   for (j = 0; j < n; j++) {
