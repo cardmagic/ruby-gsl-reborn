@@ -37,6 +37,9 @@ void Init_gsl_error(VALUE module);
 void Init_gsl_math(VALUE module);
 void Init_gsl_complex(VALUE module);
 void Init_gsl_array(VALUE module);
+#ifdef GSL_2_1_LATER
+void Init_gsl_spmatrix(VALUE module);
+#endif
 void Init_gsl_blas(VALUE module);
 void Init_gsl_sort(VALUE module);
 void Init_gsl_poly(VALUE module);

@@ -14,6 +14,7 @@
 #include "include/rb_gsl_array.h"
 #include <gsl/gsl_fit.h>
 #include <gsl/gsl_multifit_nlin.h>
+#include "include/rb_gsl_multifit.h"
 #include <gsl/gsl_blas.h>
 
 VALUE cgsl_histogram;
@@ -1267,7 +1268,7 @@ static VALUE rb_gsl_histogram_fit_gaussian(int argc, VALUE *argv, VALUE obj)
 #ifdef GSL_MULTIFIT_FDFSOLVER_J
   gsl_multifit_covar(s->J, 0.0, covar);
 #else
-  gsl_multifit_fdfsolver_jac(s, J);
+  rb_gsl_multifit_fdfsolver_jac(s, J);
   gsl_multifit_covar(J, 0.0, covar);
 #endif
   chi2 = gsl_pow_2(gsl_blas_dnrm2(s->f));   /* not reduced chi-square */
@@ -1401,7 +1402,7 @@ static VALUE rb_gsl_histogram_fit_rayleigh(int argc, VALUE *argv, VALUE obj)
 #ifdef GSL_MULTIFIT_FDFSOLVER_J
   gsl_multifit_covar(s->J, 0.0, covar);
 #else
-  gsl_multifit_fdfsolver_jac(s, J);
+  rb_gsl_multifit_fdfsolver_jac(s, J);
   gsl_multifit_covar(J, 0.0, covar);
 #endif
   chi2 = gsl_pow_2(gsl_blas_dnrm2(s->f));   /* not reduced chi-square */
@@ -1537,7 +1538,7 @@ static VALUE rb_gsl_histogram_fit_xexponential(int argc, VALUE *argv, VALUE obj)
 #ifdef GSL_MULTIFIT_FDFSOLVER_J
   gsl_multifit_covar(s->J, 0.0, covar);
 #else
-  gsl_multifit_fdfsolver_jac(s, J);
+  rb_gsl_multifit_fdfsolver_jac(s, J);
   gsl_multifit_covar(J, 0.0, covar);
 #endif
   chi2 = gsl_pow_2(gsl_blas_dnrm2(s->f));   /* not reduced chi-square */

@@ -1085,7 +1085,7 @@
 #         1 2 3 4 ]
 #
 # {prev}[link:rdoc/vector_rdoc.html]
-# {next}[link:rdoc/perm_rdoc.html]
+# {next}[link:rdoc/spmatrix_rdoc.html]
 #
 # {Reference index}[link:rdoc/ref_rdoc.html]
 # {top}[link:index.html]

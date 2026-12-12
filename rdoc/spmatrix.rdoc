@@ -1,0 +1,54 @@
+#
+# = Sparse Matrices
+# <tt>GSL::SpMatrix</tt> wraps GSL's double-precision <tt>gsl_spmatrix</tt>
+# type. The class is present when the extension is built against GSL 2.1 or
+# later. On an older library it is not defined.
+#
+# Storage formats:
+#
+# * <tt>COO</tt> and <tt>TRIPLET</tt> store explicit coordinates. <tt>set</tt>
+#   works only in this format.
+# * <tt>CSC</tt> and <tt>CCS</tt> are compressed sparse column.
+# * <tt>CSR</tt> and <tt>CRS</tt> are compressed sparse row (GSL 2.2).
+#
+# <tt>alloc</tt> creates a COO matrix. <tt>alloc_nzmax</tt> selects the format.
+# Dimensions must be positive. A missing element reads as <tt>0.0</tt>.
+# <tt>ptr</tt> (GSL 2.2) returns <tt>nil</tt> when the coordinate is not stored.
+#
+# == GSL 2.2
+# <tt>ccs</tt> and <tt>crs</tt> return a new compressed matrix.
+# <tt>transpose</tt> and <tt>transpose2</tt> transpose in place.
+# <tt>tree_rebuild</tt> rebuilds the COO lookup tree.
+# <tt>fprintf</tt> and <tt>fscanf</tt> use MatrixMarket text.
+# <tt>fwrite</tt> and <tt>fread</tt> use GSL's binary layout. <tt>fread</tt>
+# requires the same shape, storage format, and a large enough <tt>nzmax</tt>.
+#
+# == GSL 2.6
+# <tt>compress</tt> returns a new CSC or CSR matrix.
+# <tt>csc</tt> and <tt>csr</tt> copy a COO matrix into an existing compressed
+# matrix of the same shape. <tt>scale_rows</tt> and <tt>scale_columns</tt> take
+# a <tt>GSL::Vector</tt> whose length matches that dimension.
+# <tt>add_to_dense</tt> adds the sparse matrix into a dense <tt>GSL::Matrix</tt>.
+#
+# == GSL 2.7
+# <tt>dense_add</tt> and <tt>dense_sub</tt> update a dense matrix.
+# <tt>norm1</tt> is the maximum absolute column sum.
+#
+# == Sums
+# <tt>add</tt> writes <tt>c = a + b</tt> for CSC or CSR matrices of the same
+# shape and format. <tt>c</tt> must be a different object from both <tt>a</tt>
+# and <tt>b</tt>. Adding a matrix to itself is allowed when the output is a
+# third matrix. GSL 2.9 returns <tt>GSL_EINVAL</tt> for an aliased output.
+# Earlier releases returned success and a wrong matrix, so the binding rejects
+# the alias before calling GSL.
+#
+# <tt>min_index</tt> on a compressed matrix returns the position of the first
+# stored element when that element is the minimum. GSL 2.9 reports that
+# position. GSL 2.6 through 2.8 left it at <tt>(0, 0)</tt>.
+#
+# {prev}[link:rdoc/matrix_rdoc.html]
+# {next}[link:rdoc/perm_rdoc.html]
+#
+# {Reference index}[link:rdoc/ref_rdoc.html]
+# {top}[link:index.html]
+#

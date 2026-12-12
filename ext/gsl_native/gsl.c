@@ -94,6 +94,10 @@ void Init_gsl_native(void)
 
   Init_gsl_array(mgsl);
 
+#ifdef GSL_2_1_LATER
+  Init_gsl_spmatrix(mgsl);
+#endif
+
   Init_gsl_blas(mgsl);
 
   Init_gsl_sort(mgsl);

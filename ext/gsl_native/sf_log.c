@@ -70,24 +70,60 @@ static VALUE rb_gsl_sf_complex_log_e(int argc, VALUE *argv, VALUE obj)
   return rb_ary_new3(2, vlnr, vtheta);
 }
 
+static double rb_gsl_log_1plusx(double x)
+{
+#ifdef HAVE_GSL_SF_LOG1P
+  return gsl_sf_log1p(x);
+#else
+  return gsl_sf_log_1plusx(x);
+#endif
+}
+
+static int rb_gsl_log_1plusx_e(double x, gsl_sf_result *result)
+{
+#ifdef HAVE_GSL_SF_LOG1P
+  return gsl_sf_log1p_e(x, result);
+#else
+  return gsl_sf_log_1plusx_e(x, result);
+#endif
+}
+
+static double rb_gsl_log_1plusx_mx(double x)
+{
+#ifdef HAVE_GSL_SF_LOG1PMX
+  return gsl_sf_log1pmx(x);
+#else
+  return gsl_sf_log_1plusx_mx(x);
+#endif
+}
+
+static int rb_gsl_log_1plusx_mx_e(double x, gsl_sf_result *result)
+{
+#ifdef HAVE_GSL_SF_LOG1PMX
+  return gsl_sf_log1pmx_e(x, result);
+#else
+  return gsl_sf_log_1plusx_mx_e(x, result);
+#endif
+}
+
 static VALUE rb_gsl_sf_log_1plusx(VALUE obj, VALUE x)
 {
-  return rb_gsl_sf_eval1(gsl_sf_log_1plusx, x);
+  return rb_gsl_sf_eval1(rb_gsl_log_1plusx, x);
 }
 
 static VALUE rb_gsl_sf_log_1plusx_e(VALUE obj, VALUE x)
 {
-  return rb_gsl_sf_eval_e(gsl_sf_log_1plusx_e, x);
+  return rb_gsl_sf_eval_e(rb_gsl_log_1plusx_e, x);
 }
 
 static VALUE rb_gsl_sf_log_1plusx_mx(VALUE obj, VALUE x)
 {
-  return rb_gsl_sf_eval1(gsl_sf_log_1plusx_mx, x);
+  return rb_gsl_sf_eval1(rb_gsl_log_1plusx_mx, x);
 }
 
 static VALUE rb_gsl_sf_log_1plusx_mx_e(VALUE obj, VALUE x)
 {
-  return rb_gsl_sf_eval_e(gsl_sf_log_1plusx_mx_e, x);
+  return rb_gsl_sf_eval_e(rb_gsl_log_1plusx_mx_e, x);
 }
 
 void Init_gsl_sf_log(VALUE module)
