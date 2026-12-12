@@ -110,19 +110,34 @@ static VALUE rb_gsl_sf_legendre_Plm_e(VALUE obj, VALUE l, VALUE m, VALUE x)
   return rb_ary_new3(2, v, INT2FIX(status));
 }
 
+static VALUE rb_gsl_sf_legendre_fill(int lmax, int m, double x,
+                                     double (*fn)(int, int, double))
+{
+  int ell;
+  int size;
+  gsl_vector *v;
+  VALUE result;
+
+  if (m < 0 || lmax < m) {
+    fn(lmax, m, x);
+    rb_raise(rb_eArgError, "lmax must be >= m and m must be >= 0");
+  }
+  size = lmax - m + 1;
+  v = gsl_vector_alloc((size_t)size);
+  if (v == NULL)
+    rb_raise(rb_eNoMemError, "failed to allocate vector");
+  result = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
+  for (ell = m; ell <= lmax; ell++)
+    gsl_vector_set(v, (size_t)(ell - m), fn(ell, m, x));
+  return result;
+}
+
 static VALUE rb_gsl_sf_legendre_Plm_array(VALUE obj, VALUE lmax, VALUE m, VALUE x)
 {
-  gsl_vector *v = NULL;
-  int size;
-  int ll, mm;
   CHECK_FIXNUM(lmax); CHECK_FIXNUM(m);
   Need_Float(x);
-  ll = FIX2INT(lmax);
-  mm = FIX2INT(m);
-  size = gsl_sf_legendre_array_size(ll, mm);
-  v = gsl_vector_alloc(size);
-  gsl_sf_legendre_Plm_array(ll, mm, NUM2DBL(x), v->data);
-  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
+  return rb_gsl_sf_legendre_fill(FIX2INT(lmax), FIX2INT(m), NUM2DBL(x),
+                                 gsl_sf_legendre_Plm);
 }
 
 static VALUE rb_gsl_sf_legendre_sphPlm(VALUE obj, VALUE l, VALUE m, VALUE x)
@@ -144,23 +159,16 @@ static VALUE rb_gsl_sf_legendre_sphPlm_e(VALUE obj, VALUE l, VALUE m, VALUE x)
 
 static VALUE rb_gsl_sf_legendre_sphPlm_array(VALUE obj, VALUE lmax, VALUE m, VALUE x)
 {
-  gsl_vector *v = NULL;
-  int size;
-  int ll, mm;
   CHECK_FIXNUM(lmax); CHECK_FIXNUM(m);
   Need_Float(x);
-  ll = FIX2INT(lmax);
-  mm = FIX2INT(m);
-  size = gsl_sf_legendre_array_size(ll, mm);
-  v = gsl_vector_alloc(size);
-  gsl_sf_legendre_sphPlm_array(ll, mm, NUM2DBL(x), v->data);
-  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
+  return rb_gsl_sf_legendre_fill(FIX2INT(lmax), FIX2INT(m), NUM2DBL(x),
+                                 gsl_sf_legendre_sphPlm);
 }
 
 static VALUE rb_gsl_sf_legendre_array_size(VALUE obj, VALUE lmax, VALUE m)
 {
   CHECK_FIXNUM(lmax);   CHECK_FIXNUM(m);
-  return INT2FIX(gsl_sf_legendre_array_size(FIX2INT(lmax), FIX2INT(m)));
+  return INT2FIX(FIX2INT(lmax) - FIX2INT(m) + 1);
 }
 
 static VALUE rb_gsl_sf_conicalP_half(VALUE obj, VALUE lambda, VALUE x)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The extension builds and loads when GSL is compiled with `-DGSL_DISABLE_DEPRECATED`, including `CPPFLAGS="-DGSL_DISABLE_DEPRECATED"`.
+- `GSL.expm1` uses C99 `expm1`. Associated Legendre array methods use the scalar Legendre functions. `GSL::Sf.log_1plusx` uses `gsl_sf_log1p` when that symbol is present.
+- Complex Householder `hm` uses `gsl_linalg_complex_householder_left` when present. Complex Householder `mh` applies the transformation on the right.
+- Nonlinear least-squares Jacobian copies go through the solver type's `jac` callback, so `gsl_multifit_fdfsolver_jac` is not required.
+- `GSL::Diff` keeps the same step-size selection without calling `gsl_diff_*`.
+
 ## 2.2.0
 
 - Forked from [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) and published as the `ruby-gsl-reborn` gem.

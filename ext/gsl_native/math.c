@@ -305,7 +305,7 @@ static VALUE rb_gsl_log1p(VALUE obj, VALUE x)
 
 static VALUE rb_gsl_expm1(VALUE obj, VALUE x)
 {
-  return rb_gsl_math_eval(gsl_expm1, x);
+  return rb_gsl_math_eval(expm1, x);
 }
 
 static VALUE rb_gsl_hypot(VALUE obj, VALUE x, VALUE y)
