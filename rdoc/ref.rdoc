@@ -54,6 +54,8 @@
 # 1. {Quasi-Random Sequences}[link:rdoc/qrng_rdoc.html]
 # 1. {Random Number Distributions}[link:rdoc/randist_rdoc.html]
 # 1. {Statistics}[link:rdoc/stats_rdoc.html]
+# 1. {Moving Window Statistics}[link:rdoc/movstat_rdoc.html] (GSL 2.5)
+# 1. {Digital Filtering}[link:rdoc/filter_rdoc.html] (GSL 2.5)
 # 1. {1d-Histograms}[link:rdoc/hist_rdoc.html], {2d-Histograms}[link:rdoc/hist2d_rdoc.html] and {3d-Histograms}[link:rdoc/hist3d_rdoc.html]
 # 1. {N-tuples}[link:rdoc/ntuple_rdoc.html]
 # 1. {Monte-Carlo Integration}[link:rdoc/monte_rdoc.html]

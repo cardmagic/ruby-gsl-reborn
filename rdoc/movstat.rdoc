@@ -1,0 +1,136 @@
+#
+# = Moving Window Statistics
+# These methods wrap GSL's <tt>gsl_movstat</tt> module. They are available when
+# the extension is built against GSL 2.5 or later. On an older library
+# <tt>GSL::MovStat</tt> is not defined.
+#
+# A window around sample <tt>x[i]</tt> contains <tt>h</tt> samples before it
+# and <tt>j</tt> samples after it. Its length is <tt>K = h + j + 1</tt>.
+#
+# == Endpoint handling
+# The samples that fall outside the vector are filled according to an end type:
+#
+# * <tt>GSL::MovStat::END_PADZERO</tt> inserts zeros.
+# * <tt>GSL::MovStat::END_PADVALUE</tt> repeats the first sample on the left and the last sample on the right.
+# * <tt>GSL::MovStat::END_TRUNCATE</tt> uses only the samples that exist, so the window is shorter at the ends.
+#
+# == Workspace
+# ---
+# * GSL::MovStat.alloc(k)
+#
+#   Symmetric window. <tt>k</tt> is the total length and must be a positive odd
+#   integer, so <tt>h = j = k / 2</tt>.
+#
+# ---
+# * GSL::MovStat.alloc2(h, j)
+#
+#   Asymmetric window. <tt>h</tt> and <tt>j</tt> are non-negative integers.
+#   The total length <tt>h + j + 1</tt> may be even.
+#
+# ---
+# * GSL::MovStat.alloc_with_size(state_bytes, h, j)
+#
+#   Same window as <tt>alloc2</tt>, with an explicit accumulator state size.
+#   Pass <tt>0</tt> to reserve the space the built-in statistics need. A smaller
+#   positive size is accepted, and a later call that needs more state raises
+#   <tt>ArgumentError</tt> instead of writing past the allocation.
+#
+# ---
+# * workspace.size
+# * workspace.h
+# * workspace.j
+# * workspace.state_size
+#
+#   <tt>size</tt> is <tt>K</tt>. <tt>h</tt> and <tt>j</tt> are the samples kept
+#   before and after the current sample. <tt>state_size</tt> is the accumulator
+#   storage in bytes.
+#
+# == Statistics
+# Each statistic takes the end type and a <tt>GSL::Vector</tt>. Omit the output
+# vector to allocate one of the same length, or pass one to write into it.
+# The same vector may be passed as both input and output.
+#
+# The methods are available on a workspace and as module methods that take the
+# workspace last:
+#
+#    y = workspace.mean(GSL::MovStat::END_PADVALUE, x)
+#    y = GSL::MovStat.mean(GSL::MovStat::END_PADVALUE, x, workspace)
+#
+# ---
+# * workspace.mean(endtype, x[, y])
+# * workspace.variance(endtype, x[, y])
+# * workspace.sd(endtype, x[, y])
+# * workspace.median(endtype, x[, y])
+# * workspace.min(endtype, x[, y])
+# * workspace.max(endtype, x[, y])
+# * workspace.sum(endtype, x[, y])
+# * workspace.Sn(endtype, x[, y])
+# * workspace.Qn(endtype, x[, y])
+#
+#   Moving mean, sample variance, standard deviation, median, minimum, maximum,
+#   sum, and the Rousseeuw-Croux <tt>S_n</tt> and <tt>Q_n</tt> scale estimates.
+#   Variance uses the <tt>n - 1</tt> divisor and is <tt>0</tt> for a window of
+#   one sample. The median of an even count is the average of the two central
+#   values. A constant window has variance <tt>0</tt>; GSL's compensated sum can
+#   sit a few ulps below zero, in which case <tt>sd</tt> is <tt>NaN</tt>.
+#
+# ---
+# * workspace.minmax(endtype, x[, ymin, ymax])
+#
+#   Returns <tt>[ymin, ymax]</tt>. The two outputs must be different vectors.
+#
+# ---
+# * workspace.mad0(endtype, x[, xmedian, xmad])
+# * workspace.mad(endtype, x[, xmedian, xmad])
+#
+#   Returns <tt>[median, deviation]</tt>. <tt>mad0</tt> is the median absolute
+#   deviation from that median. <tt>mad</tt> multiplies it by
+#   <tt>1.482602218505602</tt> so the result estimates a Gaussian standard deviation.
+#
+# ---
+# * workspace.qqr(endtype, x, q[, y])
+#
+#   Moving <tt>q</tt>-quantile range, <tt>quantile(1 - q) - quantile(q)</tt>,
+#   with <tt>q</tt> in <tt>[0, 0.5]</tt>. Quantiles use GSL's linear index
+#   <tt>q * (n - 1)</tt> on the sorted window.
+#
+# == Windows
+# ---
+# * workspace.fill(endtype, x, index)
+# * GSL::MovStat.fill(endtype, x, index, h, j)
+#
+#   Returns the window centered on <tt>x[index]</tt>, in chronological order.
+#   With <tt>END_TRUNCATE</tt> the vector is shorter than <tt>h + j + 1</tt> at
+#   the ends. <tt>index</tt> must lie inside <tt>x</tt>.
+#
+# == User functions
+# ---
+# * workspace.apply(endtype, x[, y]) { |window| ... }
+# * workspace.apply(endtype, x[, y], callable)
+#
+#   Calls <tt>callable</tt> once per sample with the current window as an Array
+#   of Floats, in the same order as <tt>fill</tt>. The block or callable must
+#   return a number. An exception raised from the callable is turned into a
+#   Ruby exception after GSL returns; it does not abort the interpreter.
+#
+# ---
+# * workspace.apply_accum(endtype, x, accumulator[, y[, z]])
+#
+#   Drives a Ruby accumulator. The object must respond to <tt>insert</tt> and
+#   <tt>get</tt>. <tt>init(n)</tt> and <tt>delete_oldest</tt> are optional.
+#
+#   <tt>init</tt> receives the window length <tt>K</tt>. <tt>insert</tt> receives
+#   each sample in time order, including endpoint padding. When the accumulator
+#   already holds <tt>K</tt> samples, <tt>insert</tt> replaces the oldest one.
+#   <tt>get</tt> returns the accumulated value, or a two-element Array when a
+#   second output vector <tt>z</tt> is given. <tt>delete_oldest</tt> is used for
+#   <tt>END_TRUNCATE</tt>. Without it, GSL rebuilds the shrinking tail windows
+#   by calling <tt>init</tt> and <tt>insert</tt> again.
+#
+#   Example:
+#
+#      x = GSL::Vector.alloc(1, 4, 2, 8, 3)
+#      w = GSL::MovStat.alloc(3)
+#      w.mean(GSL::MovStat::END_PADVALUE, x)
+#      w.apply(GSL::MovStat::END_PADVALUE, x) { |window| window.sum / window.length }
+#

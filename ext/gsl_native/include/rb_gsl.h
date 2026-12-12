@@ -57,6 +57,11 @@ void Init_gsl_ran(VALUE module);
 void Init_gsl_cdf(VALUE module);
 void Init_gsl_stats(VALUE module);
 
+#ifdef GSL_2_5_LATER
+void Init_gsl_movstat(VALUE module);
+void Init_gsl_filter(VALUE module);
+#endif
+
 void Init_gsl_histogram(VALUE module);
 void Init_gsl_histogram2d(VALUE module);
 void Init_gsl_histogram3d(VALUE module);
