@@ -84,11 +84,40 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
                           size_t *i, size_t *j, size_t *n1, size_t *n2);
 
 #ifdef BASE_DOUBLE
+/* Range endpoints are converted once each. An exclusive end may be one
+   past the last index, so the span is checked instead of the raw end. */
+static void
+submatrix_range(VALUE range, size_t size, size_t *begin, size_t *len)
+{
+  int b, end, step;
+  size_t n;
+
+  get_range_beg_en_n_for_size(range, &b, &end, &n, &step, size);
+  if (step < 0 || n == 0)
+    rb_raise(rb_eRangeError, "begin > end");
+  if (b < 0 || (size_t)b >= size)
+    rb_raise(rb_eRangeError, "begin value %d is out of range", b);
+  if (n > size - (size_t)b)
+    rb_raise(rb_eRangeError, "range extends past the matrix");
+  *begin = (size_t)b;
+  *len = n;
+}
+
+/* n1 == 0 and n2 == 0 select a row or column view. The other side is a
+   real length and has to stay inside the matrix. */
+static void
+submatrix_window(size_t i, size_t j, size_t n1, size_t n2,
+                 size_t size1, size_t size2)
+{
+  if (n1 > 0 && (i > size1 || n1 > size1 - i))
+    rb_raise(rb_eRangeError, "submatrix rows extend past the matrix");
+  if (n2 > 0 && (j > size2 || n2 > size2 - j))
+    rb_raise(rb_eRangeError, "submatrix columns extend past the matrix");
+}
+
 void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
                           size_t *i, size_t *j, size_t *n1, size_t *n2)
 {
-  int ii, ij, in1, in2, end, step;
-
   switch (argc) {
   // no args -> same as submatrix(0, 0, size1, size2)
   case 0:
@@ -96,7 +125,7 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
     *n1 = size1; *n2 = size2;
     break;
 
-  // Fixnum -> Same as submatrix(i/size2, i%size2, 1, 1)
+  // index -> same as submatrix(i/size2, i%size2, 1, 1)
   case 1: {
     size_t flat, span;
     if (size2 == 0)
@@ -111,141 +140,81 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
     break;
   }
 
-
   // nil, nil -> all rows, all cols (Matrix::View)
   // nil, Range -> all rows, Range cols (Matrix::View)
-  // nil, Fixnum -> all rows, single col (Vector::Col::View)
+  // nil, index -> all rows, single col (Vector::Col::View)
   // Range, nil -> Range rows, all cols (Matrix::View)
   // Range, Range -> Range rows, Range cols (Matrix::View)
-  // Range, Fixnum -> Range rows, single col (Vector::Col::View)
-  // Fixnum, nil -> single row, all cols (Vector::View)
-  // Fixnum, Range -> single row, Range cols (Vector::View)
-  // Fixnum, Fixnum -> single row, single col (Matrix::View)
+  // Range, index -> Range rows, single col (Vector::Col::View)
+  // index, nil -> single row, all cols (Vector::View)
+  // index, Range -> single row, Range cols (Vector::View)
+  // index, index -> single row, single col (Matrix::View)
   case 2:
-    // nil, ...
-    if(NIL_P(argv[0])) {
-      // Parse second arg
-      if(NIL_P(argv[1])) {
-        // nil, nil -> all rows, all cols (Matrix::View)
+    if (NIL_P(argv[0])) {
+      if (NIL_P(argv[1])) {
         *i = 0; *j = 0;
         *n1 = size1; *n2 = size2;
-      } else if(rb_obj_is_kind_of(argv[1], rb_cRange)) {
-        // nil, Range -> all rows, Range cols (Matrix::View)
+      } else if (rb_obj_is_kind_of(argv[1], rb_cRange)) {
         *i = 0; *n1 = size1;
-        get_range_beg_en_n_for_size(argv[1], &ij, &end, n2, &step, size2);
-        if(step < 0 || *n2 <=0) {
-          rb_raise(rb_eRangeError, "begin > end");
-        }
-        *j = (size_t)ij;
+        submatrix_range(argv[1], size2, j, n2);
       } else {
-        // nil, Fixnum -> all rows, single col (Vector::Col::View)
-        ij = NUM2INT(argv[1]);
-        if(ij < 0) ij += size2;
-        *i = 0; *j = (size_t)ij;
-        *n1 = size1; *n2 = 0; // *n2 == 0 tells #submatrix to return Vector::Col::View
+        // *n2 == 0 tells #submatrix to return Vector::Col::View
+        *i = 0;
+        *j = rb_gsl_check_index(argv[1], size2);
+        *n1 = size1;
+        *n2 = 0;
       }
-      // Range, ...
-    } else if(rb_obj_is_kind_of(argv[0], rb_cRange)) {
-      get_range_beg_en_n_for_size(argv[0], &ii, &end, n1, &step, size1);
-      if(step < 0 || *n1 <= 0) {
-        rb_raise(rb_eRangeError, "arg0: begin > end");
-      }
-      *i = (size_t)ii;
-      // Parse second arg
-      if(NIL_P(argv[1])) {
-        // Range, nil -> Range rows, all cols (Matrix::View)
+    } else if (rb_obj_is_kind_of(argv[0], rb_cRange)) {
+      submatrix_range(argv[0], size1, i, n1);
+      if (NIL_P(argv[1])) {
         *j = 0; *n2 = size2;
-      } else if(rb_obj_is_kind_of(argv[1], rb_cRange)) {
-        // Range, Range -> Range rows, Range cols (Matrix::View)
-        get_range_beg_en_n_for_size(argv[1], &ij, &end, n2, &step, size2);
-        if(step < 0 || *n2 <= 0) {
-          rb_raise(rb_eRangeError, "arg1: begin > end");
-        }
-        *j = (size_t)ij;
+      } else if (rb_obj_is_kind_of(argv[1], rb_cRange)) {
+        submatrix_range(argv[1], size2, j, n2);
       } else {
-        // Range, Fixnum -> Range rows, single col (Vector::Col::View)
-        ij = NUM2INT(argv[1]);
-        if(ij < 0) ij += size2;
-        *j = (size_t) ij;
-        *n2 = 0; // *n2 == 0 tells #submatrix to return Vector::Col::View
+        // *n2 == 0 tells #submatrix to return Vector::Col::View
+        *j = rb_gsl_check_index(argv[1], size2);
+        *n2 = 0;
       }
-      // Fixnum, ...
     } else {
-      ii = NUM2INT(argv[0]);
-      if(ii < 0) ii += size1;
-      if(NIL_P(argv[1])) {
-        // Fixnum, nil -> single row, all cols (Vector::View)
-        *i = (size_t)ii; *j = 0;
-        *n1 = 0; *n2 = size2; // *n1 == 0 tells #submatrix to return Vector::View
-      } else if(rb_obj_is_kind_of(argv[1], rb_cRange)) {
-        // Fixnum, Range -> single row, Range cols (Vector::View)
-        get_range_beg_en_n_for_size(argv[1], &ij, &end, n2, &step, size2);
-        if(step < 0 || *n2 <= 0) {
-          rb_raise(rb_eRangeError, "arg1: begin > end");
-        }
-        *i = (size_t)ii;
-        *j = (size_t)ij;
-        *n1 = 0; // *n1 == 0 tells #submatrix to return Vector::View
+      *i = rb_gsl_check_index(argv[0], size1);
+      if (NIL_P(argv[1])) {
+        // *n1 == 0 tells #submatrix to return Vector::View
+        *j = 0;
+        *n1 = 0;
+        *n2 = size2;
+      } else if (rb_obj_is_kind_of(argv[1], rb_cRange)) {
+        submatrix_range(argv[1], size2, j, n2);
+        *n1 = 0;
       } else {
-        // Fixnum, Fixnum -> single row, single col (Matrix::View)
-        ij = NUM2INT(argv[1]);
-        if(ij < 0) ij += size2;
-        *i = (size_t)ii; *j = (size_t)ij;
-        *n1 = 1; *n2 = 1;
+        *j = rb_gsl_check_index(argv[1], size2);
+        *n1 = 1;
+        *n2 = 1;
       }
     }
     break;
 
-  // nil, Fixnum, Fixnum -> All rows, some cols
-  // Range, Fixnum, Fixnum -> Range rows, some cols
-  // Fixnum, Fixnum, nil -> Some rows, all cols
-  // Fixnum, Fixnum, Range -> Some rows, Range cols
+  // nil, index, length -> all rows, some cols
+  // Range, index, length -> range rows, some cols
+  // index, length, nil -> some rows, all cols
+  // index, length, Range -> some rows, range cols
   case 3:
-    // nil, Fixnum, Fixnum
-    if(NIL_P(argv[0])) {
-      // nil, Fixnum, Fixnum -> All rows, some cols
-      CHECK_FIXNUM(argv[1]); CHECK_FIXNUM(argv[2]);
+    if (NIL_P(argv[0])) {
       *i = 0;
-      ij = FIX2INT(argv[1]);
+      *j = rb_gsl_check_index(argv[1], size2);
       *n1 = size1;
-      in2 = FIX2INT(argv[2]);
-      if(ij < 0) ij += size2;
-      *j = (size_t) ij;
-      *n2 = (size_t) in2;
-      // Range, Fixnum, Fixnum
-    } else if(rb_obj_is_kind_of(argv[0], rb_cRange)) {
-      // Range, Fixnum, Fixnum -> Range rows, some cols
-      CHECK_FIXNUM(argv[1]); CHECK_FIXNUM(argv[2]);
-      get_range_beg_en_n_for_size(argv[0], &ii, &end, n1, &step, size1);
-      if(step < 0 || *n1 <= 0) {
-        rb_raise(rb_eRangeError, "arg0: begin > end");
-      }
-      ij = FIX2INT(argv[1]);
-      in2 = FIX2INT(argv[2]);
-      if(ij < 0) ij += size2;
-      *i = (size_t)ii;
-      *j = (size_t) ij;
-      *n2 = (size_t) in2;
-      // Fixnum, Fixnum, ...
+      *n2 = rb_gsl_size_from_value(argv[2]);
+    } else if (rb_obj_is_kind_of(argv[0], rb_cRange)) {
+      submatrix_range(argv[0], size1, i, n1);
+      *j = rb_gsl_check_index(argv[1], size2);
+      *n2 = rb_gsl_size_from_value(argv[2]);
     } else {
-      CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-      ii = FIX2INT(argv[0]);
-      if(ii < 0) ii += size1;
-      in1 = FIX2INT(argv[1]);
-      *i = (size_t)ii;
-      *n1 = (size_t)in1;
-      // Parse arg2
-      if(NIL_P(argv[2])) {
-        // Fixnum, Fixnum, nil -> Some rows, all cols
+      *i = rb_gsl_check_index(argv[0], size1);
+      *n1 = rb_gsl_size_from_value(argv[1]);
+      if (NIL_P(argv[2])) {
         *j = 0;
         *n2 = size2;
-      } else if(rb_obj_is_kind_of(argv[2], rb_cRange)) {
-        // Fixnum, Fixnum, Range -> Some rows, Range cols
-        get_range_beg_en_n_for_size(argv[2], &ij, &end, n2, &step, size2);
-        if(step < 0 || *n2 <= 0) {
-          rb_raise(rb_eRangeError, "arg2: begin > end");
-        }
-        *j = (size_t)ij;
+      } else if (rb_obj_is_kind_of(argv[2], rb_cRange)) {
+        submatrix_range(argv[2], size2, j, n2);
       } else {
         rb_raise(rb_eArgError, "expected third argument to be nil or Range, not %s",
                  rb_class2name(CLASS_OF(argv[2])));
@@ -254,19 +223,16 @@ void parse_submatrix_args(int argc, VALUE *argv, size_t size1, size_t size2,
     break;
 
   case 4:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    CHECK_FIXNUM(argv[2]); CHECK_FIXNUM(argv[3]);
-    in1 = FIX2INT(argv[2]);  in2 = FIX2INT(argv[3]);
-    if (in1 < 0 || in2 < 0)
-      rb_raise(rb_eRangeError, "submatrix lengths must be non-negative");
     *i = rb_gsl_check_index(argv[0], size1);
     *j = rb_gsl_check_index(argv[1], size2);
-    *n1 = (size_t)in1; *n2 = (size_t)in2;
+    *n1 = rb_gsl_size_from_value(argv[2]);
+    *n2 = rb_gsl_size_from_value(argv[3]);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 to 4)", argc);
     break;
   }
+  submatrix_window(*i, *j, *n1, *n2, size1, size2);
 }
 #endif
 
@@ -1517,6 +1483,7 @@ static VALUE FUNCTION(rb_gsl_matrix,vector_view)(VALUE obj)
   vv->vector.owner = 0;
   vv->vector.stride = 1;
   vv->vector.data = m->data;
+  vv->vector.block = m->block;
   return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv);
 }
 
@@ -2040,6 +2007,7 @@ static VALUE FUNCTION(rb_gsl_matrix,to_vview)(VALUE obj)
   v->vector.stride = 1;
   v->vector.owner = 0;
   v->vector.data = m->data;
+  v->vector.block = m->block;
   return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_DATA_TYPE, v);
 }
 

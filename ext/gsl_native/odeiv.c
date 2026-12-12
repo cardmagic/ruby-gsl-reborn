@@ -95,9 +95,11 @@ static int calc_func(double t, const double y[], double dydt[], void *data)
   ytmp.vector.data = (double *) y;
   ytmp.vector.stride = 1;
   ytmp.vector.size = dim;
+  ytmp.vector.block = NULL;
   dydttmp.vector.data = dydt;
   dydttmp.vector.stride = 1;
   dydttmp.vector.size = dim;
+  dydttmp.vector.block = NULL;
   vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, &ytmp);
   vdydt = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_tmp_data_type, &dydttmp);
 
@@ -127,9 +129,11 @@ static int calc_jac(double t, const double y[], double *dfdy, double dfdt[], voi
   ytmp.vector.data = (double *) y;
   ytmp.vector.size = dim;
   ytmp.vector.stride = 1;
+  ytmp.vector.block = NULL;
   dfdttmp.vector.data = dfdt;
   dfdttmp.vector.size = dim;
   dfdttmp.vector.stride = 1;
+  dfdttmp.vector.block = NULL;
   mv = gsl_matrix_view_array(dfdy, dim, dim);
   vy = TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, &ytmp);
   vmjac = TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_tmp_data_type, &mv);

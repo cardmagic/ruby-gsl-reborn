@@ -612,6 +612,7 @@ static VALUE rb_fft_radix2(VALUE obj,
       vv.vector.data = ptr1;
       vv.vector.stride = stride;
       vv.vector.size = n;
+      vv.vector.block = NULL;
       gsl_vector_memcpy(vnew, &vv.vector);
       ptr2 = vnew->data;
       stride = 1;
@@ -716,6 +717,7 @@ static VALUE rb_fft_real_trans(int argc, VALUE *argv, VALUE obj,
       vv.vector.data = ptr1;
       vv.vector.stride = stride;
       vv.vector.size = n;
+      vv.vector.block = NULL;
       gsl_vector_memcpy(vnew, &vv.vector);
       ptr2 = vnew->data;
       stride = 1;
@@ -795,6 +797,7 @@ static VALUE rb_fft_halfcomplex_trans(int argc, VALUE *argv, VALUE obj,
       vv.vector.data = ptr1;
       vv.vector.stride = stride;
       vv.vector.size = n;
+      vv.vector.block = NULL;
       gsl_vector_memcpy(vnew, &vv.vector);
       ptr2 = vnew->data;
       stride = 1;

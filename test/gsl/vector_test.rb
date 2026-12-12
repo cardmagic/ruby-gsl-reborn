@@ -296,7 +296,8 @@ class VectorTest < GSL::TestCase
   end
 
   def test_set_stride
-    v = GSL::Vector.alloc(10)
+    base = GSL::Vector.alloc(10)
+    v = base.subvector(0, 4)
     v.stride = 2
     assert_equal 2, v.stride
   end

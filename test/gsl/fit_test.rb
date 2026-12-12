@@ -3,13 +3,13 @@ require 'test_helper'
 class FitTest < GSL::TestCase
 
   def setup
-    @x = GSL::Vector.alloc(1000)
-    @y = GSL::Vector.alloc(1000)
-    @w = GSL::Vector.alloc(1000)
-
-    @x.stride = 2
-    @w.stride = 3
-    @y.stride = 5
+    # Each sample lives in a short view so its stride stays inside the block.
+    @x_block = GSL::Vector.alloc(1000)
+    @y_block = GSL::Vector.alloc(1000)
+    @w_block = GSL::Vector.alloc(1000)
+    @x = @x_block.subvector_with_stride(0, 2, 200)
+    @w = @w_block.subvector_with_stride(0, 3, 200)
+    @y = @y_block.subvector_with_stride(0, 5, 200)
   end
 
   def test_fit_1

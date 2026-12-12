@@ -716,6 +716,7 @@ gsl_matrix_complex_view* gsl_matrix_complex_view_alloc(void)
   gsl_matrix_complex_view *vv = NULL;
   vv = ALLOC(gsl_matrix_complex_view);
   if (vv == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
+  vv->matrix.block = NULL;
   return vv;
 }
 

@@ -311,7 +311,8 @@ class VectorSourceCoverageTest < GSL::TestCase
   end
 
   def test_set_stride
-    v = GSL::Vector[1, 2, 3, 4, 5]
+    base = GSL::Vector[1, 2, 3, 4, 5, 6, 7, 8]
+    v = base.subvector(0, 4)
     v.stride = 2
     assert_equal 2, v.stride
   end

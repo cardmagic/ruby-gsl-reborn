@@ -127,6 +127,7 @@ VALUE rb_gsl_ntuple_data(VALUE obj)
   TypedData_Get_Struct(obj, gsl_ntuple, &gsl_ntuple_data_type, n);
   v = gsl_vector_view_alloc();
   v->vector.size = n->size;
+  v->vector.stride = 1;
   v->vector.data = n->ntuple_data;
   return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
 }
@@ -219,6 +220,7 @@ int rb_gsl_ntuple_select_fn_f(void *data, void *p)
   vtmp.vector.data = (double *) data;
   vtmp.vector.size = size;
   vtmp.vector.stride = 1;
+  vtmp.vector.block = NULL;
   vv = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, &vtmp);
   if (NIL_P(params)) result = rb_funcall(proc, RBGSL_ID_call, 1, vv);
   else result = rb_funcall(proc, RBGSL_ID_call, 2, vv, params);
@@ -349,6 +351,7 @@ static double rb_gsl_ntuple_value_fn_f(void *data, void *p)
   vtmp.vector.data = (double *) data;
   vtmp.vector.size = FIX2INT(rb_ary_entry(ary, 2));
   vtmp.vector.stride = 1;
+  vtmp.vector.block = NULL;
   vv = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, &vtmp);
   if (NIL_P(params)) result = rb_funcall(proc, RBGSL_ID_call, 1, vv);
   else result = rb_funcall(proc, RBGSL_ID_call, 2, vv, params);

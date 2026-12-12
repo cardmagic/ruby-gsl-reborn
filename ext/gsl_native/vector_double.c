@@ -336,6 +336,7 @@ gsl_vector_view* gsl_vector_view_alloc(void)
   vv = ALLOC(gsl_vector_view);
   if (vv == NULL) rb_raise(rb_eNoMemError, "malloc failed");
   vv->vector.owner = 0;
+  vv->vector.block = NULL;
   return vv;
 }
 
