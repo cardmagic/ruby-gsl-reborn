@@ -1961,9 +1961,13 @@ static VALUE rb_gsl_vector_complex_zip(int argc, VALUE *argv, VALUE obj)
   for (i = 0; (int) i < argc2; i++) {
     CHECK_VECTOR_COMPLEX(argv2[i]);
   }
-  vp = (gsl_vector_complex**) malloc(sizeof(gsl_vector_complex**));
-  for (i = 0; (int) i < argc2; i++) {
-    TypedData_Get_Struct(argv2[i], gsl_vector_complex, &gsl_vector_complex_data_type, vp[i]);
+  vp = NULL;
+  if (argc2 > 0) {
+    vp = (gsl_vector_complex**) malloc(sizeof(gsl_vector_complex*) * (size_t)argc2);
+    if (vp == NULL) rb_raise(rb_eNoMemError, "failed to allocate vector list");
+    for (i = 0; (int) i < argc2; i++) {
+      TypedData_Get_Struct(argv2[i], gsl_vector_complex, &gsl_vector_complex_data_type, vp[i]);
+    }
   }
   ary = rb_ary_new2(v0->size);
   for (i = 0; i < v0->size; i++) {
