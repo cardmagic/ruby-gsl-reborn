@@ -76,7 +76,7 @@ class DisableDeprecatedTest < GSL::TestCase
   def test_complex_householder_hm_and_mh
     tau = GSL::Complex.alloc(0.5, -0.25)
     v = GSL::Vector::Complex.alloc(2)
-    v[0] = GSL::Complex.alloc(1.0, 0.0)
+    v[0] = GSL::Complex.alloc(2.0, 0.0)
     v[1] = GSL::Complex.alloc(0.3, -0.4)
 
     hm = GSL::Matrix::Complex.alloc(2, 2)
@@ -103,7 +103,7 @@ class DisableDeprecatedTest < GSL::TestCase
     ]
     assert_householder hm, expected_hm, 'hm'
     assert_householder mh, expected_mh, 'mh'
-    assert_abs v[0].real, 1.0, 0.0, 'v[0].real restored'
+    assert_abs v[0].real, 2.0, 0.0, 'v[0].real restored'
     assert_abs v[0].imag, 0.0, 0.0, 'v[0].imag restored'
     assert_abs v[1].real, 0.3, 1e-15, 'v[1].real unchanged'
     assert_abs v[1].imag, -0.4, 1e-15, 'v[1].imag unchanged'
