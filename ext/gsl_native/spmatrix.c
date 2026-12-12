@@ -15,6 +15,7 @@
 #include "include/rb_gsl.h"
 #include "include/rb_gsl_array.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <gsl/gsl_spmatrix.h>
@@ -67,12 +68,10 @@ static size_t rb_sp_dim(VALUE v, const char *name, int positive)
 {
   long n = NUM2LONG(v);
 
-  if (positive) {
-    if (n <= 0)
-      rb_raise(rb_eArgError, "%s must be positive", name);
-  } else if (n < 0) {
+  if (positive && n <= 0)
+    rb_raise(rb_eArgError, "%s must be positive", name);
+  if (!positive && n < 0)
     rb_raise(rb_eArgError, "%s must be non-negative", name);
-  }
   return (size_t)n;
 }
 
@@ -450,6 +449,7 @@ typedef struct {
   FILE *fp;
   int owned;
   int status;
+  int close_errno;
   gsl_spmatrix *matrix;
   const char *format;
   VALUE result;
@@ -506,16 +506,15 @@ static FILE *rb_sp_fopen(VALUE io, const char *mode, int write, int *owned)
   FILE *fp;
 
   *owned = 0;
-  if (RB_TYPE_P(io, T_STRING)) {
-    fp = fopen(StringValueCStr(io), mode);
-    if (fp == NULL)
-      rb_raise(rb_eIOError, "Cannot open file.");
-    *owned = 1;
-    return fp;
-  }
-  if (write)
-    return rb_gsl_open_writefile(io, owned);
-  return rb_gsl_open_readfile(io, owned);
+  if (!RB_TYPE_P(io, T_STRING))
+    return write ? rb_gsl_open_writefile(io, owned)
+                 : rb_gsl_open_readfile(io, owned);
+
+  fp = fopen(StringValueCStr(io), mode);
+  if (fp == NULL)
+    rb_raise(rb_eIOError, "Cannot open file.");
+  *owned = 1;
+  return fp;
 }
 
 static VALUE rb_sp_io_close(VALUE arg)
@@ -533,15 +532,26 @@ static VALUE rb_sp_io_close(VALUE arg)
 static VALUE rb_sp_io_close_write(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
+  int failed = 0;
 
   if (io->fp == NULL)
     return Qnil;
-  if (io->owned)
-    fclose(io->fp);
-  else
-    fflush(io->fp);
+  if (io->owned) {
+    if (fclose(io->fp) != 0)
+      failed = errno ? errno : EIO;
+  } else if (fflush(io->fp) != 0) {
+    failed = errno ? errno : EIO;
+  }
   io->fp = NULL;
+  io->close_errno = failed;
   return Qnil;
+}
+
+static void rb_sp_finish_write(rb_sp_io *io, const char *what)
+{
+  if (io->close_errno)
+    rb_syserr_fail(io->close_errno, "failed to write sparse matrix");
+  rb_sp_check(io->status, what);
 }
 
 static VALUE rb_sp_fprintf_body(VALUE arg)
@@ -590,12 +600,13 @@ static VALUE rb_sp_fprintf(VALUE obj, VALUE io, VALUE fmt)
   ctx.fp = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
+  ctx.close_errno = 0;
   ctx.result = Qnil;
   ctx.fp = rb_sp_fopen(io, "w", 1, &ctx.owned);
   rb_ensure(rb_sp_fprintf_body, (VALUE)&ctx, rb_sp_io_close_write, (VALUE)&ctx);
   RB_GC_GUARD(format);
   RB_GC_GUARD(io);
-  rb_sp_check(ctx.status, "gsl_spmatrix_fprintf");
+  rb_sp_finish_write(&ctx, "gsl_spmatrix_fprintf");
   return obj;
 }
 
@@ -627,11 +638,12 @@ static VALUE rb_sp_fwrite(VALUE obj, VALUE io)
   ctx.fp = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
+  ctx.close_errno = 0;
   ctx.result = Qnil;
   ctx.fp = rb_sp_fopen(io, "wb", 1, &ctx.owned);
   rb_ensure(rb_sp_fwrite_body, (VALUE)&ctx, rb_sp_io_close_write, (VALUE)&ctx);
   RB_GC_GUARD(io);
-  rb_sp_check(ctx.status, "gsl_spmatrix_fwrite");
+  rb_sp_finish_write(&ctx, "gsl_spmatrix_fwrite");
   return obj;
 }
 

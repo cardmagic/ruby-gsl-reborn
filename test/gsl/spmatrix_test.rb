@@ -304,6 +304,19 @@ class SpMatrixTest < GSL::TestCase
     end
   end
 
+  def test_write_reports_a_full_device
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+    omit 'this system has no writable /dev/full' unless File.writable?('/dev/full')
+
+    matrix = build_sample
+    assert_raise(Errno::ENOSPC) { matrix.fprintf('/dev/full', '%g') }
+    assert_raise(Errno::ENOSPC) { matrix.fwrite('/dev/full') }
+    File.open('/dev/full', 'w') do |file|
+      assert_raise(Errno::ENOSPC) { matrix.fprintf(file, '%g') }
+      assert_raise(Errno::ENOSPC) { matrix.fwrite(file) }
+    end
+  end
+
   def test_compress_csc_and_csr
     omit 'compress requires GSL 2.6' unless self.class.gsl_at_least?(2, 6)
 
@@ -325,11 +338,9 @@ class SpMatrixTest < GSL::TestCase
     assert_raise(ArgumentError) { dest.csc(compressed) }
     assert_raise(ArgumentError) { source.compress(GSL::SpMatrix::COO) }
     assert_raise(ArgumentError) { GSL::SpMatrix.alloc(2, 2).csc(source) }
-    if self.class.gsl_at_least?(2, 6)
-      assert_equal 'COO', source.type_name
-      assert_equal 'CSC', compressed.type_name
-      assert_equal 'CSR', by_rows.type_name
-    end
+    assert_equal 'COO', source.type_name
+    assert_equal 'CSC', compressed.type_name
+    assert_equal 'CSR', by_rows.type_name
   end
 
   def test_min_index
@@ -375,6 +386,8 @@ class SpMatrixTest < GSL::TestCase
   end
 
   def test_add_and_aliasing
+    omit 'CCS conversion requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
     left = triplet_sum_left.ccs
     right = triplet_sum_right.ccs
     sum = GSL::SpMatrix.alloc_nzmax(3, 3, 1, GSL::SpMatrix::CSC)
@@ -403,7 +416,7 @@ class SpMatrixTest < GSL::TestCase
     assert_snapshot right, before_right
 
     assert_raise(ArgumentError) { sum.add(triplet_sum_left, triplet_sum_right) }
-    assert_raise(ArgumentError) { sum.add(left, triplet_sum_right.crs) } if self.class.gsl_at_least?(2, 2)
+    assert_raise(ArgumentError) { sum.add(left, triplet_sum_right.crs) }
     assert_raise(ArgumentError) { GSL::SpMatrix.alloc_nzmax(2, 2, 1, GSL::SpMatrix::CSC).add(left, right) }
     assert_raise(TypeError) { sum.add(left, GSL::Matrix.alloc(3, 3)) }
   end
