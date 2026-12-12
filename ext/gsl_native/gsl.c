@@ -110,6 +110,11 @@ void Init_gsl_native(void)
   Init_gsl_cdf(mgsl);
   Init_gsl_stats(mgsl);
 
+#ifdef GSL_2_5_LATER
+  Init_gsl_movstat(mgsl);
+  Init_gsl_filter(mgsl);
+#endif
+
   Init_gsl_histogram(mgsl);
   Init_gsl_histogram2d(mgsl);
   Init_gsl_histogram3d(mgsl);
