@@ -208,6 +208,13 @@
 #   The accuracy of the result is limited by the bin width.
 #
 # ---
+# * GSL::Histogram#variance
+#
+#   (GSL 2.9) Variance of the histogrammed variable, the square of
+#   <tt>sigma</tt>. Negative bin values are ignored. The method is absent
+#   when the extension is built against an older GSL.
+#
+# ---
 # * GSL::Histogram#sum(istart = 0, iend = n-1)
 #
 #   The sum of values of the histogram <tt>self</tt> from the <tt>istart</tt>-th bin

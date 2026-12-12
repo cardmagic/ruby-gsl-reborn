@@ -419,4 +419,92 @@ class HistogramTest < GSL::TestCase
     assert_equal 5, h.bins
   end
 
+  def test_variance_follows_gsl_version
+    histogram = GSL::Histogram.alloc(4, 0.0, 4.0)
+    histogram.increment(0.2)
+    histogram.increment(0.3)
+    histogram.increment(2.5)
+    if gsl_at_least?(2, 9)
+      assert_respond_to histogram, :variance
+      assert_in_delta histogram.sigma**2, histogram.variance, 1e-12
+      assert_in_delta bin_variance(histogram), histogram.variance, 1e-12
+      empty = GSL::Histogram.alloc(4, 0.0, 4.0)
+      assert_in_delta 0.0, empty.variance, 1e-15
+    else
+      refute_respond_to histogram, :variance
+    end
+
+    histogram2d = GSL::Histogram2d.alloc(4, 4)
+    histogram2d.set_ranges_uniform(0.0, 4.0, 0.0, 4.0)
+    histogram2d.increment(0.2, 0.2)
+    histogram2d.increment(0.3, 0.4)
+    histogram2d.increment(2.5, 1.5)
+    if gsl_at_least?(2, 9)
+      assert_respond_to histogram2d, :xvariance
+      assert_respond_to histogram2d, :yvariance
+      assert_in_delta histogram2d.xsigma**2, histogram2d.xvariance, 1e-12
+      assert_in_delta histogram2d.ysigma**2, histogram2d.yvariance, 1e-12
+      assert_in_delta marginal_variance(histogram2d, :x), histogram2d.xvariance, 1e-10
+      assert_in_delta marginal_variance(histogram2d, :y), histogram2d.yvariance, 1e-10
+    else
+      refute_respond_to histogram2d, :xvariance
+      refute_respond_to histogram2d, :yvariance
+    end
+  end
+
+  private
+
+  def gsl_at_least?(major, minor)
+    maj, min, = GSL::GSL_VERSION.split('.').map(&:to_i)
+    maj > major || (maj == major && min >= minor)
+  end
+
+  def bin_variance(histogram)
+    pairs = histogram.bins.times.map do |index|
+      lower, upper = histogram.get_range(index)
+      [(lower + upper) / 2.0, histogram[index]]
+    end
+    weighted_variance(pairs)
+  end
+
+  def marginal_variance(histogram, axis)
+    nx = histogram.nx
+    ny = histogram.ny
+    if axis == :x
+      pairs = nx.times.map do |i|
+        lower, upper = histogram.get_xrange(i)
+        weight = ny.times.sum { |j| histogram.get(i, j) }
+        [(lower + upper) / 2.0, weight]
+      end
+    else
+      pairs = ny.times.map do |j|
+        lower, upper = histogram.get_yrange(j)
+        weight = nx.times.sum { |i| histogram.get(i, j) }
+        [(lower + upper) / 2.0, weight]
+      end
+    end
+    weighted_variance(pairs)
+  end
+
+  def weighted_variance(pairs)
+    total = 0.0
+    mean = 0.0
+    pairs.each do |center, weight|
+      next unless weight > 0.0
+
+      total += weight
+      mean += (center - mean) * (weight / total)
+    end
+    total = 0.0
+    variance = 0.0
+    pairs.each do |center, weight|
+      next unless weight > 0.0
+
+      total += weight
+      delta = center - mean
+      variance += ((delta * delta) - variance) * (weight / total)
+    end
+    variance
+  end
+
 end

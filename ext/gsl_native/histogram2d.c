@@ -409,6 +409,22 @@ static VALUE rb_gsl_histogram2d_ysigma(VALUE obj)
   return rb_float_new(gsl_histogram2d_ysigma(h));
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_histogram2d_xvariance(VALUE obj)
+{
+  gsl_histogram2d *h = NULL;
+  TypedData_Get_Struct(obj, gsl_histogram2d, &gsl_histogram2d_data_type, h);
+  return rb_float_new(gsl_histogram2d_xvariance(h));
+}
+
+static VALUE rb_gsl_histogram2d_yvariance(VALUE obj)
+{
+  gsl_histogram2d *h = NULL;
+  TypedData_Get_Struct(obj, gsl_histogram2d, &gsl_histogram2d_data_type, h);
+  return rb_float_new(gsl_histogram2d_yvariance(h));
+}
+#endif
+
 static VALUE rb_gsl_histogram2d_cov(VALUE obj)
 {
   gsl_histogram2d *h = NULL;
@@ -983,6 +999,10 @@ void Init_gsl_histogram2d(VALUE module)
   rb_define_method(cgsl_histogram2d, "ymean",  rb_gsl_histogram2d_ymean, 0);
   rb_define_method(cgsl_histogram2d, "xsigma",  rb_gsl_histogram2d_xsigma, 0);
   rb_define_method(cgsl_histogram2d, "ysigma",  rb_gsl_histogram2d_ysigma, 0);
+#ifdef GSL_2_9_LATER
+  rb_define_method(cgsl_histogram2d, "xvariance", rb_gsl_histogram2d_xvariance, 0);
+  rb_define_method(cgsl_histogram2d, "yvariance", rb_gsl_histogram2d_yvariance, 0);
+#endif
   rb_define_method(cgsl_histogram2d, "cov",  rb_gsl_histogram2d_cov, 0);
   rb_define_method(cgsl_histogram2d, "sum",  rb_gsl_histogram2d_sum, 0);
   rb_define_alias(cgsl_histogram2d, "integral", "sum");

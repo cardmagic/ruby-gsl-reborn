@@ -1692,6 +1692,362 @@ static VALUE rb_gsl_ran_gamma_mt(int argc, VALUE *argv, VALUE obj)
   return rb_gsl_ran_eval2(argc, argv, obj, gsl_ran_gamma_mt);
 }
 
+#ifdef GSL_2_2_LATER
+
+static gsl_vector *rb_gsl_ran_vector(VALUE obj, const char *name)
+{
+  gsl_vector *v = NULL;
+
+  if (NIL_P(obj))
+    rb_raise(rb_eArgError, "%s is nil", name);
+  Data_Get_Vector(obj, v);
+  if (v == NULL)
+    rb_raise(rb_eArgError, "%s is NULL", name);
+  return v;
+}
+
+static gsl_matrix *rb_gsl_ran_matrix(VALUE obj, const char *name)
+{
+  gsl_matrix *m = NULL;
+
+  if (NIL_P(obj))
+    rb_raise(rb_eArgError, "%s is nil", name);
+  Data_Get_Matrix(obj, m);
+  if (m == NULL)
+    rb_raise(rb_eArgError, "%s is NULL", name);
+  return m;
+}
+
+static void rb_gsl_ran_require_square(const gsl_matrix *m, const char *name)
+{
+  if (m->size1 != m->size2)
+    rb_raise(rb_eArgError, "%s must be square", name);
+  if (m->size1 == 0)
+    rb_raise(rb_eArgError, "%s must not be empty", name);
+}
+
+/* L is the lower-triangular Cholesky factor, Sigma = L L^T. */
+static void rb_gsl_ran_require_cholesky(const gsl_matrix *L, const char *name)
+{
+  size_t i;
+
+  rb_gsl_ran_require_square(L, name);
+  for (i = 0; i < L->size1; i++) {
+    if (!(gsl_matrix_get(L, i, i) > 0.0))
+      rb_raise(rb_eArgError, "%s diagonal must be positive", name);
+  }
+}
+
+static void rb_gsl_ran_same_length(size_t got, size_t expect, const char *name)
+{
+  if (got != expect)
+    rb_raise(rb_eArgError, "%s length %zu does not match dimension %zu",
+             name, got, expect);
+}
+
+static gsl_rng *rb_gsl_ran_rng_arg(int argc, VALUE *argv, VALUE obj, int nrest)
+{
+  gsl_rng *r = NULL;
+
+  if (rb_obj_is_kind_of(obj, cgsl_rng)) {
+    if (argc != nrest)
+      rb_raise(rb_eArgError, "wrong number of arguments (%d for %d)", argc, nrest);
+    TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
+  } else {
+    if (argc != nrest + 1)
+      rb_raise(rb_eArgError, "wrong number of arguments (%d for %d)", argc, nrest + 1);
+    CHECK_RNG(argv[0]);
+    TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
+  }
+  if (r == NULL)
+    rb_raise(rb_eArgError, "rng is NULL");
+  return r;
+}
+
+static VALUE rb_gsl_ran_multivariate_gaussian(int argc, VALUE *argv, VALUE obj)
+{
+  gsl_rng *r;
+  gsl_vector *mu, *result;
+  gsl_matrix *L;
+  VALUE mu_v, l_v;
+  int status;
+  size_t n;
+
+  r = rb_gsl_ran_rng_arg(argc, argv, obj, 2);
+  if (rb_obj_is_kind_of(obj, cgsl_rng)) {
+    mu_v = argv[0];
+    l_v = argv[1];
+  } else {
+    mu_v = argv[1];
+    l_v = argv[2];
+  }
+  mu = rb_gsl_ran_vector(mu_v, "mean");
+  L = rb_gsl_ran_matrix(l_v, "Cholesky factor");
+  rb_gsl_ran_require_cholesky(L, "Cholesky factor");
+  n = L->size1;
+  rb_gsl_ran_same_length(mu->size, n, "mean");
+
+  result = gsl_vector_alloc(n);
+  if (result == NULL)
+    rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
+  status = gsl_ran_multivariate_gaussian(r, mu, L, result);
+  if (status != GSL_SUCCESS) {
+    gsl_vector_free(result);
+    rb_raise(rb_eRuntimeError, "gsl_ran_multivariate_gaussian failed: %s",
+             gsl_strerror(status));
+  }
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, result);
+}
+
+struct rb_gsl_ran_mv_pdf {
+  const gsl_vector *x;
+  const gsl_vector *mu;
+  const gsl_matrix *L;
+  gsl_vector *work;
+  int log_pdf;
+};
+
+static VALUE rb_gsl_ran_mv_pdf_body(VALUE arg)
+{
+  struct rb_gsl_ran_mv_pdf *c = (struct rb_gsl_ran_mv_pdf *)arg;
+  double result = 0.0;
+  int status;
+
+  if (c->log_pdf)
+    status = gsl_ran_multivariate_gaussian_log_pdf(c->x, c->mu, c->L, &result, c->work);
+  else
+    status = gsl_ran_multivariate_gaussian_pdf(c->x, c->mu, c->L, &result, c->work);
+  if (status != GSL_SUCCESS)
+    rb_raise(rb_eRuntimeError, "multivariate Gaussian pdf failed: %s",
+             gsl_strerror(status));
+  return rb_float_new(result);
+}
+
+static VALUE rb_gsl_ran_mv_pdf_ensure(VALUE arg)
+{
+  struct rb_gsl_ran_mv_pdf *c = (struct rb_gsl_ran_mv_pdf *)arg;
+
+  if (c->work) {
+    gsl_vector_free(c->work);
+    c->work = NULL;
+  }
+  return Qnil;
+}
+
+static VALUE rb_gsl_ran_mv_pdf(int argc, VALUE *argv, VALUE obj, int log_pdf)
+{
+  struct rb_gsl_ran_mv_pdf ctx;
+  gsl_vector *x, *mu;
+  gsl_matrix *L;
+  size_t n;
+
+  if (argc != 3)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for 3)", argc);
+  x = rb_gsl_ran_vector(argv[0], "x");
+  mu = rb_gsl_ran_vector(argv[1], "mean");
+  L = rb_gsl_ran_matrix(argv[2], "Cholesky factor");
+  rb_gsl_ran_require_cholesky(L, "Cholesky factor");
+  n = L->size1;
+  rb_gsl_ran_same_length(x->size, n, "x");
+  rb_gsl_ran_same_length(mu->size, n, "mean");
+
+  ctx.x = x;
+  ctx.mu = mu;
+  ctx.L = L;
+  ctx.log_pdf = log_pdf;
+  ctx.work = gsl_vector_alloc(n);
+  if (ctx.work == NULL)
+    rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
+  return rb_ensure(rb_gsl_ran_mv_pdf_body, (VALUE)&ctx,
+                   rb_gsl_ran_mv_pdf_ensure, (VALUE)&ctx);
+}
+
+static VALUE rb_gsl_ran_multivariate_gaussian_pdf(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_ran_mv_pdf(argc, argv, obj, 0);
+}
+
+static VALUE rb_gsl_ran_multivariate_gaussian_log_pdf(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_ran_mv_pdf(argc, argv, obj, 1);
+}
+
+static VALUE rb_gsl_ran_multivariate_gaussian_mean(VALUE obj, VALUE xx)
+{
+  gsl_matrix *X;
+  gsl_vector *mu;
+  int status;
+  size_t n;
+
+  (void)obj;
+  X = rb_gsl_ran_matrix(xx, "samples");
+  if (X->size1 == 0 || X->size2 == 0)
+    rb_raise(rb_eArgError, "samples must not be empty");
+  n = X->size2;
+  mu = gsl_vector_alloc(n);
+  if (mu == NULL)
+    rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");
+  status = gsl_ran_multivariate_gaussian_mean(X, mu);
+  if (status != GSL_SUCCESS) {
+    gsl_vector_free(mu);
+    rb_raise(rb_eRuntimeError, "gsl_ran_multivariate_gaussian_mean failed: %s",
+             gsl_strerror(status));
+  }
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, mu);
+}
+
+static VALUE rb_gsl_ran_multivariate_gaussian_vcov(VALUE obj, VALUE xx)
+{
+  gsl_matrix *X, *sigma;
+  int status;
+  size_t n;
+
+  (void)obj;
+  X = rb_gsl_ran_matrix(xx, "samples");
+  if (X->size1 < 2 || X->size2 == 0)
+    rb_raise(rb_eArgError, "covariance needs at least two rows and one column");
+  n = X->size2;
+  sigma = gsl_matrix_alloc(n, n);
+  if (sigma == NULL)
+    rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
+  status = gsl_ran_multivariate_gaussian_vcov(X, sigma);
+  if (status != GSL_SUCCESS) {
+    gsl_matrix_free(sigma);
+    rb_raise(rb_eRuntimeError, "gsl_ran_multivariate_gaussian_vcov failed: %s",
+             gsl_strerror(status));
+  }
+  return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, sigma);
+}
+
+#endif /* GSL_2_2_LATER */
+
+#ifdef GSL_2_5_LATER
+
+static double rb_gsl_ran_df(VALUE v, size_t n)
+{
+  double df;
+
+  Need_Float(v);
+  df = NUM2DBL(v);
+  if (!gsl_finite(df) || !(df > (double)n - 1.0))
+    rb_raise(rb_eArgError, "degrees of freedom must be finite and greater than %zu",
+             n - 1);
+  return df;
+}
+
+static VALUE rb_gsl_ran_wishart(int argc, VALUE *argv, VALUE obj)
+{
+  gsl_rng *r;
+  gsl_matrix *L, *result, *work;
+  VALUE df_v, l_v;
+  double df;
+  int status;
+  size_t n;
+
+  r = rb_gsl_ran_rng_arg(argc, argv, obj, 2);
+  if (rb_obj_is_kind_of(obj, cgsl_rng)) {
+    df_v = argv[0];
+    l_v = argv[1];
+  } else {
+    df_v = argv[1];
+    l_v = argv[2];
+  }
+  L = rb_gsl_ran_matrix(l_v, "Cholesky factor");
+  rb_gsl_ran_require_cholesky(L, "Cholesky factor");
+  n = L->size1;
+  df = rb_gsl_ran_df(df_v, n);
+
+  result = gsl_matrix_alloc(n, n);
+  work = result ? gsl_matrix_alloc(n, n) : NULL;
+  if (result == NULL || work == NULL) {
+    if (result)
+      gsl_matrix_free(result);
+    if (work)
+      gsl_matrix_free(work);
+    rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
+  }
+  status = gsl_ran_wishart(r, df, L, result, work);
+  gsl_matrix_free(work);
+  if (status != GSL_SUCCESS) {
+    gsl_matrix_free(result);
+    rb_raise(rb_eRuntimeError, "gsl_ran_wishart failed: %s", gsl_strerror(status));
+  }
+  return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, result);
+}
+
+struct rb_gsl_ran_wishart_pdf {
+  const gsl_matrix *X;
+  const gsl_matrix *LX;
+  const gsl_matrix *L;
+  gsl_matrix *work;
+  double df;
+  int log_pdf;
+};
+
+static VALUE rb_gsl_ran_wishart_pdf_body(VALUE arg)
+{
+  struct rb_gsl_ran_wishart_pdf *c = (struct rb_gsl_ran_wishart_pdf *)arg;
+  double result = 0.0;
+  int status;
+
+  if (c->log_pdf)
+    status = gsl_ran_wishart_log_pdf(c->X, c->LX, c->df, c->L, &result, c->work);
+  else
+    status = gsl_ran_wishart_pdf(c->X, c->LX, c->df, c->L, &result, c->work);
+  if (status != GSL_SUCCESS)
+    rb_raise(rb_eRuntimeError, "Wishart pdf failed: %s", gsl_strerror(status));
+  return rb_float_new(result);
+}
+
+static VALUE rb_gsl_ran_wishart_pdf_ensure(VALUE arg)
+{
+  struct rb_gsl_ran_wishart_pdf *c = (struct rb_gsl_ran_wishart_pdf *)arg;
+
+  if (c->work) {
+    gsl_matrix_free(c->work);
+    c->work = NULL;
+  }
+  return Qnil;
+}
+
+static VALUE rb_gsl_ran_wishart_pdf_call(int argc, VALUE *argv, VALUE obj, int log_pdf)
+{
+  struct rb_gsl_ran_wishart_pdf ctx;
+  size_t n;
+
+  (void)obj;
+  if (argc != 4)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for 4)", argc);
+  ctx.X = rb_gsl_ran_matrix(argv[0], "X");
+  ctx.LX = rb_gsl_ran_matrix(argv[1], "L_X");
+  ctx.L = rb_gsl_ran_matrix(argv[3], "Cholesky factor");
+  rb_gsl_ran_require_square(ctx.X, "X");
+  rb_gsl_ran_require_cholesky(ctx.LX, "L_X");
+  rb_gsl_ran_require_cholesky(ctx.L, "Cholesky factor");
+  n = ctx.L->size1;
+  if (ctx.X->size1 != n || ctx.LX->size1 != n)
+    rb_raise(rb_eArgError, "X, L_X, and the Cholesky factor must have the same dimension");
+  ctx.df = rb_gsl_ran_df(argv[2], n);
+  ctx.log_pdf = log_pdf;
+  ctx.work = gsl_matrix_alloc(n, n);
+  if (ctx.work == NULL)
+    rb_raise(rb_eNoMemError, "gsl_matrix_alloc failed");
+  return rb_ensure(rb_gsl_ran_wishart_pdf_body, (VALUE)&ctx,
+                   rb_gsl_ran_wishart_pdf_ensure, (VALUE)&ctx);
+}
+
+static VALUE rb_gsl_ran_wishart_pdf(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_ran_wishart_pdf_call(argc, argv, obj, 0);
+}
+
+static VALUE rb_gsl_ran_wishart_log_pdf(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_ran_wishart_pdf_call(argc, argv, obj, 1);
+}
+
+#endif /* GSL_2_5_LATER */
+
 void Init_gsl_ran(VALUE module)
 {
   VALUE mgsl_ran;
@@ -1887,4 +2243,27 @@ void Init_gsl_ran(VALUE module)
   rb_define_method(cgsl_rng, "gaussian_ziggurat", rb_gsl_ran_gaussian_ziggurat, -1);
   rb_define_module_function(mgsl_ran, "gamma_mt", rb_gsl_ran_gamma_mt, -1);
   rb_define_method(cgsl_rng, "gamma_mt", rb_gsl_ran_gamma_mt, -1);
+
+#ifdef GSL_2_2_LATER
+  rb_define_module_function(mgsl_ran, "multivariate_gaussian",
+                            rb_gsl_ran_multivariate_gaussian, -1);
+  rb_define_method(cgsl_rng, "multivariate_gaussian",
+                   rb_gsl_ran_multivariate_gaussian, -1);
+  rb_define_module_function(mgsl_ran, "multivariate_gaussian_pdf",
+                            rb_gsl_ran_multivariate_gaussian_pdf, -1);
+  rb_define_module_function(mgsl_ran, "multivariate_gaussian_log_pdf",
+                            rb_gsl_ran_multivariate_gaussian_log_pdf, -1);
+  rb_define_module_function(mgsl_ran, "multivariate_gaussian_mean",
+                            rb_gsl_ran_multivariate_gaussian_mean, 1);
+  rb_define_module_function(mgsl_ran, "multivariate_gaussian_vcov",
+                            rb_gsl_ran_multivariate_gaussian_vcov, 1);
+#endif
+
+#ifdef GSL_2_5_LATER
+  rb_define_module_function(mgsl_ran, "wishart", rb_gsl_ran_wishart, -1);
+  rb_define_method(cgsl_rng, "wishart", rb_gsl_ran_wishart, -1);
+  rb_define_module_function(mgsl_ran, "wishart_pdf", rb_gsl_ran_wishart_pdf, -1);
+  rb_define_module_function(mgsl_ran, "wishart_log_pdf",
+                            rb_gsl_ran_wishart_log_pdf, -1);
+#endif
 }

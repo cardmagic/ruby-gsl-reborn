@@ -1,0 +1,104 @@
+#
+# = Running Statistics
+# These methods wrap GSL's running-statistics workspaces. <tt>GSL::RStat</tt>
+# and <tt>GSL::RStat::Quantile</tt> are available when the extension is built
+# against GSL 2.2 or later. <tt>GSL::RStat#norm</tt> requires GSL 2.8.
+# <tt>alloc2</tt>, <tt>quantile</tt>, <tt>mad</tt>, <tt>mad0</tt>, <tt>cdf</tt>,
+# <tt>merge</tt>, and <tt>GSL::WRStat</tt> require GSL 2.9. On an older library
+# the missing class or method is not defined.
+#
+# Samples must be finite. An empty workspace has mean, variance, and standard
+# deviation <tt>0</tt>. <tt>median</tt>, <tt>quantile</tt>, <tt>mad</tt>, and
+# <tt>cdf</tt> raise <tt>ArgumentError</tt> until a sample has been added.
+#
+# == GSL::RStat
+# ---
+# * GSL::RStat.alloc
+# * GSL::RStat.alloc2(k)
+#
+#   <tt>alloc</tt> uses GSL's default accuracy. <tt>alloc2</tt> (GSL 2.9) sets
+#   the KLL accuracy parameter <tt>k</tt>, which must be an integer of at least
+#   <tt>8</tt>. Estimates of the median, quantiles, and MAD are exact for up to
+#   <tt>k</tt> samples.
+#
+# ---
+# * workspace.add(x)
+# * workspace.add(vector)
+#
+#   Adds one finite sample, or every element of a <tt>GSL::Vector</tt>. The
+#   vector is checked before any sample is stored. Returns the workspace.
+#
+# ---
+# * workspace.n
+# * workspace.min
+# * workspace.max
+# * workspace.mean
+# * workspace.variance
+# * workspace.sd
+# * workspace.sd_mean
+# * workspace.rms
+# * workspace.skew
+# * workspace.kurtosis
+# * workspace.median
+# * workspace.norm
+#
+#   Running summaries. Variance and standard deviation use the <tt>n - 1</tt>
+#   divisor. <tt>sd_mean</tt> is <tt>sd / sqrt(n)</tt>. <tt>rms</tt> is the root
+#   mean square. <tt>norm</tt> (GSL 2.8) is <tt>sqrt(sum x^2)</tt>.
+#   <tt>median</tt> needs at least one sample.
+#
+# ---
+# * workspace.quantile(p)
+# * workspace.mad0
+# * workspace.mad
+# * workspace.cdf(x)
+#
+#   (GSL 2.9) <tt>p</tt> is in <tt>[0, 1]</tt>. <tt>mad0</tt> is the median
+#   absolute deviation from the median, and <tt>mad</tt> scales it by
+#   <tt>1.482602218505602</tt>. <tt>cdf(x)</tt> is the fraction of samples that
+#   are less than or equal to <tt>x</tt>.
+#
+# ---
+# * workspace.merge(other)
+# * workspace.reset
+#
+#   <tt>merge</tt> (GSL 2.9) folds <tt>other</tt> into this workspace. The two
+#   workspaces must be distinct and must use the same accuracy parameter.
+#   <tt>reset</tt> clears every summary. Both return the workspace.
+#
+# == GSL::RStat::Quantile
+# A separate P^2 workspace for one probability. <tt>p</tt> must lie in
+# <tt>(0, 1)</tt>. With fewer than six samples, <tt>get</tt> is the exact
+# sample quantile.
+#
+# ---
+# * GSL::RStat::Quantile.alloc(p)
+# * workspace.add(x)
+# * workspace.add(vector)
+# * workspace.get
+# * workspace.n
+# * workspace.reset
+#
+# == GSL::WRStat
+# Weighted running statistics (GSL 2.9). <tt>add</tt> takes the weight first,
+# then the sample. The weight must be finite and non-negative.
+#
+#      w = GSL::WRStat.alloc
+#      w.add(1.0, 1.0)
+#      w.add(3.0, 5.0)
+#      w.mean     # => 4.0
+#
+# The methods are <tt>alloc</tt>, <tt>alloc2(k)</tt>, <tt>add</tt>, <tt>n</tt>,
+# <tt>min</tt>, <tt>max</tt>, <tt>mean</tt>, <tt>variance</tt>, <tt>sd</tt>,
+# <tt>rms</tt>, <tt>norm</tt>, <tt>sd_mean</tt>, <tt>skew</tt>, <tt>kurtosis</tt>,
+# <tt>neff</tt>, <tt>median</tt>, <tt>quantile</tt>, <tt>mad0</tt>, <tt>mad</tt>,
+# <tt>cdf</tt>, <tt>merge</tt>, and <tt>reset</tt>. <tt>neff</tt> is Kish's
+# effective sample size, <tt>(sum w)^2 / sum w^2</tt>. <tt>merge</tt> has the
+# same rules as <tt>GSL::RStat#merge</tt>.
+#
+# {prev}[link:rdoc/stats_rdoc.html]
+# {next}[link:rdoc/hist_rdoc.html]
+#
+# {Reference index}[link:rdoc/ref_rdoc.html]
+# {top}[link:index.html]
+#

@@ -11,6 +11,7 @@
 
 #include "include/rb_gsl_array.h"
 #include "include/rb_gsl_statistics.h"
+#include <limits.h>
 
 static double* get_vector_stats2(int argc, VALUE *argv, VALUE obj,
                                  size_t *stride, size_t *size)
@@ -631,6 +632,250 @@ static VALUE rb_gsl_stats_wkurtosis_m2(VALUE obj, VALUE ww, VALUE dd, VALUE mm, 
   return rb_float_new(wkurtosis);
 }
 
+#ifdef GSL_2_5_LATER
+
+static int rb_gsl_stats_module_p(VALUE obj)
+{
+  switch (TYPE(obj)) {
+  case T_MODULE: case T_CLASS: case T_OBJECT:
+    return 1;
+  default:
+    return 0;
+  }
+}
+
+/* gsl_stats_median and gsl_stats_select rearrange their input. Copy first. */
+static void rb_gsl_stats_check_span(size_t stride, size_t n)
+{
+  if (n > 0 && stride > SIZE_MAX / n)
+    rb_raise(rb_eRangeError, "vector span is too large");
+}
+
+struct rb_gsl_stats_scratch {
+  const double *data;
+  size_t stride;
+  size_t n;
+  size_t k;
+  double *copy;
+  int select;
+  double result;
+};
+
+/* RB_GSL_CHECK_INTS can raise while the copy is still filling. The ensure
+ * frees that buffer whether the copy, the GSL call, or a later interrupt
+ * unwinds this frame. */
+static VALUE rb_gsl_stats_copy_body(VALUE arg)
+{
+  struct rb_gsl_stats_scratch *c = (struct rb_gsl_stats_scratch *)arg;
+  size_t i;
+
+  c->copy = ALLOC_N(double, c->n);
+  for (i = 0; i < c->n; i++) {
+    c->copy[i] = c->data[i * c->stride];
+    RB_GSL_CHECK_INTS(i);
+  }
+  if (c->select)
+    c->result = gsl_stats_select(c->copy, 1, c->n, c->k);
+  else
+    c->result = gsl_stats_median(c->copy, 1, c->n);
+  return Qnil;
+}
+
+static VALUE rb_gsl_stats_copy_ensure(VALUE arg)
+{
+  struct rb_gsl_stats_scratch *c = (struct rb_gsl_stats_scratch *)arg;
+
+  if (c->copy) {
+    xfree(c->copy);
+    c->copy = NULL;
+  }
+  return Qnil;
+}
+
+static void rb_gsl_stats_require_count(size_t n, size_t least, const char *what)
+{
+  if (n < least)
+    rb_raise(rb_eArgError, "%s needs at least %zu sample%s",
+             what, least, least == 1 ? "" : "s");
+}
+
+static void rb_gsl_stats_require_sorted(const double *data, size_t stride, size_t n)
+{
+  size_t i;
+
+  rb_gsl_stats_check_span(stride, n);
+  for (i = 1; i < n; i++) {
+    if (!(data[(i - 1) * stride] <= data[i * stride]))
+      rb_raise(rb_eArgError, "vector must be sorted in non-decreasing order");
+    RB_GSL_CHECK_INTS(i);
+  }
+}
+
+static void rb_gsl_stats_fits(size_t n, size_t factor)
+{
+  if (n > SIZE_MAX / factor || n > (size_t)INT_MAX / factor)
+    rb_raise(rb_eArgError, "vector is too long");
+}
+
+static double *rb_gsl_stats_take(int argc, VALUE *argv, VALUE obj,
+                                 size_t *stride, size_t *n, int extras)
+{
+  int module_call = rb_gsl_stats_module_p(obj);
+  int expect = module_call ? extras + 1 : extras;
+
+  if (argc != expect)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for %d)", argc, expect);
+  return get_vector_stats2(argc, argv, obj, stride, n);
+}
+
+static VALUE rb_gsl_stats_extra(int argc, VALUE *argv, VALUE obj)
+{
+  if (rb_gsl_stats_module_p(obj))
+    return argv[argc - 1];
+  return argv[0];
+}
+
+static size_t rb_gsl_stats_order_index(VALUE v, size_t n)
+{
+  size_t k;
+
+  if (!RB_INTEGER_TYPE_P(v))
+    rb_raise(rb_eTypeError, "index must be an Integer");
+  if (RTEST(rb_funcall(v, rb_intern("<"), 1, INT2FIX(0))))
+    rb_raise(rb_eArgError, "index must be non-negative");
+  k = NUM2SIZET(v);
+  if (k >= n)
+    rb_raise(rb_eArgError, "index must be less than the vector length %zu", n);
+  return k;
+}
+
+static VALUE rb_gsl_stats_with_copy(const double *data, size_t stride, size_t n,
+                                   size_t k, int select)
+{
+  struct rb_gsl_stats_scratch scratch;
+
+  rb_gsl_stats_check_span(stride, n);
+  scratch.data = data;
+  scratch.stride = stride;
+  scratch.n = n;
+  scratch.k = k;
+  scratch.copy = NULL;
+  scratch.select = select;
+  scratch.result = 0.0;
+  rb_ensure(rb_gsl_stats_copy_body, (VALUE)&scratch,
+            rb_gsl_stats_copy_ensure, (VALUE)&scratch);
+  return rb_float_new(scratch.result);
+}
+
+static VALUE rb_gsl_stats_median_quick(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n;
+  double *data;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
+  rb_gsl_stats_require_count(n, 1, "median");
+  return rb_gsl_stats_with_copy(data, stride, n, 0, 0);
+}
+
+static VALUE rb_gsl_stats_select(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n, k;
+  double *data;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 1);
+  rb_gsl_stats_require_count(n, 1, "select");
+  k = rb_gsl_stats_order_index(rb_gsl_stats_extra(argc, argv, obj), n);
+  return rb_gsl_stats_with_copy(data, stride, n, k, 1);
+}
+
+static VALUE rb_gsl_stats_mad_kind(int argc, VALUE *argv, VALUE obj, int scaled)
+{
+  size_t stride, n;
+  double *data, *work, value;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
+  rb_gsl_stats_require_count(n, 1, scaled ? "mad" : "mad0");
+  rb_gsl_stats_check_span(stride, n);
+  work = ALLOC_N(double, n);
+  value = scaled ? gsl_stats_mad(data, stride, n, work)
+                 : gsl_stats_mad0(data, stride, n, work);
+  xfree(work);
+  return rb_float_new(value);
+}
+
+static VALUE rb_gsl_stats_mad0(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_stats_mad_kind(argc, argv, obj, 0);
+}
+
+static VALUE rb_gsl_stats_mad(int argc, VALUE *argv, VALUE obj)
+{
+  return rb_gsl_stats_mad_kind(argc, argv, obj, 1);
+}
+
+static VALUE rb_gsl_stats_Sn_from_sorted_data(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n;
+  double *data, *work, value;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
+  rb_gsl_stats_require_count(n, 1, "Sn_from_sorted_data");
+  rb_gsl_stats_require_sorted(data, stride, n);
+  rb_gsl_stats_fits(n, 1);
+  work = ALLOC_N(double, n);
+  value = gsl_stats_Sn_from_sorted_data(data, stride, n, work);
+  xfree(work);
+  return rb_float_new(value);
+}
+
+static VALUE rb_gsl_stats_Qn_from_sorted_data(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n;
+  double *data, *work, value;
+  int *iwork;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
+  rb_gsl_stats_require_count(n, 1, "Qn_from_sorted_data");
+  rb_gsl_stats_require_sorted(data, stride, n);
+  rb_gsl_stats_fits(n, 5);
+  work = ALLOC_N(double, 3 * n);
+  iwork = ALLOC_N(int, 5 * n);
+  value = gsl_stats_Qn_from_sorted_data(data, stride, n, work, iwork);
+  xfree(iwork);
+  xfree(work);
+  return rb_float_new(value);
+}
+
+static VALUE rb_gsl_stats_gastwirth_from_sorted_data(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n;
+  double *data;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
+  rb_gsl_stats_require_count(n, 1, "gastwirth_from_sorted_data");
+  rb_gsl_stats_require_sorted(data, stride, n);
+  return rb_float_new(gsl_stats_gastwirth_from_sorted_data(data, stride, n));
+}
+
+static VALUE rb_gsl_stats_trmean_from_sorted_data(int argc, VALUE *argv, VALUE obj)
+{
+  size_t stride, n;
+  double *data, trim;
+  VALUE trim_v;
+
+  data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 1);
+  rb_gsl_stats_require_count(n, 1, "trmean_from_sorted_data");
+  rb_gsl_stats_require_sorted(data, stride, n);
+  trim_v = rb_gsl_stats_extra(argc, argv, obj);
+  Need_Float(trim_v);
+  trim = NUM2DBL(trim_v);
+  if (!(trim >= 0.0))
+    rb_raise(rb_eArgError, "trim fraction must be non-negative");
+  return rb_float_new(gsl_stats_trmean_from_sorted_data(trim, data, stride, n));
+}
+
+#endif /* GSL_2_5_LATER */
+
 void Init_gsl_stats(VALUE module)
 {
   VALUE mgsl_stats;
@@ -790,5 +1035,47 @@ void Init_gsl_stats(VALUE module)
                    rb_gsl_stats_quantile_from_sorted_data, -1);
   rb_define_alias(cgsl_vector, "quantile_from_sorted_data",
                   "stats_quantile_from_sorted_data");
+
+#ifdef GSL_2_5_LATER
+  rb_define_singleton_method(mgsl_stats, "median", rb_gsl_stats_median_quick, -1);
+  rb_define_method(cgsl_vector, "stats_median", rb_gsl_stats_median_quick, -1);
+
+  rb_define_singleton_method(mgsl_stats, "select", rb_gsl_stats_select, -1);
+  rb_define_method(cgsl_vector, "stats_select", rb_gsl_stats_select, -1);
+
+  rb_define_singleton_method(mgsl_stats, "mad0", rb_gsl_stats_mad0, -1);
+  rb_define_method(cgsl_vector, "stats_mad0", rb_gsl_stats_mad0, -1);
+  rb_define_alias(cgsl_vector, "mad0", "stats_mad0");
+
+  rb_define_singleton_method(mgsl_stats, "mad", rb_gsl_stats_mad, -1);
+  rb_define_method(cgsl_vector, "stats_mad", rb_gsl_stats_mad, -1);
+  rb_define_alias(cgsl_vector, "mad", "stats_mad");
+
+  rb_define_singleton_method(mgsl_stats, "Sn_from_sorted_data",
+                             rb_gsl_stats_Sn_from_sorted_data, -1);
+  rb_define_method(cgsl_vector, "stats_Sn_from_sorted_data",
+                   rb_gsl_stats_Sn_from_sorted_data, -1);
+  rb_define_alias(cgsl_vector, "Sn_from_sorted_data", "stats_Sn_from_sorted_data");
+
+  rb_define_singleton_method(mgsl_stats, "Qn_from_sorted_data",
+                             rb_gsl_stats_Qn_from_sorted_data, -1);
+  rb_define_method(cgsl_vector, "stats_Qn_from_sorted_data",
+                   rb_gsl_stats_Qn_from_sorted_data, -1);
+  rb_define_alias(cgsl_vector, "Qn_from_sorted_data", "stats_Qn_from_sorted_data");
+
+  rb_define_singleton_method(mgsl_stats, "gastwirth_from_sorted_data",
+                             rb_gsl_stats_gastwirth_from_sorted_data, -1);
+  rb_define_method(cgsl_vector, "stats_gastwirth_from_sorted_data",
+                   rb_gsl_stats_gastwirth_from_sorted_data, -1);
+  rb_define_alias(cgsl_vector, "gastwirth_from_sorted_data",
+                  "stats_gastwirth_from_sorted_data");
+
+  rb_define_singleton_method(mgsl_stats, "trmean_from_sorted_data",
+                             rb_gsl_stats_trmean_from_sorted_data, -1);
+  rb_define_method(cgsl_vector, "stats_trmean_from_sorted_data",
+                   rb_gsl_stats_trmean_from_sorted_data, -1);
+  rb_define_alias(cgsl_vector, "trmean_from_sorted_data",
+                  "stats_trmean_from_sorted_data");
+#endif
 
 }

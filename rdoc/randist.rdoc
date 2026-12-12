@@ -200,6 +200,50 @@
 #
 # and more, see {the GSL reference}[https://gnu.org/software/gsl/manual/gsl-ref_19.html#SEC286].
 #
+# == Multivariate Gaussian (GSL 2.2)
+#
+# <tt>L</tt> is the lower-triangular Cholesky factor of the covariance,
+# <tt>Sigma = L L^T</tt>. Its diagonal must be positive. The mean vector and
+# <tt>L</tt> must have the same dimension. These methods copy nothing into the
+# caller's matrices.
+#
+# ---
+# * GSL::Rng#multivariate_gaussian(mu, L)
+# * GSL::Ran.multivariate_gaussian(rng, mu, L)
+#
+#   Returns one random vector.
+#
+# ---
+# * GSL::Ran.multivariate_gaussian_pdf(x, mu, L)
+# * GSL::Ran.multivariate_gaussian_log_pdf(x, mu, L)
+#
+#   Density and log density at <tt>x</tt>.
+#
+# ---
+# * GSL::Ran.multivariate_gaussian_mean(X)
+# * GSL::Ran.multivariate_gaussian_vcov(X)
+#
+#   Maximum-likelihood mean and covariance of the rows of <tt>X</tt>.
+#   <tt>vcov</tt> needs at least two rows. The covariance uses the <tt>n - 1</tt>
+#   divisor.
+#
+# == Wishart (GSL 2.5)
+#
+# <tt>L</tt> is the Cholesky factor of the scale matrix. <tt>df</tt> must be
+# greater than <tt>dimension - 1</tt>.
+#
+# ---
+# * GSL::Rng#wishart(df, L)
+# * GSL::Ran.wishart(rng, df, L)
+#
+#   Returns one random positive-definite matrix.
+#
+# ---
+# * GSL::Ran.wishart_pdf(X, L_X, df, L)
+# * GSL::Ran.wishart_log_pdf(X, L_X, df, L)
+#
+#   Density at <tt>X</tt>. <tt>L_X</tt> is the Cholesky factor of <tt>X</tt>.
+#
 # == Shuffling and Sampling
 # ---
 # * GSL::Rng#shuffle(v, n)

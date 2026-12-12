@@ -191,6 +191,60 @@
 #   the data are sorted, so the method <tt>GSL::Vector#sort</tt>
 #   should always be used first.
 #
+# == Robust location and scale (GSL 2.5)
+#
+# These methods are defined when the extension is built against GSL 2.5 or
+# later. An empty vector raises <tt>ArgumentError</tt>.
+#
+# <tt>median</tt> and <tt>select</tt> copy the samples before calling GSL, so
+# the caller's vector is left unchanged. <tt>mad</tt> and <tt>mad0</tt> also
+# leave the input unchanged. The <tt>*_from_sorted_data</tt> methods read the
+# vector in place and raise <tt>ArgumentError</tt> unless it is sorted in
+# non-decreasing order.
+#
+# ---
+# * GSL::Stats::median(v)
+# * GSL::Vector#stats_median
+#
+#   Median, using quickselect. For an even length this is the average of the
+#   two central values. <tt>Vector#median</tt> remains the earlier sort-based
+#   method and is available on every supported GSL.
+#
+# ---
+# * GSL::Stats::select(v, k)
+# * GSL::Vector#stats_select(k)
+#
+#   The <tt>k</tt>-th smallest sample, counting from 0. <tt>k</tt> must be an
+#   integer in <tt>0 ... length-1</tt>.
+#
+# ---
+# * GSL::Stats::mad0(v)
+# * GSL::Vector#mad0
+# * GSL::Stats::mad(v)
+# * GSL::Vector#mad
+#
+#   Median absolute deviation from the median. <tt>mad</tt> multiplies
+#   <tt>mad0</tt> by <tt>1.482602218505602</tt>.
+#
+# ---
+# * GSL::Stats::Sn_from_sorted_data(v)
+# * GSL::Vector#Sn_from_sorted_data
+# * GSL::Stats::Qn_from_sorted_data(v)
+# * GSL::Vector#Qn_from_sorted_data
+#
+#   Rousseeuw-Croux <tt>S_n</tt> and <tt>Q_n</tt> scale estimates. The vector
+#   must already be sorted.
+#
+# ---
+# * GSL::Stats::gastwirth_from_sorted_data(v)
+# * GSL::Vector#gastwirth_from_sorted_data
+# * GSL::Stats::trmean_from_sorted_data(v, trim)
+# * GSL::Vector#trmean_from_sorted_data(trim)
+#
+#   Gastwirth's location estimator, and the trimmed mean. <tt>trim</tt> is the
+#   fraction removed from each end and must be non-negative. A fraction of
+#   <tt>0.5</tt> or more returns the median.
+#
 # == Example
 #
 #      #!/usr/bin/env ruby

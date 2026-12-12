@@ -177,6 +177,14 @@
 #   Negative bin values are ignored for the purposes of this calculation.
 #
 # ---
+# * GSL::Histogram2d#xvariance
+# * GSL::Histogram2d#yvariance
+#
+#   (GSL 2.9) Variance of the histogrammed x or y variable, the square of
+#   <tt>xsigma</tt> or <tt>ysigma</tt>. Negative bin values are ignored.
+#   The methods are absent when the extension is built against an older GSL.
+#
+# ---
 # * GSL::Histogram2d#ymean
 #
 #   Returns the mean of the histogrammed y variable, where the histogram
