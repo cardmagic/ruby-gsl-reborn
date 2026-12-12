@@ -213,8 +213,16 @@ static VALUE rb_gsl_matrix_mul(VALUE obj, VALUE bb)
     return TypedData_Wrap_Struct(VECTOR_ROW_COL(bb), &gsl_vector_data_type, vnew);
   } else if (MATRIX_COMPLEX_P(bb)) {
     TypedData_Get_Struct(bb, gsl_matrix_complex, &gsl_matrix_complex_data_type, mcb);
+    if (m->size2 != mcb->size1)
+      rb_raise(rb_eIndexError,
+               "matrix inner dimensions do not match (%d x %d) * (%d x %d)",
+               (int) m->size1, (int) m->size2, (int) mcb->size1, (int) mcb->size2);
     mc = matrix_to_complex(m);
-    mcnew = gsl_matrix_complex_alloc(m->size1, m->size2);
+    mcnew = gsl_matrix_complex_alloc(m->size1, mcb->size2);
+    if (mcnew == NULL) {
+      gsl_matrix_complex_free(mc);
+      rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+    }
     gsl_matrix_complex_mul(mcnew, mc, mcb);
     gsl_matrix_complex_free(mc);
     return TypedData_Wrap_Struct(cgsl_matrix_complex, &gsl_matrix_complex_data_type, mcnew);

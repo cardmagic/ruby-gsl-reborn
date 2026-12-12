@@ -14,5 +14,8 @@
 - Defines `GSL_2_2_LATER` through `GSL_2_9_LATER` from the detected GSL version.
 - CI builds GNU GSL 2.9 from source and runs the suite on Ruby 3.4 with address and undefined-behavior sanitizers (`GSL_SANITIZE=1`).
 - Vector `join` builds its result in a Ruby string instead of reading an uninitialized buffer. Vector `zip` allocates one entry per argument.
+- `GSL::Matrix::Complex#*` multiplies matrices, including non-square shapes, and reports inner-dimension mismatches. Element-wise `mul_elements` and scalar multiplication are unchanged.
+- `GSL::Interp` created with a size is initialized from the arrays passed to `eval` when `init` has not been called yet. Sample vectors stay reachable for the duration of that call.
+- `require "gsl"` no longer warns about T_DATA allocators on Ruby 3.2 and later.
 
 Earlier history is in `ChangeLog`.

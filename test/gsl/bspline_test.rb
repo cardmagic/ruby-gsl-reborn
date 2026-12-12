@@ -41,6 +41,33 @@ class BsplineTest < GSL::TestCase
     }
   end
 
+  def test_bspline_alloc_knots_eval_smoke
+    order = 4
+    breakpoints = 5
+    bw = GSL::BSpline.alloc(order, breakpoints)
+    assert_equal order, bw.order
+    assert_equal breakpoints, bw.nbreak
+
+    bw.knots_uniform(0.0, 1.0)
+    basis = bw.eval(0.3)
+    assert_equal bw.ncoeffs, basis.size
+    sum = 0.0
+    basis.size.times { |j| sum += basis[j] }
+    assert_in_delta 1.0, sum, 1e-10
+
+    knots = GSL::Vector.alloc(breakpoints)
+    breakpoints.times { |i| knots[i] = i.to_f / (breakpoints - 1) }
+    bw.knots(knots)
+    stored = GSL::Vector.alloc(bw.ncoeffs)
+    out = bw.eval(0.5, stored)
+    assert_equal stored.object_id, out.object_id
+    sum = 0.0
+    stored.size.times { |j| sum += stored[j] }
+    assert_in_delta 1.0, sum, 1e-10
+    assert_in_delta 0.0, bw.breakpoint(0), 1e-12
+    assert_in_delta 1.0, bw.breakpoint(breakpoints - 1), 1e-12
+  end
+
   def test_bspline_knots
     1.upto(NMAX) do |order|
       2.upto(BMAX) do |breakpoints|

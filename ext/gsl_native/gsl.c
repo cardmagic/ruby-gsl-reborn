@@ -62,12 +62,22 @@ static VALUE rb_gsl_not_implemeted(VALUE obj)
   return Qnil;
 }
 
+/* Ruby 3.2 warns and undefines the default allocator the first time a T_DATA
+ * object is wrapped. A custom allocator on the common base class keeps
+ * subclasses off that path. Construction stays on the alloc/new methods. */
+static VALUE rb_gsl_data_alloc(VALUE klass)
+{
+  rb_raise(rb_eTypeError, "allocator undefined for %s", rb_class2name(klass));
+  return Qnil;
+}
+
 void Init_gsl_native(void)
 {
   VALUE mgsl;
 
   mgsl = rb_define_module("GSL");
   cGSL_Object = rb_define_class_under(mgsl, "Object", rb_cObject);
+  rb_define_alloc_func(cGSL_Object, rb_gsl_data_alloc);
   rb_define_method(cGSL_Object, "inspect", rb_gsl_object_inspect, 0);
   rb_define_method(cGSL_Object, "info", rb_gsl_object_info, 0);
   // Override Object#dup to prevent invalid dup-ing of GSL_Objects.

@@ -325,20 +325,17 @@ gsl_matrix_complex* matrix_to_complex(const gsl_matrix *m)
 void gsl_matrix_complex_mul(gsl_matrix_complex *mnew, const gsl_matrix_complex *m,
                             const gsl_matrix_complex *mb)
 {
-  gsl_complex a, b, c, sum;
-  size_t i, j, k;
-  for (i = 0; i < m->size1; i++) {
-    for (j = 0; j < m->size2; j++) {
-      sum = gsl_complex_rect(0.0, 0.0);
-      for (k = 0; k < m->size2; k++) {
-        a = gsl_matrix_complex_get(m, j, k);
-        b = gsl_matrix_complex_get(mb, k, i);
-        c = gsl_complex_mul(a, b);
-        sum = gsl_complex_add(sum, c);
-      }
-      gsl_matrix_complex_set(mnew, j, i, sum);
-    }
+  gsl_complex alpha, beta;
+  /* Result is (m->size1 x mb->size2); the inner dimensions must agree. */
+  if (m->size2 != mb->size1 || m->size1 != mnew->size1 || mb->size2 != mnew->size2) {
+    rb_raise(rb_eIndexError,
+             "matrix dimensions do not match for multiplication (%d x %d) * (%d x %d) -> (%d x %d)",
+             (int) m->size1, (int) m->size2, (int) mb->size1, (int) mb->size2,
+             (int) mnew->size1, (int) mnew->size2);
   }
+  alpha = gsl_complex_rect(1.0, 0.0);
+  beta = gsl_complex_rect(0.0, 0.0);
+  gsl_blas_zgemm(CblasNoTrans, CblasNoTrans, alpha, m, mb, beta, mnew);
 }
 
 void gsl_matrix_mul_vector(gsl_vector *vnew,
