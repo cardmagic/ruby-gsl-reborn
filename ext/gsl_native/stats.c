@@ -651,18 +651,45 @@ static void rb_gsl_stats_check_span(size_t stride, size_t n)
     rb_raise(rb_eRangeError, "vector span is too large");
 }
 
-static double *rb_gsl_stats_dense_copy(const double *data, size_t stride, size_t n)
-{
+struct rb_gsl_stats_scratch {
+  const double *data;
+  size_t stride;
+  size_t n;
+  size_t k;
   double *copy;
+  int select;
+  double result;
+};
+
+/* RB_GSL_CHECK_INTS can raise while the copy is still filling. The ensure
+ * frees that buffer whether the copy, the GSL call, or a later interrupt
+ * unwinds this frame. */
+static VALUE rb_gsl_stats_copy_body(VALUE arg)
+{
+  struct rb_gsl_stats_scratch *c = (struct rb_gsl_stats_scratch *)arg;
   size_t i;
 
-  rb_gsl_stats_check_span(stride, n);
-  copy = ALLOC_N(double, n);
-  for (i = 0; i < n; i++) {
-    copy[i] = data[i * stride];
+  c->copy = ALLOC_N(double, c->n);
+  for (i = 0; i < c->n; i++) {
+    c->copy[i] = c->data[i * c->stride];
     RB_GSL_CHECK_INTS(i);
   }
-  return copy;
+  if (c->select)
+    c->result = gsl_stats_select(c->copy, 1, c->n, c->k);
+  else
+    c->result = gsl_stats_median(c->copy, 1, c->n);
+  return Qnil;
+}
+
+static VALUE rb_gsl_stats_copy_ensure(VALUE arg)
+{
+  struct rb_gsl_stats_scratch *c = (struct rb_gsl_stats_scratch *)arg;
+
+  if (c->copy) {
+    xfree(c->copy);
+    c->copy = NULL;
+  }
+  return Qnil;
 }
 
 static void rb_gsl_stats_require_count(size_t n, size_t least, const char *what)
@@ -686,7 +713,7 @@ static void rb_gsl_stats_require_sorted(const double *data, size_t stride, size_
 
 static void rb_gsl_stats_fits(size_t n, size_t factor)
 {
-  if (factor == 0 || n > SIZE_MAX / factor || n > (size_t)INT_MAX / factor)
+  if (n > SIZE_MAX / factor || n > (size_t)INT_MAX / factor)
     rb_raise(rb_eArgError, "vector is too long");
 }
 
@@ -722,31 +749,43 @@ static size_t rb_gsl_stats_order_index(VALUE v, size_t n)
   return k;
 }
 
+static VALUE rb_gsl_stats_with_copy(const double *data, size_t stride, size_t n,
+                                   size_t k, int select)
+{
+  struct rb_gsl_stats_scratch scratch;
+
+  rb_gsl_stats_check_span(stride, n);
+  scratch.data = data;
+  scratch.stride = stride;
+  scratch.n = n;
+  scratch.k = k;
+  scratch.copy = NULL;
+  scratch.select = select;
+  scratch.result = 0.0;
+  rb_ensure(rb_gsl_stats_copy_body, (VALUE)&scratch,
+            rb_gsl_stats_copy_ensure, (VALUE)&scratch);
+  return rb_float_new(scratch.result);
+}
+
 static VALUE rb_gsl_stats_median_quick(int argc, VALUE *argv, VALUE obj)
 {
   size_t stride, n;
-  double *data, *copy, median;
+  double *data;
 
   data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 0);
   rb_gsl_stats_require_count(n, 1, "median");
-  copy = rb_gsl_stats_dense_copy(data, stride, n);
-  median = gsl_stats_median(copy, 1, n);
-  xfree(copy);
-  return rb_float_new(median);
+  return rb_gsl_stats_with_copy(data, stride, n, 0, 0);
 }
 
 static VALUE rb_gsl_stats_select(int argc, VALUE *argv, VALUE obj)
 {
   size_t stride, n, k;
-  double *data, *copy, value;
+  double *data;
 
   data = rb_gsl_stats_take(argc, argv, obj, &stride, &n, 1);
   rb_gsl_stats_require_count(n, 1, "select");
   k = rb_gsl_stats_order_index(rb_gsl_stats_extra(argc, argv, obj), n);
-  copy = rb_gsl_stats_dense_copy(data, stride, n);
-  value = gsl_stats_select(copy, 1, n, k);
-  xfree(copy);
-  return rb_float_new(value);
+  return rb_gsl_stats_with_copy(data, stride, n, k, 1);
 }
 
 static VALUE rb_gsl_stats_mad_kind(int argc, VALUE *argv, VALUE obj, int scaled)
