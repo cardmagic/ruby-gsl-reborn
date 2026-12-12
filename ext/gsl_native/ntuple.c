@@ -144,9 +144,7 @@ static gsl_ntuple_select_fn* gsl_ntuple_select_fn_alloc(void)
   ptr = ALLOC(gsl_ntuple_select_fn);
   if (ptr == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
   ptr->function = &rb_gsl_ntuple_select_fn_f;
-  /*  (VALUE) ptr->params = rb_ary_new2(3);*/
-  ptr->params = (void *) rb_ary_new2(3);
-  rb_ary_store((VALUE) ptr->params, 1, Qnil);
+  ptr->params = NULL;
   return ptr;
 }
 
@@ -255,9 +253,14 @@ static VALUE rb_gsl_ntuple_select_fn_set_params(int argc, VALUE *argv, VALUE obj
 static VALUE rb_gsl_ntuple_select_fn_new(int argc, VALUE *argv, VALUE klass)
 {
   gsl_ntuple_select_fn *F = NULL;
-  VALUE ff;
+  VALUE ff, params;
   F = gsl_ntuple_select_fn_alloc();
+  params = rb_ary_new2(3);
+  rb_ary_store(params, 1, Qnil);
+  F->params = (void *) params;
   ff = TypedData_Wrap_Struct(klass, &gsl_ntuple_select_fn_data_type, F);
+  /* params lives only in malloc'd memory until the wrapper can mark it. */
+  RB_GC_GUARD(params);
   rb_gsl_ntuple_select_fn_set_f(argc, argv, ff);
   return ff;
 }
@@ -274,9 +277,7 @@ static gsl_ntuple_value_fn* gsl_ntuple_value_fn_alloc(void)
   ptr = ALLOC(gsl_ntuple_value_fn);
   if (ptr == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
   ptr->function = &rb_gsl_ntuple_value_fn_f;
-  /*  (VALUE) ptr->params = rb_ary_new2(3);*/
-  ptr->params = (void *) rb_ary_new2(3);
-  rb_ary_store((VALUE) ptr->params, 1, Qnil);
+  ptr->params = NULL;
   return ptr;
 }
 
@@ -383,9 +384,14 @@ static VALUE rb_gsl_ntuple_value_fn_set_params(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_ntuple_value_fn_new(int argc, VALUE *argv, VALUE klass)
 {
   gsl_ntuple_value_fn *F = NULL;
-  VALUE ff;
+  VALUE ff, params;
   F = gsl_ntuple_value_fn_alloc();
+  params = rb_ary_new2(3);
+  rb_ary_store(params, 1, Qnil);
+  F->params = (void *) params;
   ff = TypedData_Wrap_Struct(klass, &gsl_ntuple_value_fn_data_type, F);
+  /* params lives only in malloc'd memory until the wrapper can mark it. */
+  RB_GC_GUARD(params);
   rb_gsl_ntuple_value_fn_set_f(argc, argv, ff);
   return ff;
 }

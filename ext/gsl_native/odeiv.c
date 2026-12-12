@@ -147,14 +147,16 @@ void gsl_odeiv_system_mark(gsl_odeiv_system *sys)
   rb_gc_mark((VALUE) sys->params);
 }
 
-static gsl_odeiv_system* make_sys(int argc, VALUE *argv);
+static gsl_odeiv_system* make_sys(int argc, VALUE *argv, VALUE *params_out);
 static void set_sys(int argc, VALUE *argv, gsl_odeiv_system *sys);
 static VALUE rb_gsl_odeiv_system_new(int argc, VALUE *argv, VALUE klass)
 {
-  VALUE obj;
+  VALUE obj, params = Qnil;
   gsl_odeiv_system *sys = NULL;
-  sys = make_sys(argc, argv);
+  sys = make_sys(argc, argv, &params);
   obj = TypedData_Wrap_Struct(klass, &gsl_odeiv_system_data_type, sys);
+  /* params lives only in malloc'd memory until the wrapper can mark it. */
+  RB_GC_GUARD(params);
   return obj;
 }
 
@@ -166,7 +168,7 @@ static VALUE rb_gsl_odeiv_system_set(int argc, VALUE *argv, VALUE obj)
   return obj;
 }
 
-static gsl_odeiv_system* make_sys(int argc, VALUE *argv)
+static gsl_odeiv_system* make_sys(int argc, VALUE *argv, VALUE *params_out)
 {
   gsl_odeiv_system *sys = NULL;
   sys = ALLOC(gsl_odeiv_system);
@@ -174,6 +176,9 @@ static gsl_odeiv_system* make_sys(int argc, VALUE *argv)
   sys->jacobian = &calc_jac;
   sys->params = NULL;
   set_sys(argc, argv, sys);
+  /* Hand the callback array back to the caller. set_sys's local VALUE
+     is gone once it returns, and the system is not wrapped yet. */
+  if (params_out) *params_out = (VALUE) sys->params;
   return sys;
 }
 
@@ -228,6 +233,8 @@ static void set_sys(int argc, VALUE *argv, gsl_odeiv_system *sys)
   rb_ary_store(ary, 1, vjac);
   rb_ary_store(ary, 2, dim);
   rb_ary_store(ary, 3, vparams);
+  RB_GC_GUARD(ary);
+  RB_GC_GUARD(vparams);
 }
 
 static VALUE rb_gsl_odeiv_system_set_params(int argc, VALUE *argv, VALUE obj);
@@ -667,7 +674,7 @@ static VALUE rb_gsl_odeiv_solver_new(int argc, VALUE *argv, VALUE klass)
 {
   gsl_odeiv_solver *gos = NULL;
   VALUE epsabs, epsrel, ay, adydt;
-  VALUE dim;
+  VALUE dim, params = Qnil, obj;
   if (argc < 4) rb_raise(rb_eArgError, "too few arguments");
   Check_Type(argv[1], T_ARRAY);
   CHECK_PROC(argv[2]);
@@ -696,10 +703,12 @@ static VALUE rb_gsl_odeiv_solver_new(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eArgError, "size of the argument 1 must be 2 or 4");
     break;
   }
-  gos->sys = make_sys(argc - 2, argv + 2);
+  gos->sys = make_sys(argc - 2, argv + 2, &params);
   gos->e = make_evolve(dim);
-  return TypedData_Wrap_Struct(klass, &gsl_odeiv_solver_data_type, gos);
-  //  return TypedData_Wrap_Struct(klass, &gsl_odeiv_solver_data_type, gos);
+  obj = TypedData_Wrap_Struct(klass, &gsl_odeiv_solver_data_type, gos);
+  /* params lives only in malloc'd memory until the solver can mark it. */
+  RB_GC_GUARD(params);
+  return obj;
 }
 
 void gsl_odeiv_solver_mark(gsl_odeiv_solver *gos)
