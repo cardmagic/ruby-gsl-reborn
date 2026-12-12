@@ -564,6 +564,15 @@ static VALUE rb_gsl_histogram_sigma(VALUE obj)
   return rb_float_new(gsl_histogram_sigma(h));
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_histogram_variance(VALUE obj)
+{
+  gsl_histogram *h = NULL;
+  TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
+  return rb_float_new(gsl_histogram_variance(h));
+}
+#endif
+
 static VALUE rb_gsl_histogram_sum(VALUE obj)
 {
   gsl_histogram *h = NULL;
@@ -1911,6 +1920,9 @@ void Init_gsl_histogram(VALUE module)
   rb_define_method(cgsl_histogram, "min_bin", rb_gsl_histogram_min_bin, 0);
   rb_define_method(cgsl_histogram, "mean", rb_gsl_histogram_mean, 0);
   rb_define_method(cgsl_histogram, "sigma", rb_gsl_histogram_sigma, 0);
+#ifdef GSL_2_9_LATER
+  rb_define_method(cgsl_histogram, "variance", rb_gsl_histogram_variance, 0);
+#endif
 
   rb_define_method(cgsl_histogram, "sum", rb_gsl_histogram_integral, -1);
   rb_define_alias(cgsl_histogram, "integral", "sum");
