@@ -10,6 +10,7 @@
 */
 
 #include "include/rb_gsl_histogram.h"
+#include <limits.h>
 #include "include/rb_gsl_array.h"
 #include <gsl/gsl_fit.h>
 #include <gsl/gsl_multifit_nlin.h>
@@ -21,6 +22,57 @@ VALUE cgsl_histogram_bin;
 static VALUE cgsl_histogram_integ;
 
 static VALUE rb_gsl_histogram_alloc_from_file(VALUE klass, VALUE name);
+
+static size_t
+histogram_bins_from_edges(size_t nedges)
+{
+  if (nedges < 2)
+    rb_raise(rb_eRangeError, "histogram range must contain at least two edges");
+  return nedges - 1;
+}
+
+/* Convert the optional bin span once. A non-negative end past the last bin
+   is clamped; a start past the end, or a start greater than the end, raises. */
+static void
+histogram_bin_span(gsl_histogram *h, int argc, VALUE *argv,
+                   size_t *binstart, size_t *binend)
+{
+  long start, end;
+
+  if (h->n == 0)
+    rb_raise(rb_eRangeError, "histogram has no bins");
+  if (argc == 0) {
+    *binstart = 0;
+    *binend = h->n - 1;
+    return;
+  }
+  if (argc != 2)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for 0 or 2)", argc);
+  start = NUM2LONG(argv[0]);
+  end = NUM2LONG(argv[1]);
+  if (start < 0) {
+    unsigned long mag = (start == LONG_MIN) ? (unsigned long)LONG_MAX + 1UL
+                                             : (unsigned long)(-start);
+    if (mag > h->n)
+      rb_raise(rb_eRangeError, "bin start %ld is outside the histogram", start);
+    start = (long)(h->n - mag);
+  }
+  if (end < 0) {
+    unsigned long mag = (end == LONG_MIN) ? (unsigned long)LONG_MAX + 1UL
+                                           : (unsigned long)(-end);
+    if (mag > h->n)
+      rb_raise(rb_eRangeError, "bin end %ld is outside the histogram", end);
+    end = (long)(h->n - mag);
+  } else if ((size_t)end >= h->n) {
+    end = (long)h->n - 1;
+  }
+  if (start < 0 || (size_t)start >= h->n || start > end)
+    rb_raise(rb_eRangeError, "bin range %ld..%ld is outside the histogram",
+             start, end);
+  *binstart = (size_t)start;
+  *binend = (size_t)end;
+}
+
 static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
 {
   gsl_histogram *h = NULL;
@@ -31,12 +83,21 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
   case 1:
     switch (TYPE(argv[0])) {
     case T_FIXNUM:
-      n = FIX2INT(argv[0]);
+      n = rb_gsl_size_from_value(argv[0]);
       h = gsl_histogram_alloc(n);
+      if (h == NULL) rb_raise(rb_eNoMemError, "gsl_histogram_alloc failed");
       break;
     case T_ARRAY:
       v = make_cvector_from_rarray(argv[0]);
-      h = gsl_histogram_alloc(v->size-1);
+      if (v->size < 2) {
+        gsl_vector_free(v);
+        rb_raise(rb_eRangeError, "histogram range must contain at least two edges");
+      }
+      h = gsl_histogram_alloc(v->size - 1);
+      if (h == NULL) {
+        gsl_vector_free(v);
+        rb_raise(rb_eNoMemError, "gsl_histogram_alloc failed");
+      }
       gsl_histogram_set_ranges(h, v->data, v->size);
       gsl_vector_free(v);
       break;
@@ -46,7 +107,7 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
     default:
       CHECK_VECTOR(argv[0]);
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
-      h = gsl_histogram_alloc(v->size-1);
+      h = gsl_histogram_alloc(histogram_bins_from_edges(v->size));
       gsl_histogram_set_ranges(h, v->data, v->size);
       break;
     }
@@ -55,7 +116,7 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
   case 3:
     CHECK_FIXNUM(argv[0]);
     Need_Float(argv[1]); Need_Float(argv[2]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     min = NUM2DBL(argv[1]);
     max = NUM2DBL(argv[2]);
     h = gsl_histogram_calloc(n);
@@ -70,7 +131,7 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
         rb_raise(rb_eTypeError, "wrong argument type %s (Array expected)",
                  rb_class2name(CLASS_OF(argv[1])));
       }
-      n = FIX2INT(argv[0]);
+      n = rb_gsl_size_from_value(argv[0]);
       min = NUM2DBL(rb_ary_entry(argv[1], 0));
       max = NUM2DBL(rb_ary_entry(argv[1], 1));
       h = gsl_histogram_calloc(n);
@@ -80,8 +141,12 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
     case T_ARRAY:
       CHECK_FIXNUM(argv[1]);
       v = make_cvector_from_rarray(argv[0]);
-      size = FIX2INT(argv[1]);
-      h = gsl_histogram_calloc(size-1);
+      size = rb_gsl_size_from_value(argv[1]);
+      if (size > v->size) {
+        gsl_vector_free(v);
+        rb_raise(rb_eRangeError, "range length exceeds the array");
+      }
+      h = gsl_histogram_calloc(histogram_bins_from_edges(size));
       gsl_histogram_set_ranges(h, v->data, size);
       gsl_vector_free(v);
       return TypedData_Wrap_Struct(klass, &gsl_histogram_data_type, h);
@@ -90,8 +155,10 @@ static VALUE rb_gsl_histogram_alloc(int argc, VALUE *argv, VALUE klass)
       CHECK_VECTOR(argv[0]);
       CHECK_FIXNUM(argv[1]);
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
-      size = FIX2INT(argv[1]);
-      h = gsl_histogram_calloc(size-1);
+      size = rb_gsl_size_from_value(argv[1]);
+      if (size > v->size)
+        rb_raise(rb_eRangeError, "range length exceeds the vector");
+      h = gsl_histogram_calloc(histogram_bins_from_edges(size));
       gsl_histogram_set_ranges(h, v->data, size);
       return TypedData_Wrap_Struct(klass, &gsl_histogram_data_type, h);
       break;
@@ -145,13 +212,13 @@ static VALUE rb_gsl_histogram_alloc_uniform(int argc, VALUE *argv, VALUE klass)
   case 3:
     CHECK_FIXNUM(argv[0]);
     Need_Float(argv[1]); Need_Float(argv[2]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     min = NUM2DBL(argv[1]);
     max = NUM2DBL(argv[2]);
     break;
   case 2:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     Check_Type(argv[1], T_ARRAY);
     min = NUM2DBL(rb_ary_entry(argv[1], 0));
     max = NUM2DBL(rb_ary_entry(argv[1], 1));
@@ -200,7 +267,8 @@ static VALUE rb_gsl_histogram_calloc(VALUE klass, VALUE nn)
 {
   gsl_histogram *h = NULL;
   CHECK_FIXNUM(nn);
-  h = gsl_histogram_calloc(FIX2INT(nn));
+  h = gsl_histogram_calloc(rb_gsl_size_from_value(nn));
+  if (h == NULL) rb_raise(rb_eNoMemError, "gsl_histogram_calloc failed");
   return TypedData_Wrap_Struct(klass, &gsl_histogram_data_type, h);
 }
 
@@ -213,13 +281,15 @@ static VALUE rb_gsl_histogram_calloc_range(int argc, VALUE *argv,  VALUE klass)
   case 1:
     CHECK_VECTOR(argv[0]);
     TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
-    n = v->size;
+    n = histogram_bins_from_edges(v->size);
     break;
   case 2:
     CHECK_FIXNUM(argv[0]);
     CHECK_VECTOR(argv[1]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
+    if (v->size < n + 1)
+      rb_raise(rb_eRangeError, "range vector must contain at least n + 1 edges");
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
@@ -247,14 +317,20 @@ static VALUE rb_gsl_histogram_set_ranges(int argc, VALUE *argv, VALUE obj)
   if (TYPE(argv[0]) == T_ARRAY) {
     v = make_cvector_from_rarray(argv[0]);
     if (argc == 1) size = v->size;
-    else size = FIX2INT(argv[1]);
+    else size = rb_gsl_size_from_value(argv[1]);
+    if (size > v->size) {
+      gsl_vector_free(v);
+      rb_raise(rb_eRangeError, "range length exceeds the array");
+    }
     gsl_histogram_set_ranges(h, v->data, size);
     gsl_vector_free(v);
   } else {
     CHECK_VECTOR(argv[0]);
     TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
     if (argc == 1) size = v->size;
-    else size = FIX2INT(argv[1]);
+    else size = rb_gsl_size_from_value(argv[1]);
+    if (size > v->size)
+      rb_raise(rb_eRangeError, "range length exceeds the vector");
     gsl_histogram_set_ranges(h, v->data, size);
   }
   return obj;
@@ -401,18 +477,16 @@ static VALUE rb_gsl_histogram_accumulate2(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_histogram_get(VALUE obj, VALUE i)
 {
   gsl_histogram *h = NULL;
-  CHECK_FIXNUM(i);
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  return rb_float_new(gsl_histogram_get(h, FIX2INT(i)));
+  return rb_float_new(gsl_histogram_get(h, rb_gsl_check_index(i, h->n)));
 }
 
 static VALUE rb_gsl_histogram_get_range(VALUE obj, VALUE i)
 {
   gsl_histogram *h = NULL;
   double lower, upper;
-  CHECK_FIXNUM(i);
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  gsl_histogram_get_range(h, FIX2INT(i), &lower, &upper);
+  gsl_histogram_get_range(h, rb_gsl_check_index(i, h->n), &lower, &upper);
   return rb_ary_new3(2, rb_float_new(lower), rb_float_new(upper));
 }
 
@@ -532,21 +606,19 @@ static VALUE rb_gsl_histogram_integral(int argc, VALUE *argv, VALUE obj)
     return rb_gsl_histogram_sum(obj);
     break;
   case 1:
-    CHECK_FIXNUM(argv[0]);
-    istart = 0; iend = FIX2INT(argv[0]);
+    histogram_bin_span(h, 2, (VALUE[]){ INT2FIX(0), argv[0] }, &istart, &iend);
     break;
   case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    istart = FIX2INT(argv[0]);
-    iend = FIX2INT(argv[1]);
+    histogram_bin_span(h, argc, argv, &istart, &iend);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 0-2)", argc);
     break;
   }
-  if (iend >= h->n) iend = h->n - 1;
-  i = istart;
-  while (i <= iend) sum += h->bin[i++];
+  for (i = istart; i <= iend; i++) {
+    sum += h->bin[i];
+    RB_GSL_CHECK_INTS(i);
+  }
   return rb_float_new(sum);
 }
 
@@ -1008,21 +1080,7 @@ static VALUE rb_gsl_histogram_fit_exponential(int argc, VALUE *argv, VALUE obj)
   size_t binstart = 0, binend, n, p = 2, dof, i;
   double c0, c1, cov00, cov01, cov11, sumsq, xl, xh;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  binstart = 0;
-  binend = h->n - 1;
-  switch (argc) {
-  case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    binstart = FIX2INT(argv[0]);
-    binend = FIX2INT(argv[1]);
-    if (binend >= h->n) binend = h->n - 1;
-    break;
-  case 0:
-    break;
-  default:
-    rb_raise(rb_eArgError, "too many arguments (%d for 0 or 2)", argc);
-    break;
-  }
+  histogram_bin_span(h, argc, argv, &binstart, &binend);
   n = binend - binstart + 1;
   dof = n - p;
 
@@ -1054,21 +1112,7 @@ static VALUE rb_gsl_histogram_fit_power(int argc, VALUE *argv, VALUE obj)
   size_t binstart = 0, binend, n, p = 2, dof, i;
   double c0, c1, cov00, cov01, cov11, sumsq, xl, xh;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  binstart = 0;
-  binend = h->n - 1;
-  switch (argc) {
-  case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    binstart = FIX2INT(argv[0]);
-    binend = FIX2INT(argv[1]);
-    if (binend >= h->n) binend = h->n - 1;
-    break;
-  case 0:
-    break;
-  default:
-    rb_raise(rb_eArgError, "too many arguments (%d for 0 or 2)", argc);
-    break;
-  }
+  histogram_bin_span(h, argc, argv, &binstart, &binend);
   n = binend - binstart + 1;
   dof = n - p;
 
@@ -1176,21 +1220,7 @@ static VALUE rb_gsl_histogram_fit_gaussian(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL;
   double sigma, mean, height, errs, errm, errh, chi2;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  binstart = 0;
-  binend = h->n - 1;
-  switch (argc) {
-  case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    binstart = FIX2INT(argv[0]);
-    binend = FIX2INT(argv[1]);
-    if (binend >= h->n) binend = h->n - 1;
-    break;
-  case 0:
-    break;
-  default:
-    rb_raise(rb_eArgError, "too many arguments (%d for 0 or 2)", argc);
-    break;
-  }
+  histogram_bin_span(h, argc, argv, &binstart, &binend);
   x = gsl_vector_alloc(p);
   gsl_vector_set(x, 0, gsl_pow_2(gsl_histogram_sigma(h)));   /* initial values, var = 1 */
   gsl_vector_set(x, 1, gsl_histogram_mean(h));   /* mu = 0 */
@@ -1326,21 +1356,7 @@ static VALUE rb_gsl_histogram_fit_rayleigh(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL;
   double sigma, height, errs, errh, chi2;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  binstart = 0;
-  binend = h->n - 1;
-  switch (argc) {
-  case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    binstart = FIX2INT(argv[0]);
-    binend = FIX2INT(argv[1]);
-    if (binend >= h->n) binend = h->n - 1;
-    break;
-  case 0:
-    break;
-  default:
-    rb_raise(rb_eArgError, "too many arguments (%d for 0 or 2)", argc);
-    break;
-  }
+  histogram_bin_span(h, argc, argv, &binstart, &binend);
   x = gsl_vector_alloc(p);
   gsl_vector_set(x, 0, gsl_pow_2(gsl_histogram_sigma(h)));   /* initial values, var = 1 */
   gsl_vector_set(x, 1, gsl_histogram_max_val(h));
@@ -1476,21 +1492,7 @@ static VALUE rb_gsl_histogram_fit_xexponential(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL;
   double b, height, errs, errh, chi2;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  binstart = 0;
-  binend = h->n - 1;
-  switch (argc) {
-  case 2:
-    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
-    binstart = FIX2INT(argv[0]);
-    binend = FIX2INT(argv[1]);
-    if (binend >= h->n) binend = h->n - 1;
-    break;
-  case 0:
-    break;
-  default:
-    rb_raise(rb_eArgError, "too many arguments (%d for 0 or 2)", argc);
-    break;
-  }
+  histogram_bin_span(h, argc, argv, &binstart, &binend);
   x = gsl_vector_alloc(p);
   gsl_vector_set(x, 0, gsl_histogram_sigma(h));   /* initial values, var = 1 */
   gsl_vector_set(x, 1, gsl_histogram_max_val(h));
