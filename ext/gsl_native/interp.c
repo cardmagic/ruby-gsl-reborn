@@ -23,6 +23,7 @@ static VALUE rb_gsl_interp_new(int argc, VALUE *argv, VALUE klass)
   double *ptrx = NULL, *ptry = NULL;
   size_t sizex = 0, sizey = 0, size = 0, stride = 1;
   int i;
+  VALUE vx = Qnil, vy = Qnil;
   for (i = 0; i < argc; i++) {
     switch (TYPE(argv[i])) {
     case T_STRING:
@@ -34,9 +35,11 @@ static VALUE rb_gsl_interp_new(int argc, VALUE *argv, VALUE klass)
       break;
     default:
       if (ptrx == NULL) {
-        ptrx = get_vector_ptr(argv[i], &stride, &sizex);
+        vx = argv[i];
+        ptrx = get_vector_ptr(vx, &stride, &sizex);
       } else {
-        ptry = get_vector_ptr(argv[i], &stride, &sizey);
+        vy = argv[i];
+        ptry = get_vector_ptr(vy, &stride, &sizey);
         size = GSL_MIN_INT(sizex, sizey);
       }
       break;
@@ -44,10 +47,23 @@ static VALUE rb_gsl_interp_new(int argc, VALUE *argv, VALUE klass)
   }
   if (size == 0) rb_raise(rb_eRuntimeError, "interp size is not given.");
   sp = ALLOC(rb_gsl_interp);
+  sp->initialized = 0;
   if (T == NULL) T = gsl_interp_cspline;
   sp->p = gsl_interp_alloc(T, size);
+  if (sp->p == NULL) {
+    free(sp);
+    rb_raise(rb_eNoMemError, "gsl_interp_alloc failed");
+  }
+  /* alloc leaves the domain unset; keep eval deterministic until init. */
+  sp->p->xmin = GSL_NAN;
+  sp->p->xmax = GSL_NAN;
   sp->a = gsl_interp_accel_alloc();
-  if (ptrx && ptry) gsl_interp_init(sp->p, ptrx, ptry, size);
+  if (ptrx && ptry) {
+    gsl_interp_init(sp->p, ptrx, ptry, size);
+    sp->initialized = 1;
+  }
+  RB_GC_GUARD(vx);
+  RB_GC_GUARD(vy);
   return TypedData_Wrap_Struct(klass, &rb_gsl_interp_data_type, sp);
 }
 
@@ -58,15 +74,36 @@ void rb_gsl_interp_free(rb_gsl_interp *sp)
   free((rb_gsl_interp *) sp);
 }
 
+static void rb_gsl_interp_prepare(rb_gsl_interp *rgi, VALUE xxa, VALUE yya,
+                                  double **ptrx, double **ptry)
+{
+  size_t sizex, sizey, stridex, stridey;
+  *ptrx = get_vector_ptr(xxa, &stridex, &sizex);
+  if (sizex != rgi->p->size)
+    rb_raise(rb_eTypeError, "size mismatch (xa:%d != %d)", (int) sizex, (int) rgi->p->size);
+  *ptry = get_vector_ptr(yya, &stridey, &sizey);
+  if (sizey != rgi->p->size)
+    rb_raise(rb_eTypeError, "size mismatch (ya:%d != %d)", (int) sizey, (int) rgi->p->size);
+  if (!rgi->initialized) {
+    gsl_interp_init(rgi->p, *ptrx, *ptry, rgi->p->size);
+    rgi->initialized = 1;
+  }
+}
+
 static VALUE rb_gsl_interp_init(VALUE obj, VALUE xxa, VALUE yya)
 {
   rb_gsl_interp *rgi = NULL;
   double *ptrx = NULL, *ptry = NULL;
-  size_t size, stride;
-  ptrx = get_vector_ptr(xxa, &stride, &size);
-  ptry = get_vector_ptr(yya, &stride, &size);
+  size_t sizex, sizey, stridex, stridey;
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  gsl_interp_init(rgi->p, ptrx, ptry, size);
+  ptrx = get_vector_ptr(xxa, &stridex, &sizex);
+  ptry = get_vector_ptr(yya, &stridey, &sizey);
+  if (sizex != rgi->p->size || sizey != rgi->p->size)
+    rb_raise(rb_eArgError, "vector length does not match interpolation size");
+  gsl_interp_init(rgi->p, ptrx, ptry, rgi->p->size);
+  rgi->initialized = 1;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
   return obj;
 }
 
@@ -148,25 +185,28 @@ static VALUE rb_gsl_interp_find(VALUE obj, VALUE vv, VALUE xx)
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr = NULL, x;
-  size_t size, stride;
+  size_t size, stride, index;
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
   ptr = get_vector_ptr(vv, &stride, &size);
   x = NUM2DBL(xx);
-  return INT2FIX(gsl_interp_accel_find(rgi->a, ptr, size, x));
+  index = gsl_interp_accel_find(rgi->a, ptr, size, x);
+  RB_GC_GUARD(vv);
+  return INT2FIX((int) index);
 }
 
 static VALUE rb_gsl_interp_accel_find(VALUE obj, VALUE vv, VALUE xx)
 {
   gsl_interp_accel *a = NULL;
   double x, *ptr = NULL;
-  size_t size, stride;
+  size_t size, stride, index;
   Need_Float(xx);
   TypedData_Get_Struct(obj, gsl_interp_accel, &gsl_interp_accel_data_type, a);
   ptr = get_vector_ptr(vv, &stride, &size);
-  Need_Float(xx);
   x = NUM2DBL(xx);
-  return INT2FIX(gsl_interp_accel_find(a, ptr, size, x));
+  index = gsl_interp_accel_find(a, ptr, size, x);
+  RB_GC_GUARD(vv);
+  return INT2FIX((int) index);
 }
 
 static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
@@ -180,21 +220,15 @@ static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
   gsl_matrix *m = NULL, *mnew = NULL;
   VALUE ary, x;
   double val;
-  size_t n, i, j, size, stridex, stridey;
+  size_t n, i, j;
+  VALUE retval = Qnil;
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptrx = get_vector_ptr(xxa, &stridex, &size);
-  if (size != rgi->p->size ) {
-    rb_raise(rb_eTypeError, "size mismatch (xa:%d != %d)",  (int) size, (int) rgi->p->size);
-  }
-  ptry = get_vector_ptr(yya, &stridey, &size);
-  if (size != rgi->p->size ) {
-    rb_raise(rb_eTypeError, "size mismatch (ya:%d != %d)", (int) size, (int) rgi->p->size);
-  }
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptrx, &ptry);
   if (CLASS_OF(xx) == rb_cRange) xx = rb_gsl_range2ary(xx);
   switch (TYPE(xx)) {
   case T_FIXNUM:  case T_BIGNUM:  case T_FLOAT:
     Need_Float(xx);
-    return rb_float_new((*eval)(rgi->p, ptrx, ptry, NUM2DBL(xx), rgi->a));
+    retval = rb_float_new((*eval)(rgi->p, ptrx, ptry, NUM2DBL(xx), rgi->a));
     break;
   case T_ARRAY:
     //    n = RARRAY(xx)->len;
@@ -206,7 +240,7 @@ static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
       val = (*eval)(rgi->p, ptrx, ptry, NUM2DBL(x), rgi->a);
       rb_ary_store(ary, i, rb_float_new(val));
     }
-    return ary;
+    retval = ary;
     break;
   default:
 #ifdef HAVE_NARRAY_H
@@ -219,21 +253,23 @@ static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
       ptr = NA_PTR_TYPE(ary, double*);
       for (i = 0; (int) i < na->total; i++)
         ptr[i] = (*eval)(rgi->p, ptrx, ptry, ptrz[i], rgi->a);
-      return ary;
+      retval = ary;
+      break;
     }
 #endif
 #ifdef HAVE_NMATRIX_H
     if (NM_IsNMatrix(xx)) {
       NM_DENSE_STORAGE *nm;
       double *ptrz = NULL, *ptr = NULL;
-      size_t n = NM_DENSE_COUNT(xx);
+      size_t count = NM_DENSE_COUNT(xx);
       nm = NM_STORAGE_DENSE(xx);
       ptrz = (double*) nm->elements;
-      ary = rb_nmatrix_dense_create(FLOAT64, nm->shape, nm->dim, nm->elements, n);
+      ary = rb_nmatrix_dense_create(FLOAT64, nm->shape, nm->dim, nm->elements, count);
       ptr = (double*)NM_DENSE_ELEMENTS(ary);
-      for (i = 0; (int) i < n; i++)
+      for (i = 0; (int) i < count; i++)
         ptr[i] = (*eval)(rgi->p, ptrx, ptry, ptrz[i], rgi->a);
-      return ary;
+      retval = ary;
+      break;
     }
 #endif
     if (VECTOR_P(xx)) {
@@ -243,7 +279,7 @@ static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
         val = (*eval)(rgi->p, ptrx, ptry, gsl_vector_get(v, i), rgi->a);
         gsl_vector_set(vnew, i, val);
       }
-      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
+      retval = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     } else if (MATRIX_P(xx)) {
       TypedData_Get_Struct(xx, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
@@ -253,15 +289,17 @@ static VALUE rb_gsl_interp_evaluate(VALUE obj, VALUE xxa, VALUE yya, VALUE xx,
           gsl_matrix_set(mnew, i, j, val);
         }
       }
-      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
+      retval = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       rb_raise(rb_eTypeError, "wrong argument type %s", rb_class2name(CLASS_OF(xx)));
     }
     break;
   }
 
-  /* never reach here */
-  return Qnil;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  RB_GC_GUARD(xx);
+  return retval;
 }
 
 static VALUE rb_gsl_interp_eval(VALUE obj, VALUE xxa, VALUE yya, VALUE xx)
@@ -273,13 +311,12 @@ static VALUE rb_gsl_interp_eval_e(VALUE obj, VALUE xxa, VALUE yya, VALUE xx)
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr1 = NULL, *ptr2 = NULL;
-  size_t size, stridex, stridey;
   double x, y;
   int status;
+  VALUE retval = Qnil;
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptr1 = get_vector_ptr(xxa, &stridex, &size);
-  ptr2 = get_vector_ptr(yya, &stridey, &size);
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptr1, &ptr2);
   x = NUM2DBL(xx);
   status = gsl_interp_eval_e(rgi->p, ptr1, ptr2, x, rgi->a, &y);
   switch (status) {
@@ -287,10 +324,12 @@ static VALUE rb_gsl_interp_eval_e(VALUE obj, VALUE xxa, VALUE yya, VALUE xx)
     rb_gsl_error_handler("gsl_interp_eval_e error", __FILE__, __LINE__, status);
     break;
   default:
-    return rb_float_new(y);
+    retval = rb_float_new(y);
     break;
   }
-  return Qnil;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  return retval;
 }
 
 static VALUE rb_gsl_interp_eval_deriv(VALUE obj, VALUE xxa, VALUE yya, VALUE xx)
@@ -302,13 +341,12 @@ static VALUE rb_gsl_interp_eval_deriv_e(VALUE obj, VALUE xxa, VALUE yya, VALUE x
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr1 = NULL, *ptr2 = NULL;
-  size_t size, stridex, stridey;
   double x, y;
   int status;
+  VALUE retval = Qnil;
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptr1 = get_vector_ptr(xxa, &stridex, &size);
-  ptr2 = get_vector_ptr(yya, &stridey, &size);
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptr1, &ptr2);
   x = NUM2DBL(xx);
   status = gsl_interp_eval_deriv_e(rgi->p, ptr1, ptr2, x, rgi->a, &y);
   switch (status) {
@@ -316,10 +354,12 @@ static VALUE rb_gsl_interp_eval_deriv_e(VALUE obj, VALUE xxa, VALUE yya, VALUE x
     rb_gsl_error_handler("gsl_interp_eval_deriv_e error", __FILE__, __LINE__, status);
     break;
   default:
-    return rb_float_new(y);
+    retval = rb_float_new(y);
     break;
   }
-  return Qnil;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  return retval;
 }
 
 static VALUE rb_gsl_interp_eval_deriv2(VALUE obj, VALUE xxa, VALUE yya, VALUE xx)
@@ -331,12 +371,11 @@ static VALUE rb_gsl_interp_eval_deriv2_e(VALUE obj, VALUE xxa, VALUE yya, VALUE 
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr1 = NULL, *ptr2 = NULL, x, y;
-  size_t size, stridex, stridey;
   int status;
+  VALUE retval = Qnil;
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptr1 = get_vector_ptr(xxa, &stridex, &size);
-  ptr2 = get_vector_ptr(yya, &stridey, &size);
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptr1, &ptr2);
   x = NUM2DBL(xx);
   status = gsl_interp_eval_deriv2_e(rgi->p, ptr1, ptr2, x, rgi->a, &y);
   switch (status) {
@@ -344,10 +383,12 @@ static VALUE rb_gsl_interp_eval_deriv2_e(VALUE obj, VALUE xxa, VALUE yya, VALUE 
     rb_gsl_error_handler("gsl_interp_eval_deriv2_e error", __FILE__, __LINE__, status);
     break;
   default:
-    return rb_float_new(y);
+    retval = rb_float_new(y);
     break;
   }
-  return Qnil;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  return retval;
 }
 
 static VALUE rb_gsl_interp_eval_integ(VALUE obj, VALUE xxa, VALUE yya,
@@ -355,15 +396,17 @@ static VALUE rb_gsl_interp_eval_integ(VALUE obj, VALUE xxa, VALUE yya,
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr1 = NULL, *ptr2 = NULL;
-  size_t size, stridex, stridey;
   double a, b;
+  VALUE retval;
   Need_Float(aa); Need_Float(bb);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptr1 = get_vector_ptr(xxa, &stridex, &size);
-  ptr2 = get_vector_ptr(yya, &stridey, &size);
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptr1, &ptr2);
   a = NUM2DBL(aa);
   b = NUM2DBL(bb);
-  return rb_float_new(gsl_interp_eval_integ(rgi->p, ptr1, ptr2, a, b, rgi->a));
+  retval = rb_float_new(gsl_interp_eval_integ(rgi->p, ptr1, ptr2, a, b, rgi->a));
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  return retval;
 }
 
 static VALUE rb_gsl_interp_eval_integ_e(VALUE obj, VALUE xxa, VALUE yya,
@@ -371,14 +414,13 @@ static VALUE rb_gsl_interp_eval_integ_e(VALUE obj, VALUE xxa, VALUE yya,
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr1 = NULL, *ptr2 = NULL;
-  size_t size, stridex, stridey;
   double y, a, b;
   int status;
+  VALUE retval = Qnil;
   Need_Float(aa);
   Need_Float(bb);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  ptr1 = get_vector_ptr(xxa, &stridex, &size);
-  ptr2 = get_vector_ptr(yya, &stridey, &size);
+  rb_gsl_interp_prepare(rgi, xxa, yya, &ptr1, &ptr2);
   a = NUM2DBL(aa);
   b = NUM2DBL(bb);
   status = gsl_interp_eval_integ_e(rgi->p, ptr1, ptr2, a, b, rgi->a, &y);
@@ -387,10 +429,12 @@ static VALUE rb_gsl_interp_eval_integ_e(VALUE obj, VALUE xxa, VALUE yya,
     rb_gsl_error_handler("gsl_interp_eval_integ_e error", __FILE__, __LINE__, status);
     break;
   default:
-    return rb_float_new(y);
+    retval = rb_float_new(y);
     break;
   }
-  return Qnil;
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
+  return retval;
 }
 
 /******/

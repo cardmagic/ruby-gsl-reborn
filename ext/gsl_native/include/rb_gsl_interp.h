@@ -24,6 +24,7 @@
 typedef struct {
   gsl_interp *p;
   gsl_interp_accel *a;
+  int initialized;
 } rb_gsl_interp;
 
 typedef struct {

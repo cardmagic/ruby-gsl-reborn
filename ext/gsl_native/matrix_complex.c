@@ -835,21 +835,42 @@ static VALUE rb_gsl_matrix_complex_scale_bang(VALUE obj, VALUE s)
   return obj;
 }
 
+static void rb_gsl_matrix_complex_product_args(VALUE mb, gsl_matrix_complex **cmb, int *converted)
+{
+  gsl_matrix *m = NULL;
+  *converted = 0;
+  if (MATRIX_P(mb)) {
+    TypedData_Get_Struct(mb, gsl_matrix, &gsl_matrix_data_type, m);
+    *cmb = matrix_to_complex(m);
+    *converted = 1;
+  } else {
+    CHECK_MATRIX_COMPLEX(mb);
+    TypedData_Get_Struct(mb, gsl_matrix_complex, &gsl_matrix_complex_data_type, *cmb);
+  }
+}
+
 static VALUE rb_gsl_matrix_complex_mul(VALUE obj, VALUE mb)
 {
   gsl_matrix_complex *cm = NULL, *cmb = NULL, *cmnew = NULL;
-  gsl_matrix *m = NULL;
   gsl_vector *v = NULL;
   gsl_vector_complex *vc = NULL, *vcnew = NULL;
   gsl_complex a, b;
-  int flag = 0;
-  if (COMPLEX_P(mb) || TYPE(mb) == T_FIXNUM || TYPE(mb) == T_FLOAT)
+  int converted = 0;
+  if (COMPLEX_P(mb) || TYPE(mb) == T_FIXNUM || TYPE(mb) == T_BIGNUM || TYPE(mb) == T_FLOAT)
     return rb_gsl_matrix_complex_mul_elements(obj, mb);
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, cm);
   if (VECTOR_P(mb)) {
     TypedData_Get_Struct(mb, gsl_vector, &gsl_vector_data_type, v);
+    if (v->size != cm->size2)
+      rb_raise(rb_eIndexError,
+               "matrix and vector dimensions do not match (%d x %d) * (%d)",
+               (int) cm->size1, (int) cm->size2, (int) v->size);
     vc = vector_to_complex(v);
-    vcnew = gsl_vector_complex_calloc(vc->size);
+    vcnew = gsl_vector_complex_calloc(cm->size1);
+    if (vcnew == NULL) {
+      gsl_vector_complex_free(vc);
+      rb_raise(rb_eNoMemError, "gsl_vector_complex_alloc failed");
+    }
     a.dat[0] = 1.0; a.dat[1] = 0.0;
     b.dat[0] = 0.0; b.dat[1] = 0.0;
     gsl_blas_zgemv(CblasNoTrans, a, cm, vc, b, vcnew);
@@ -858,46 +879,59 @@ static VALUE rb_gsl_matrix_complex_mul(VALUE obj, VALUE mb)
   }
   if (VECTOR_COMPLEX_P(mb)) {
     TypedData_Get_Struct(mb, gsl_vector_complex, &gsl_vector_complex_data_type, vc);
-    vcnew = gsl_vector_complex_calloc(vc->size);
+    if (vc->size != cm->size2)
+      rb_raise(rb_eIndexError,
+               "matrix and vector dimensions do not match (%d x %d) * (%d)",
+               (int) cm->size1, (int) cm->size2, (int) vc->size);
+    vcnew = gsl_vector_complex_calloc(cm->size1);
+    if (vcnew == NULL) rb_raise(rb_eNoMemError, "gsl_vector_complex_alloc failed");
     a.dat[0] = 1.0; a.dat[1] = 0.0;
     b.dat[0] = 0.0; b.dat[1] = 0.0;
     gsl_blas_zgemv(CblasNoTrans, a, cm, vc, b, vcnew);
     return TypedData_Wrap_Struct(cgsl_vector_complex, &gsl_vector_complex_data_type, vcnew);
   }
-  if (MATRIX_P(mb)) {
-    TypedData_Get_Struct(mb, gsl_matrix, &gsl_matrix_data_type, m);
-    cmb = matrix_to_complex(m);
-    flag = 1;
-  } else {
-    CHECK_MATRIX_COMPLEX(mb);
-    TypedData_Get_Struct(mb, gsl_matrix_complex, &gsl_matrix_complex_data_type, cmb);
+  rb_gsl_matrix_complex_product_args(mb, &cmb, &converted);
+  if (cm->size2 != cmb->size1) {
+    int rows = (int) cmb->size1, cols = (int) cmb->size2;
+    if (converted) gsl_matrix_complex_free(cmb);
+    rb_raise(rb_eIndexError,
+             "matrix inner dimensions do not match (%d x %d) * (%d x %d)",
+             (int) cm->size1, (int) cm->size2, rows, cols);
   }
-  cmnew = gsl_matrix_complex_alloc(cm->size1, cm->size2);
-  if (cmnew == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  cmnew = gsl_matrix_complex_alloc(cm->size1, cmb->size2);
+  if (cmnew == NULL) {
+    if (converted) gsl_matrix_complex_free(cmb);
+    rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  }
   gsl_matrix_complex_mul(cmnew, cm, cmb);
-  if (flag == 1) gsl_matrix_complex_free(cmb);
+  if (converted) gsl_matrix_complex_free(cmb);
   return TypedData_Wrap_Struct(cgsl_matrix_complex, &gsl_matrix_complex_data_type, cmnew);
 }
 
 static VALUE rb_gsl_matrix_complex_mul2(VALUE obj, VALUE mb)
 {
   gsl_matrix_complex *cm = NULL, *cmb = NULL, *cmnew = NULL;
-  gsl_matrix *m = NULL;
-  int flag = 0;
+  int converted = 0;
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, cm);
-  if (MATRIX_P(mb)) {
-    TypedData_Get_Struct(mb, gsl_matrix, &gsl_matrix_data_type, m);
-    cmb = matrix_to_complex(m);
-    flag = 1;
-  } else {
-    CHECK_MATRIX_COMPLEX(mb);
-    TypedData_Get_Struct(mb, gsl_matrix_complex, &gsl_matrix_complex_data_type, cmb);
+  rb_gsl_matrix_complex_product_args(mb, &cmb, &converted);
+  /* In-place update can only replace a matrix of the same shape, so the
+   * right-hand matrix must be square with side cm->size2. */
+  if (cm->size2 != cmb->size1 || cmb->size1 != cmb->size2) {
+    int rows = (int) cmb->size1, cols = (int) cmb->size2;
+    if (converted) gsl_matrix_complex_free(cmb);
+    rb_raise(rb_eIndexError,
+             "matrix dimensions do not match for in-place multiplication (%d x %d) * (%d x %d)",
+             (int) cm->size1, (int) cm->size2, rows, cols);
   }
-  cmnew = gsl_matrix_complex_alloc(cm->size1, cm->size2);
-  if (cmnew == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  cmnew = gsl_matrix_complex_alloc(cm->size1, cmb->size2);
+  if (cmnew == NULL) {
+    if (converted) gsl_matrix_complex_free(cmb);
+    rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  }
   gsl_matrix_complex_mul(cmnew, cm, cmb);
   gsl_matrix_complex_memcpy(cm, cmnew);
-  if (flag == 1) gsl_matrix_complex_free(cmb);
+  gsl_matrix_complex_free(cmnew);
+  if (converted) gsl_matrix_complex_free(cmb);
   return obj;
 }
 
