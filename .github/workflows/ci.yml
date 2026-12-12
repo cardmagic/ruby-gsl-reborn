@@ -93,7 +93,7 @@ jobs:
             exit 1
           fi
 
-  gsl-2.9:
+  gsl-2-9:
     name: GSL 2.9
     runs-on: ubuntu-latest
     env:
