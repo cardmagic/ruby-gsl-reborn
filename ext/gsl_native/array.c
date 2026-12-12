@@ -436,6 +436,7 @@ gsl_vector_int_view* rb_gsl_vector_int_view_alloc(size_t n)
   v->vector.size = n;
   v->vector.stride = 1;
   v->vector.owner = 0;
+  v->vector.block = NULL;
   return v;
 }
 
@@ -449,6 +450,7 @@ gsl_matrix_view* rb_gsl_matrix_view_alloc(void)
   gsl_matrix_view *mv = NULL;
   mv = ALLOC(gsl_matrix_view);
   if (mv == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
+  mv->matrix.block = NULL;
   return mv;
 }
 
@@ -462,6 +464,7 @@ gsl_matrix_int_view* rb_gsl_matrix_int_view_alloc(void)
   gsl_matrix_int_view *mv = NULL;
   mv = ALLOC(gsl_matrix_int_view);
   if (mv == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
+  mv->matrix.block = NULL;
   return mv;
 }
 

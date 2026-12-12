@@ -117,6 +117,7 @@ static int func_u(double x, double y[], void *data)
 
   ytmp.vector.data = (double*) y;
   ytmp.vector.stride = 1;
+  ytmp.vector.block = NULL;
   ytmp.vector.size = FIX2INT(rb_ary_entry(vN, i));
   vy = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, &ytmp);
 

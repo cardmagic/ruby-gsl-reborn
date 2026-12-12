@@ -436,4 +436,33 @@ class GSLHardeningTest < GSL::TestCase
     assert_raises(RangeError) { im.submatrix(0, 0, 4, 1) }
     assert_raises(RangeError) { im.submatrix(nil, CountingIndex.new(4)) }
   end
+
+  def test_views_without_a_block_accept_only_a_safe_stride
+    cs = GSL::Cheb.alloc(8)
+    cs.init(GSL::Function.alloc { |x| x }, -1.0, 1.0)
+
+    coef = cs.coef
+    assert_operator coef.size, :>, 1
+    assert_equal 1, coef.stride
+    coef.stride = 1
+    assert_equal 1, coef.stride
+    assert_kind_of Float, coef[0]
+    assert_raises(RangeError) { coef.stride = 2 }
+    assert_equal 1, coef.stride
+    assert_kind_of Float, coef[-1]
+
+    samples = cs.f
+    samples.stride = 1
+    assert_equal 1, samples.stride
+    assert_raises(RangeError) { samples.stride = 3 }
+    assert_kind_of Float, samples[0]
+
+    hist = GSL::Histogram.alloc(4, 0.0, 4.0)
+    edges = hist.range
+    edges.stride = 1
+    assert_equal 1, edges.stride
+    assert_kind_of Float, edges[0]
+    assert_raises(RangeError) { edges.stride = 2 }
+    assert_equal 1, edges.stride
+  end
 end

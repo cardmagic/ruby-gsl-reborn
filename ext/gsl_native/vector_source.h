@@ -52,7 +52,6 @@
 #ifndef RB_GSL_TO_INT_DEFINED
 #define RB_GSL_TO_INT_DEFINED
 #include <limits.h>
-/* One to_int conversion. Values that do not fit in a C int are rejected. */
 static int
 rb_gsl_to_int(VALUE n)
 {
@@ -412,7 +411,7 @@ static VALUE FUNCTION(rb_gsl_vector,stride)(VALUE obj)
 static void FUNCTION(rb_gsl_vector,apply_stride)(GSL_TYPE(gsl_vector) *v, size_t stride)
 {
   GSL_TYPE(gsl_block) *block;
-  size_t offset, available, span;
+  size_t offset, available;
 
   if (v->size == 0) {
     v->stride = stride;
@@ -438,16 +437,12 @@ static void FUNCTION(rb_gsl_vector,apply_stride)(GSL_TYPE(gsl_vector) *v, size_t
     rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
              (unsigned long)stride);
   available = block->size - offset;
-  if (v->size == 1) {
-    if (available < 1)
-      rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
-               (unsigned long)stride);
-  } else {
-    span = v->size - 1;
-    if (available == 0 || stride > (available - 1) / span)
-      rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
-               (unsigned long)stride);
-  }
+  if (available == 0)
+    rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+             (unsigned long)stride);
+  if (v->size > 1 && stride > (available - 1) / (v->size - 1))
+    rb_raise(rb_eRangeError, "stride %lu exceeds the vector bounds",
+             (unsigned long)stride);
   v->stride = stride;
 }
 
@@ -461,7 +456,6 @@ static VALUE FUNCTION(rb_gsl_vector,set_stride)(VALUE obj, VALUE ss)
   } else {
     v = (GSL_TYPE(gsl_vector)*)RTYPEDDATA_DATA(obj);
   }
-  /* NUM2LONG calls to_int once. The bounds check below uses this value. */
   stride = NUM2LONG(ss);
   if (stride < 1 || stride > INT_MAX)
     rb_raise(rb_eRangeError, "stride must be a positive integer");

@@ -294,6 +294,7 @@ gsl_matrix_view* gsl_matrix_view_alloc(void)
   gsl_matrix_view *mv = NULL;
   mv = ALLOC(gsl_matrix_view);
   if (mv == NULL) rb_raise(rb_eRuntimeError, "malloc failed");
+  mv->matrix.block = NULL;
   return mv;
 }
 

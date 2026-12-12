@@ -121,6 +121,7 @@ static double rb_gsl_monte_function_f(double *x, size_t dim, void *p)
   vtmp.data = x;
   vtmp.size = dim;
   vtmp.stride = 1;
+  vtmp.block = NULL;
   /* Use tmp type since vtmp is stack-allocated and must not be freed */
   vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, &vtmp);
   ary = (VALUE) p;

@@ -571,6 +571,7 @@ static VALUE rb_gsl_narray_histogram(int argc, VALUE *argv, VALUE obj)
   v.vector.data = ptr;
   v.vector.size = size;
   v.vector.size = stride;
+  v.vector.block = NULL;
   switch (argc) {
   case 1:
     if (rb_obj_is_kind_of(argv[0], rb_cRange))
