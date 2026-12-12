@@ -133,12 +133,12 @@ VALUE rb_gsl_ntuple_data(VALUE obj)
 
 /***** select_fn *****/
 
-static gsl_ntuple_select_fn* gsl_ntuple_select_fn_alloc();
+static gsl_ntuple_select_fn* gsl_ntuple_select_fn_alloc(void);
 static void gsl_ntuple_select_fn_free(gsl_ntuple_select_fn *ptr);
 int rb_gsl_ntuple_select_fn_f(void *data, void *p);
 static void gsl_ntuple_select_fn_mark(gsl_ntuple_select_fn *ptr);
 
-static gsl_ntuple_select_fn* gsl_ntuple_select_fn_alloc()
+static gsl_ntuple_select_fn* gsl_ntuple_select_fn_alloc(void)
 {
   gsl_ntuple_select_fn *ptr = NULL;
   ptr = ALLOC(gsl_ntuple_select_fn);
@@ -263,12 +263,12 @@ static VALUE rb_gsl_ntuple_select_fn_new(int argc, VALUE *argv, VALUE klass)
 }
 
 /***** value_fn *****/
-static gsl_ntuple_value_fn* gsl_ntuple_value_fn_alloc();
+static gsl_ntuple_value_fn* gsl_ntuple_value_fn_alloc(void);
 static void gsl_ntuple_value_fn_free(gsl_ntuple_value_fn *ptr);
 static double rb_gsl_ntuple_value_fn_f(void *data, void *p);
 static void gsl_ntuple_value_fn_mark(gsl_ntuple_value_fn *ptr);
 
-static gsl_ntuple_value_fn* gsl_ntuple_value_fn_alloc()
+static gsl_ntuple_value_fn* gsl_ntuple_value_fn_alloc(void)
 {
   gsl_ntuple_value_fn *ptr = NULL;
   ptr = ALLOC(gsl_ntuple_value_fn);

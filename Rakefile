@@ -19,7 +19,7 @@ Rake::TestTask.new do |t|
   t.test_files = FileList[*file_list]
 end
 
-spec = eval(IO.read('gsl.gemspec'))
+spec = eval(IO.read('ruby-gsl-reborn.gemspec'))
 Gem::PackageTask.new(spec).define
 Rake::ExtensionTask.new(:gsl_native, spec)
 

@@ -1,119 +1,154 @@
-# Ruby/GSL, a Ruby interface to GSL (GNU Scientific library)
+# ruby-gsl-reborn
+
+## Why ruby-gsl-reborn?
+
+**Upstream status.** The official `gsl` gem has not had a RubyGems release since April 2017 (`2.1.0.3`, about 632,000 downloads). [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) has not been pushed to since June 2024. Applications and gems on Ruby 3.3 and 3.4 have been stuck on that unmaintained release.
+
+**Drop-in compatibility.** This fork keeps `require "gsl"` and the `GSL` module unchanged. Existing codebases and gems upgrade with one Gemfile line:
+
+```ruby
+gem "ruby-gsl-reborn"
+```
+
+**What you get.** Calls stay in-process, at GSL's C speed: linear algebra, SVD, statistics, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
 
 Permission is granted to copy, distribute and/or modify this document under
 the terms of the GNU Free Documentation License.
 
-## Description
+`ruby-gsl-reborn` is a maintained drop-in fork of [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl).
+It is a Ruby interface to the [GNU Scientific Library](https://www.gnu.org/software/gsl/)
+(GSL), for numerical computing with [Ruby](https://www.ruby-lang.org/).
 
-Ruby/GSL is a Ruby interface to the [GNU Scientific Library](https://gnu.org/software/gsl/)
-(GSL), for numerical computing with [Ruby](http://www.ruby-lang.org/).
-
-Ruby/GSL is compatible with GSL versions upto 2.1.
-
-## Usage with GSL 2.1
-
-As of this release, GSL 2.1 has not made it's way into the Debian stable repositories. Hence, after compiling GSL 2.1 from source, you will need to set the installation location in your `LD_LIBRARY_PATH` variable. After following standard GSL 2.1 installation procedures, you should do:
-  export LD_LIBRARY_PATH=/usr/local/lib
-
-The need to do this should not arise if GSL has been installed from `apt-get`.
+The fork includes the TypedData API migration and builds on Ruby 3.4.
+The require path, library layout, and module name are unchanged from rb-gsl:
+install this gem, then `require "gsl"` and use `GSL` exactly as before.
 
 ## Installation
 
-Ruby/GSL may be installed as a Ruby Gem by simply running
+The GSL library must be installed before this gem can compile its C extension.
 
-  gem install gsl
+Debian/Ubuntu:
 
-Note that the GSL libraries must already be installed before Ruby/GSL
-can be installed:
+```sh
+sudo apt-get install libgsl-dev
+```
 
-Debian/Ubuntu: +libgsl0-dev+
-Fedora/SuSE:   +gsl-devel+
-Gentoo:        +sci-libs/gsl+
-OS X:          <tt>brew install gsl</tt>
+Fedora/SUSE: `gsl-devel`
 
-It is recommended to install the [GNU plotutils](https://gnu.org/software/plotutils/plotutils.html)
-package. Some of the example scripts in the +examples/+ directory use the
-+graph+ utility included in the package to plot the results. Windows cygwin
-binaries of <tt>GNU plotutils</tt> and related packages are available
+Gentoo: `sci-libs/gsl`
+
+macOS:
+
+```sh
+brew install gsl
+```
+
+If you built GSL from source, make sure the linker can see it, for example
+`export LD_LIBRARY_PATH=/usr/local/lib`.
+
+Add the gem to your Gemfile:
+
+```ruby
+gem "ruby-gsl-reborn"
+```
+
+Or install it directly:
+
+```sh
+gem install ruby-gsl-reborn
+```
+
+Then use the original API:
+
+```ruby
+require "gsl"
+
+puts GSL::VERSION          # GNU Scientific Library version
+puts GSL::RUBY_GSL_VERSION # gem version
+```
+
+`require "gsl"`, `lib/gsl.rb`, and the `GSL` module are the same as in SciRuby/rb-gsl.
+Only the gem name changes.
+
+It is recommended to install the [GNU plotutils](https://www.gnu.org/software/plotutils/plotutils.html)
+package. Some of the example scripts in the `examples/` directory use the
+`graph` utility included in the package to plot the results. Windows Cygwin
+binaries of GNU plotutils and related packages are available
 [here](http://gnuwin32.sourceforge.net/packages/plotutils.htm).
 
 ## NMatrix and NArray usage
 
-Ruby/GSL works with [NMatrix](https://github.com/SciRuby/nmatrix) and [NArray](https://github.com/masa16/narray) for a variety of methods. See the docs for a detailed list.
+Ruby/GSL works with [NMatrix](https://github.com/SciRuby/nmatrix) and [NArray](https://github.com/masa16/narray) for a variety of methods.
 
-### Basic Installation
+### Basic installation
 
-In order to use rb-gsl with NMatrix you must first set the `NMATRIX` environment variable and then install rb-gsl:
-  gem install nmatrix
-  export NMATRIX=1
-  gem install rb-gsl
+To compile with NMatrix, install NMatrix first and set `NMATRIX` before installing this gem:
 
-This will compile rb-gsl with NMatrix specific functions.
+```sh
+gem install nmatrix
+export NMATRIX=1
+gem install ruby-gsl-reborn
+```
 
-For using rb-gsl with NArray:
-  gem install narray
-  export NARRAY=1
-  gem install rb-gsl
+To compile with NArray:
 
-Note that setting both `NMATRIX` and `NARRAY` variables will lead to undefined behaviour. Only one can be used at a time.
+```sh
+gem install narray
+export NARRAY=1
+gem install ruby-gsl-reborn
+```
+
+Setting both `NMATRIX` and `NARRAY` leads to undefined behaviour. Only one can be used at a time.
 
 ### NMatrix basic usage
 
-Convert an NMatrix 1D vector to GSL::Vector:
-``` ruby
-require 'gsl'
+Convert an NMatrix 1D vector to `GSL::Vector`:
 
-nm = NMatrix.new([5], [1,2,3,4,5], dtype: :float64)
+```ruby
+require "gsl"
+
+nm = NMatrix.new([5], [1, 2, 3, 4, 5], dtype: :float64)
 #=> [1.0, 2.0, 3.0, 4.0, 5.0]
 nm.to_gslv
 # => GSL::Vector
 # [ 1.000e+00 2.000e+00 3.000e+00 4.000e+00 5.000e+00 ]
 ```
 
-Convert an integer 2D NMatrix to GSL::Matrix::Int:
-``` ruby
+Convert an integer 2D NMatrix to `GSL::Matrix::Int`:
 
-require 'gsl'
-nm = NMatrix.new([3,3], [2]*9, dtype: :int32)
-#=> 
-#[
-#  [2, 2, 2]   [2, 2, 2]   [2, 2, 2] ]
+```ruby
+require "gsl"
+
+nm = NMatrix.new([3, 3], [2] * 9, dtype: :int32)
 nm.to_gslm
 #=> GSL::Matrix::Int
-#[ 2 2 2 
-#  2 2 2 
-#  2 2 2 ]
 ```
 
-Convert GSL::Vector to 1D NMatrix:
-``` ruby
-g = GSL::Vector.alloc(1,2,3,4)
-# => GSL::Vector
-# [ 1.000e+00 2.000e+00 3.000e+00 4.000e+00 ]
+Convert `GSL::Vector` to a 1D NMatrix:
+
+```ruby
+g = GSL::Vector.alloc(1, 2, 3, 4)
 g.to_nm
 # => [1.0, 2.0, 3.0, 4.0]
 ```
 
-`to_nm` can be used on all sorts of `GSL::Vector` and `GSL::Matrix` objects to convert them to NMatrix.
+`to_nm` can be used on `GSL::Vector` and `GSL::Matrix` objects to convert them to NMatrix.
 
-For a detailed list of methods that are compatible with NMatrix, see 'nmatrix' in the [docs](https://sciruby.github.com/rb-gsl).
+Upstream notes on NMatrix-compatible methods are in the [SciRuby/rb-gsl docs](https://sciruby.github.com/rb-gsl).
 
 ## Reference
 
-The [Ruby/GSL reference manual](link:rdoc/ref_rdoc.html) follows and borrows
-large parts of the GSL reference manual.
-
+The Ruby/GSL reference manual follows and borrows large parts of the GSL reference manual.
+See the files under `rdoc/`.
 
 ## Examples
 
-See scripts in +examples/+ and +test/+ directories.
+See scripts in the `examples/` and `test/` directories.
 
+## Related projects
 
-## Related Projects
-
-* [ruby-gsl](http://ruby-gsl.sourceforge.net/): Another Ruby binding,
-  developed by Arno Erpenbeck.
-
+* [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl): the project this fork continues.
+* [ruby-gsl](http://ruby-gsl.sourceforge.net/): an earlier Ruby binding by Arno Erpenbeck.
 
 ## Licence
 
@@ -122,32 +157,36 @@ under the terms of the GNU General Public License.
 This library is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY.
 
+## Bug reports
 
-## Bug Reports
+Report bugs on the [issue tracker](https://github.com/cardmagic/ruby-gsl-reborn/issues).
 
-Any bug reports are welcome. If you encounter bugs in Ruby/GSL, please
-report them on GitHub(https://github.com/SciRuby/rb-gsl/issues).
+## Testing and contributing
 
-## Testing and Contributing
+```sh
+git clone https://github.com/cardmagic/ruby-gsl-reborn.git
+cd ruby-gsl-reborn
+bundle install
+bundle exec rake compile
+bundle exec rake test
+```
 
-If you wish to make contributions, run the following commands to clone and test the gem on your local machine:
-  git clone https://github.com/SciRuby/rb-gsl.git
-  cd rb-gsl
-  bash test.sh
-
-This will run tests with and without NMatrix/NArray.
+`bash test.sh` also runs the suite with and without NMatrix and NArray.
 
 ## Links
 
-Documentation: https://sciruby.github.com/rb-gsl
-Source code:   https://github.com/SciRuby/rb-gsl
-RubyGem:       https://rubygems.org/gems/rb-gsl
-Bug tracker:   https://github.com/SciRuby/rb-gsl/issues
-Travis CI:     https://travis-ci.org/SciRuby/rb-gsl
-
+* Source code: https://github.com/cardmagic/ruby-gsl-reborn
+* Bug tracker: https://github.com/cardmagic/ruby-gsl-reborn/issues
+* Changelog: https://github.com/cardmagic/ruby-gsl-reborn/blob/main/CHANGELOG.md
+* RubyGems: https://rubygems.org/gems/ruby-gsl-reborn
+* Upstream: https://github.com/SciRuby/rb-gsl
 
 ## Authors
 
-* Yoshiki Tsunesada <y-tsunesada at mm dot em-net dot ne dot jp> (July, 2004)
-* David MacMahon <davidm@astro.berkeley.edu> (November, 2010)
-* Jens Wille <mailto:jens.wille@gmail.com> (November, 2013)
+`ruby-gsl-reborn` is a maintained fork of SciRuby/rb-gsl. Original authors:
+
+* Yoshiki Tsunesada
+* David MacMahon
+* Jens Wille
+
+Further contributors are listed in `AUTHORS` and `THANKS`.

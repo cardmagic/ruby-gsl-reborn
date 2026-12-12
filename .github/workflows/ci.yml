@@ -13,10 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        ruby: ['2.7', '3.0', '3.1', '3.2', '3.3']
+        ruby: ['3.2', '3.3', '3.4']
         include:
           - os: macos-latest
-            ruby: '3.3'
+            ruby: '3.4'
 
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3'
+          ruby-version: '3.4'
           bundler-cache: true
 
       - name: Compile C extension
@@ -70,3 +70,26 @@ jobs:
         with:
           name: coverage-report
           path: coverage/
+
+  gem-build:
+    name: Gem build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      - name: Build gem
+        run: gem build ruby-gsl-reborn.gemspec
+
+      - name: Reject packaged build artifacts
+        run: |
+          set -euo pipefail
+          gem specification ruby-gsl-reborn-*.gem files > gem-files.txt
+          if grep -E '(^|/)[^[:space:]]+\.dSYM/|coverage/|\.gcda$|\.gcno$|\.gcov$|\.o$|\.so$|\.bundle$|\.gem$' gem-files.txt; then
+            echo "Packaged gem contains build artifacts or junk" >&2
+            exit 1
+          fi

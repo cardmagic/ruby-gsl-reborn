@@ -13,9 +13,12 @@ class ConstTest < GSL::TestCase
   def test_light_year
     ly = GSL::CONST::CGSM::LIGHT_YEAR
     c  = GSL::CONST::CGSM::SPEED_OF_LIGHT
-    y  = 365.2425 * GSL::CONST::CGSM::DAY
-
-    assert_rel ly, c * y, 1e-6, 'light year (cgs)'
+    day = GSL::CONST::CGSM::DAY
+    # Older GSL used the tropical year (365.2425 days). GSL 2.8+ uses the
+    # Julian year (365.25 days). Either definition is a light-year.
+    candidates = [365.2425, 365.25].map { |days| c * days * day }
+    assert candidates.any? { |expected| (ly - expected).abs <= 1e-6 * expected.abs },
+      'light year (cgs) (%g observed)' % ly
   end
 
   def test_kilo

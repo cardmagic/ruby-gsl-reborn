@@ -43,7 +43,7 @@ enum {
 
 static const gsl_multimin_fdfminimizer_type* get_fdfminimizer_type(VALUE t);
 static const gsl_multimin_fminimizer_type* get_fminimizer_type(VALUE t);
-static void define_const();
+static void define_const(VALUE klass1, VALUE klass2);
 
 void gsl_multimin_function_free(gsl_multimin_function *f);
 static double rb_gsl_multimin_function_f(const gsl_vector *x, void *p);

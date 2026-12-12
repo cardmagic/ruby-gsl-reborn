@@ -1,0 +1,62 @@
+# Publishes ruby-gsl-reborn to RubyGems.org with Trusted Publishing.
+# On rubygems.org, add a Trusted Publisher for cardmagic/ruby-gsl-reborn and
+# workflow file .github/workflows/release.yml. Leave the GitHub environment
+# empty unless an environment is added to this job.
+# A v* tag push and a GitHub Release for that same tag both start this
+# workflow. The second run skips the push when the version is already live.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+
+concurrency:
+  group: rubygems-ruby-gsl-reborn-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GSL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgsl-dev
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Check whether this version is already published
+        id: rubygems
+        run: |
+          set -euo pipefail
+          version="$(ruby -r./lib/gsl/version -e 'print GSL::RUBY_GSL_VERSION')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          url="https://rubygems.org/api/v2/rubygems/ruby-gsl-reborn/versions/${version}.json"
+          code="$(curl -sS -o /tmp/rubygem-version.json -w '%{http_code}' "$url")"
+          if [ "$code" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "ruby-gsl-reborn ${version} is already on RubyGems; skipping publish."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "ruby-gsl-reborn ${version} is not on RubyGems (HTTP ${code}); publishing."
+          fi
+
+      - name: Publish to RubyGems
+        if: steps.rubygems.outputs.exists != 'true'
+        uses: rubygems/release-gem@v1
+        with:
+          owner: "1138"

@@ -904,7 +904,7 @@ static VALUE rb_gsl_histogram_pdf_range(VALUE obj)
   gsl_histogram_pdf *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_histogram_pdf, &gsl_histogram_pdf_data_type, h);
-  v = gsl_vector_view_alloc(h->n);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->range;
   v->vector.size = h->n + 1;
   v->vector.stride = 1;
@@ -916,7 +916,7 @@ static VALUE rb_gsl_histogram_pdf_sum(VALUE obj)
   gsl_histogram_pdf *h = NULL;
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_histogram_pdf, &gsl_histogram_pdf_data_type, h);
-  v = gsl_vector_view_alloc(h->n);
+  v = gsl_vector_view_alloc();
   v->vector.data = h->sum;
   v->vector.size = h->n + 1;
   v->vector.stride = 1;

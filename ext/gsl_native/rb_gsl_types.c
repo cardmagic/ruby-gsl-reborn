@@ -117,6 +117,20 @@ const rb_data_type_t gsl_vector_complex_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
+/* Heap-allocated gsl_vector_complex_view. The vector is the first field, so
+ * vector methods accept it via parent, but GC must free only the view struct.
+ */
+const rb_data_type_t gsl_vector_complex_view_data_type = {
+    .wrap_struct_name = "GSL::Vector::Complex::View",
+    .function = {
+        .dmark = NULL,
+        .dfree = RUBY_DEFAULT_FREE,
+        .dsize = NULL,
+    },
+    .parent = &gsl_vector_complex_data_type,
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 /* ============================================================
  * Matrix Types
  * ============================================================ */
@@ -172,6 +186,18 @@ const rb_data_type_t gsl_matrix_complex_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
+/* Heap-allocated gsl_matrix_complex_view. See gsl_vector_complex_view_data_type. */
+const rb_data_type_t gsl_matrix_complex_view_data_type = {
+    .wrap_struct_name = "GSL::Matrix::Complex::View",
+    .function = {
+        .dmark = NULL,
+        .dfree = RUBY_DEFAULT_FREE,
+        .dsize = NULL,
+    },
+    .parent = &gsl_matrix_complex_data_type,
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 /* ============================================================
  * Block Types
  * ============================================================ */
@@ -193,6 +219,29 @@ const rb_data_type_t gsl_block_complex_data_type = {
         .dfree = (void (*)(void *))gsl_block_complex_free,
         .dsize = NULL,
     },
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+/* Borrowed blocks owned by a vector or matrix. Methods type-check the parent. */
+const rb_data_type_t gsl_block_borrowed_data_type = {
+    .wrap_struct_name = "GSL::Block::Borrowed",
+    .function = {
+        .dmark = NULL,
+        .dfree = NULL,
+        .dsize = NULL,
+    },
+    .parent = &gsl_block_data_type,
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+const rb_data_type_t gsl_block_complex_borrowed_data_type = {
+    .wrap_struct_name = "GSL::Block::Complex::Borrowed",
+    .function = {
+        .dmark = NULL,
+        .dfree = NULL,
+        .dsize = NULL,
+    },
+    .parent = &gsl_block_complex_data_type,
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
@@ -251,6 +300,18 @@ const rb_data_type_t gsl_complex_data_type = {
         .dfree = RUBY_DEFAULT_FREE,
         .dsize = NULL,
     },
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+/* Pointer into another object's buffer. Complex methods still apply. */
+const rb_data_type_t gsl_complex_borrowed_data_type = {
+    .wrap_struct_name = "GSL::Complex::Borrowed",
+    .function = {
+        .dmark = NULL,
+        .dfree = NULL,
+        .dsize = NULL,
+    },
+    .parent = &gsl_complex_data_type,
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
@@ -902,13 +963,27 @@ const rb_data_type_t gsl_odeiv_evolve_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
+void gsl_odeiv_system_mark(void *sys);
+
 const rb_data_type_t gsl_odeiv_system_data_type = {
     .wrap_struct_name = "GSL::Odeiv::System",
     .function = {
-        .dmark = NULL,
-        .dfree = NULL,  /* Not owned by Ruby - owned by solver */
+        .dmark = gsl_odeiv_system_mark,
+        .dfree = RUBY_DEFAULT_FREE,
         .dsize = NULL,
     },
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+/* Solver-owned pointer to a system. Mark the Ruby callback array, do not free. */
+const rb_data_type_t gsl_odeiv_system_borrowed_data_type = {
+    .wrap_struct_name = "GSL::Odeiv::System::Borrowed",
+    .function = {
+        .dmark = gsl_odeiv_system_mark,
+        .dfree = NULL,
+        .dsize = NULL,
+    },
+    .parent = &gsl_odeiv_system_data_type,
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 

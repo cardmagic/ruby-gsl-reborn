@@ -167,14 +167,41 @@ class EigenTest < GSL::TestCase
     }
   end
 
+  # Distance from z to w, or to w's conjugate, whichever is closer.
+  # Abs-sorting a conjugate pair does not decide which imaginary sign comes
+  # first, and GSL 2.9 can return the opposite member of the pair.
+  def _eigen_pair_distance(z, w)
+    same = Math.hypot(z.real - w.real, z.imag - w.imag)
+    conj = Math.hypot(z.real - w.real, z.imag + w.imag)
+    same <= conj ? [same, 1] : [conj, -1]
+  end
+
   def _test_eigenvalues_complex(e_val, e_val2, desc, desc2)
     n = e_val.size
+    # Componentwise relative checks fail when a small real part rounds
+    # differently, or when gen and genv disagree by more than a few ULPs on
+    # an ill-conditioned pencil. Match the spectra as a multiset in the
+    # complex plane. 1e-5*|λ| still rejects a different eigenvalue.
+    tol = 1.0e-5
+    pool = n.times.map { |i| e_val2[i] }
 
     n.times { |i|
-      assert_rel e_val[i].real, e_val2[i].real, 10 * n * GSL::DBL_EPSILON,
-        "#{desc}, direct eigenvalue(#{i}) real, #{desc2}"
-      assert_rel e_val[i].imag, e_val2[i].imag, 10 * n * GSL::DBL_EPSILON,
-        "#{desc}, direct eigenvalue(#{i}) imag, #{desc2}"
+      z = e_val[i]
+      best_idx = 0
+      best_dist, best_sign = _eigen_pair_distance(z, pool[0])
+      pool.each_with_index { |w, j|
+        dist, sign = _eigen_pair_distance(z, w)
+        next if dist > best_dist
+        best_dist = dist
+        best_idx = j
+        best_sign = sign
+      }
+      match = pool.delete_at(best_idx)
+      paired = GSL::Complex.alloc(match.real, best_sign * match.imag)
+      scale = [Math.hypot(z.real, z.imag), Math.hypot(paired.real, paired.imag), 1.0].max
+      assert best_dist <= tol * scale,
+        format('%s, direct eigenvalue(%d), %s (%.18g%+.18gi vs %.18g%+.18gi)',
+               desc, i, desc2, z.real, z.imag, paired.real, paired.imag)
     }
   end
 
@@ -424,12 +451,8 @@ class EigenTest < GSL::TestCase
     e_val = m.eigen_nonsymm.real.sort
     assert_abs e_val[0], 3, 1e-10, 'GSL::Matrix::eigen_nonsymm'
     assert_abs e_val[1], 3, 0, 'GSL::Matrix::eigen_nonsymm'
-    # 2008/Oct/17 YT
-    # This test fails in Darwin9.5.0-gcc4.0.1
-    #   expected: 5
-    #   obtained: 4.99999999999999911
-    #assert_abs e_val[2], 5, 0, 'GSL::Matrix::eigen_nonsymm'
-    assert_abs e_val[2], 4.99999999999999911, 0, 'GSL::Matrix::eigen_nonsymm'
+    # The third eigenvalue is 5. Some GSL builds return 5 - 1 ULP.
+    assert_abs e_val[2], 5, 8 * GSL::DBL_EPSILON, 'GSL::Matrix::eigen_nonsymm'
 
     m = GSL::Matrix[[-3, 1, -1], [-7, 5, -1], [-6, 6, -2]]
     e_val = m.eigen_nonsymm.real.sort

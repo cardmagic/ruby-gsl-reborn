@@ -8,6 +8,7 @@ mkmf.log
 *.so
 *.bundle
 *.dSYM
+*.dSYM/
 *.o
 .claude/
 extconf.h

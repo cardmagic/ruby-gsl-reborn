@@ -188,17 +188,29 @@ static VALUE rb_gsl_spline2d_eval(VALUE self, VALUE xx, VALUE yy)
 static VALUE rb_gsl_spline2d_info(VALUE self)
 {
   rb_gsl_spline2d *p = NULL;
-  char buf[256];
+  char buf[512];
+  size_t n = 0;
+  int wrote;
   TypedData_Get_Struct(self, rb_gsl_spline2d, &rb_gsl_spline2d_data_type, p);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
-  sprintf(buf, "%sType:       %s\n", buf, gsl_interp2d_name(&p->s->interp_object));
-  sprintf(buf, "%sxmin:       %f\n", buf, p->s->interp_object.xmin);
-  sprintf(buf, "%sxmax:       %f\n", buf, p->s->interp_object.xmax);
-  sprintf(buf, "%symin:       %f\n", buf, p->s->interp_object.ymin);
-  sprintf(buf, "%symax:       %f\n", buf, p->s->interp_object.ymax);
-  sprintf(buf, "%sxSize:       %d\n", buf, (int) p->s->interp_object.xsize);
-  sprintf(buf, "%sySize:       %d\n", buf, (int) p->s->interp_object.ysize);
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Type:       %s\n", gsl_interp2d_name(&p->s->interp_object));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xmin:       %f\n", p->s->interp_object.xmin);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xmax:       %f\n", p->s->interp_object.xmax);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ymin:       %f\n", p->s->interp_object.ymin);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ymax:       %f\n", p->s->interp_object.ymax);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xSize:       %d\n", (int) p->s->interp_object.xsize);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ySize:       %d\n", (int) p->s->interp_object.ysize);
+  if (wrote > 0) n += (size_t) wrote;
+  (void) n;
   return rb_str_new2(buf);
 }
 

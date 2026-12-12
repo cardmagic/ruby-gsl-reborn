@@ -1858,7 +1858,7 @@ static VALUE FUNCTION(rb_gsl_vector,block)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
-  return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, v->block);
+  return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_BORROWED_DATA_TYPE, v->block);
 }
 
 /*****/

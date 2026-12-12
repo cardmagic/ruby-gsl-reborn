@@ -88,13 +88,13 @@ typedef struct ___siman_Efunc {
   VALUE proc;
 } siman_Efunc;
 
-static siman_Efunc* siman_Efunc_alloc();
+static siman_Efunc* siman_Efunc_alloc(void);
 static void siman_Efunc_free(siman_Efunc *se);
 static double rb_gsl_siman_Efunc_t(void *xp);
 static VALUE rb_gsl_siman_Efunc_set(int argc, VALUE *argv, VALUE obj);
 static void siman_Efunc_mark(siman_Efunc *se);
 
-static siman_Efunc* siman_Efunc_alloc()
+static siman_Efunc* siman_Efunc_alloc(void)
 {
   siman_Efunc *se = NULL;
   se = ALLOC(siman_Efunc);
@@ -203,13 +203,13 @@ typedef struct ___siman_print {
   VALUE proc;
 } siman_print;
 
-static siman_print* siman_print_alloc();
+static siman_print* siman_print_alloc(void);
 static void siman_print_free(siman_print *se);
 static void rb_gsl_siman_print_t(void *xp);
 static VALUE rb_gsl_siman_print_set(int argc, VALUE *argv, VALUE obj);
 static void siman_print_mark(siman_print *se);
 
-static siman_print* siman_print_alloc()
+static siman_print* siman_print_alloc(void)
 {
   siman_print *se = NULL;
   se = ALLOC(siman_print);
@@ -281,13 +281,13 @@ typedef struct ___siman_step {
   VALUE proc;
 } siman_step;
 
-static siman_step* siman_step_alloc();
+static siman_step* siman_step_alloc(void);
 static void siman_step_free(siman_step *se);
 static void rb_gsl_siman_step_t(const gsl_rng *r, void *xp, double step_size);
 static VALUE rb_gsl_siman_step_set(int argc, VALUE *argv, VALUE obj);
 static void siman_step_mark(siman_step *se);
 
-static siman_step* siman_step_alloc()
+static siman_step* siman_step_alloc(void)
 {
   siman_step *se = NULL;
   se = ALLOC(siman_step);
@@ -360,13 +360,13 @@ typedef struct ___siman_metric {
   VALUE proc;
 } siman_metric;
 
-static siman_metric* siman_metric_alloc();
+static siman_metric* siman_metric_alloc(void);
 static void siman_metric_free(siman_metric *se);
 static double rb_gsl_siman_metric_t(void *xp, void *yp);
 static VALUE rb_gsl_siman_metric_set(int argc, VALUE *argv, VALUE obj);
 static void siman_metric_mark(siman_metric *se);
 
-static siman_metric* siman_metric_alloc()
+static siman_metric* siman_metric_alloc(void)
 {
   siman_metric *se = NULL;
   se = ALLOC(siman_metric);
@@ -436,10 +436,10 @@ static VALUE rb_gsl_siman_metric_set(int argc, VALUE *argv, VALUE obj)
 }
 
 /***** siman_params_t *****/
-static gsl_siman_params_t* gsl_siman_params_alloc();
+static gsl_siman_params_t* gsl_siman_params_alloc(void);
 static void gsl_siman_params_free(gsl_siman_params_t *params);
 
-static gsl_siman_params_t* gsl_siman_params_alloc()
+static gsl_siman_params_t* gsl_siman_params_alloc(void)
 {
   gsl_siman_params_t *params = NULL;
   params = ALLOC(gsl_siman_params_t);

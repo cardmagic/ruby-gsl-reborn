@@ -169,6 +169,9 @@ unless arg_config('--disable-tamu-anova')
 end
 
 have_struct_member('gsl_multifit_fdfsolver', 'J', 'gsl/gsl_multifit_nlin.h')
+have_func('gsl_matrix_complex_conjugate', 'gsl/gsl_matrix_complex_double.h')
+have_func('gsl_bspline_ncontrol', 'gsl/gsl_bspline.h')
+
 have_func('gsl_sf_mathieu_a_e',  'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_b_e',  'gsl/gsl_sf_mathieu.h');
 have_func('gsl_sf_mathieu_ce_e', 'gsl/gsl_sf_mathieu.h');

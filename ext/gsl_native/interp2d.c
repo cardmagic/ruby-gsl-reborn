@@ -246,17 +246,29 @@ const gsl_interp2d_type* get_interp2d_type(VALUE t)
 static VALUE rb_gsl_interp2d_info(VALUE self)
 {
   rb_gsl_interp2d *p;
-  char buf[256];
+  char buf[512];
+  size_t n = 0;
+  int wrote;
   TypedData_Get_Struct(self, rb_gsl_interp2d, &rb_gsl_interp2d_data_type, p);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
-  sprintf(buf, "%sType:       %s\n", buf, gsl_interp2d_name(p->p));
-  sprintf(buf, "%sxmin:       %f\n", buf, p->p->xmin);
-  sprintf(buf, "%sxmax:       %f\n", buf, p->p->xmax);
-  sprintf(buf, "%symin:       %f\n", buf, p->p->ymin);
-  sprintf(buf, "%symax:       %f\n", buf, p->p->ymax);
-  sprintf(buf, "%sxsize:       %d\n", buf, (int) p->p->xsize);
-  sprintf(buf, "%sysize:       %d\n", buf, (int) p->p->ysize);
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Type:       %s\n", gsl_interp2d_name(p->p));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xmin:       %f\n", p->p->xmin);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xmax:       %f\n", p->p->xmax);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ymin:       %f\n", p->p->ymin);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ymax:       %f\n", p->p->ymax);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "xsize:       %d\n", (int) p->p->xsize);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "ysize:       %d\n", (int) p->p->ysize);
+  if (wrote > 0) n += (size_t) wrote;
+  (void) n;
 
   return rb_str_new2(buf);
 }

@@ -2081,18 +2081,26 @@ static VALUE FUNCTION(rb_gsl_matrix,block)(VALUE obj)
 {
   GSL_TYPE(gsl_matrix) *m;
   Data_Get_Mat(obj, m);
-  return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_DATA_TYPE, m->block);
+  return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_BORROWED_DATA_TYPE, m->block);
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,info)(VALUE obj)
 {
   GSL_TYPE(gsl_matrix) *m;
   char buf[256];
+  size_t n = 0;
+  int wrote;
   Data_Get_Mat(obj, m);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
-  sprintf(buf, "%sDimension:  %dx%d\n", buf, (int) m->size1, (int) m->size2);
-  sprintf(buf, "%sSize:       %d\n", buf, (int) (m->size1*m->size2));
+  /* sprintf into the same buffer is undefined and drops earlier lines. */
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Dimension:  %dx%d\n", (int) m->size1, (int) m->size2);
+  if (wrote > 0) n += (size_t) wrote;
+  wrote = snprintf(buf + n, sizeof(buf) - n, "Size:       %d\n", (int) (m->size1 * m->size2));
+  if (wrote > 0) n += (size_t) wrote;
+  (void) n;
   return rb_str_new2(buf);
 }
 

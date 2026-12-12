@@ -101,6 +101,9 @@
 #ifdef BLOCK_DATA_TYPE
 #undef BLOCK_DATA_TYPE
 #endif
+#ifdef BLOCK_BORROWED_DATA_TYPE
+#undef BLOCK_BORROWED_DATA_TYPE
+#endif
 
 #ifdef RUBY_3
 #undef memcpy

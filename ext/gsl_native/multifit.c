@@ -291,7 +291,7 @@ static VALUE rb_gsl_multifit_fdfsolver_position(VALUE obj)
   gsl_vector *x = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
   x = gsl_multifit_fdfsolver_position(solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, x);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_print_state(VALUE obj, VALUE i)
@@ -444,21 +444,21 @@ static VALUE rb_gsl_multifit_fdfsolver_x(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, solver->x);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->x);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_dx(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, solver->dx);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->dx);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_f(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, solver->f);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->f);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_J(VALUE obj)
@@ -466,11 +466,11 @@ static VALUE rb_gsl_multifit_fdfsolver_J(VALUE obj)
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
 #ifdef HAVE_GSL_MULTIFIT_FDFSOLVER_J
-  return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_view_data_type, solver->J);
+  return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_tmp_data_type, solver->J);
 #else
   gsl_matrix *J = gsl_matrix_alloc(solver->f->size, solver->x->size);
   gsl_multifit_fdfsolver_jac(solver, J);
-  return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_view_data_type, J);
+  return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, J);
 #endif
 }
 
@@ -679,8 +679,8 @@ static int gsl_multifit_function_fdf_f(const gsl_vector *x, void *params,
   ary = (VALUE) params;
   vt_y_sigma = rb_ary_entry(ary, 3);
   proc = rb_ary_entry(ary, 0);
-  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, (gsl_vector *) x);
-  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, f);
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, f);
   switch (RARRAY_LEN(vt_y_sigma)) {
   case 2:
     vt = rb_ary_entry(vt_y_sigma, 0);
@@ -707,8 +707,8 @@ static int gsl_multifit_function_fdf_df(const gsl_vector *x, void *params,
   ary = (VALUE) params;
   vt_y_sigma = rb_ary_entry(ary, 3);
   proc = rb_ary_entry(ary, 1);
-  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, (gsl_vector *) x);
-  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, J);
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_tmp_data_type, J);
   switch (RARRAY_LEN(vt_y_sigma)) {
   case 2:
     vt = rb_ary_entry(vt_y_sigma, 0);
@@ -738,9 +738,9 @@ static int gsl_multifit_function_fdf_fdf(const gsl_vector *x, void *params,
   proc_f = rb_ary_entry(ary, 0);
   proc_df = rb_ary_entry(ary, 1);
   proc_fdf = rb_ary_entry(ary, 2);
-  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, (gsl_vector *) x);
-  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, f);
-  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, J);
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, f);
+  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_tmp_data_type, J);
   switch (RARRAY_LEN(vt_y_sigma)) {
   case 2:
     vt = rb_ary_entry(vt_y_sigma, 0);

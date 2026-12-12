@@ -32,8 +32,8 @@ int rb_gsl_comparison_complex(const void *aa, const void *bb)
   a = (gsl_complex *) aa;
   b = (gsl_complex *) bb;
   return FIX2INT(rb_funcall(rb_block_proc(), RBGSL_ID_call, 2,
-                            TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_data_type, a),
-                            TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_data_type, b)));
+                            TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_borrowed_data_type, a),
+                            TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_borrowed_data_type, b)));
 }
 
 static VALUE rb_gsl_heapsort_vector(VALUE obj)

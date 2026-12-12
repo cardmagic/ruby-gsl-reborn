@@ -62,7 +62,7 @@ typedef struct __rb_gsl_plot {
 
 } gsl_graph;
 
-gsl_graph* gsl_graph_new();
+gsl_graph* gsl_graph_new(void);
 void gsl_graph_free(gsl_graph *g);
 
 #endif
