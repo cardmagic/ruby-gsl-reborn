@@ -708,15 +708,15 @@ static VALUE rb_gsl_ran_poisson(int argc, VALUE *argv, VALUE obj)
      Half of INT_MAX leaves tens of thousands of standard deviations.
      The mean is converted once and passed on as a Float, so a to_f that
      answers differently on a second call cannot get past the check. */
-  if (argc > mu_index && argc <= 3) {
-    mu = NUM2DBL(argv[mu_index]);
-    if (!(mu <= INT_MAX / 2))
-      rb_raise(rb_eRangeError, "mean must be a number no larger than %d", INT_MAX / 2);
-    MEMCPY(args, argv, VALUE, argc);
-    args[mu_index] = rb_float_new(mu);
-    argv = args;
-  }
-  return rb_gsl_ran_eval1_uint(argc, argv, obj, gsl_ran_poisson);
+  if (argc <= mu_index || argc > 3)
+    return rb_gsl_ran_eval1_uint(argc, argv, obj, gsl_ran_poisson);
+
+  mu = NUM2DBL(argv[mu_index]);
+  if (!(mu <= INT_MAX / 2))
+    rb_raise(rb_eRangeError, "mean must be a number no larger than %d", INT_MAX / 2);
+  MEMCPY(args, argv, VALUE, argc);
+  args[mu_index] = rb_float_new(mu);
+  return rb_gsl_ran_eval1_uint(argc, args, obj, gsl_ran_poisson);
 }
 
 static VALUE rb_gsl_ran_poisson_pdf(VALUE obj, VALUE x, VALUE mu)
