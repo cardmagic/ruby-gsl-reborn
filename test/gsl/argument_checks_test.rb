@@ -271,4 +271,78 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_kind_of Integer, r.poisson(mean)
     assert_equal 1, calls
   end
+
+  def test_dirichlet_vectors_must_match_alpha
+    r = GSL::Rng.alloc
+    alpha = GSL::Vector[1.0, 2.0, 3.0]
+    assert_raises(ArgumentError) { r.dirichlet(alpha, GSL::Vector.alloc(1)) }
+    assert_raises(ArgumentError) { GSL::Ran.dirichlet_pdf(alpha, GSL::Vector[0.5]) }
+    assert_raises(ArgumentError) { GSL::Ran.dirichlet_lnpdf(alpha, GSL::Vector[0.5]) }
+    out = GSL::Vector.alloc(3)
+    r.dirichlet(alpha, out)
+    assert_in_delta 1.0, out.sum, 1e-12
+    assert_in_delta 4.5, GSL::Ran.dirichlet_pdf(alpha, GSL::Vector[0.2, 0.3, 0.5]), 1e-9
+  end
+
+  def test_shuffle_count_must_fit_the_object
+    r = GSL::Rng.alloc
+    perm = GSL::Permutation.alloc(2)
+    perm.init
+    assert_raises(ArgumentError) { r.shuffle(perm, 8) }
+    assert_raises(ArgumentError) { GSL::Ran.shuffle(r, GSL::Vector[1.0, 2.0], 9) }
+    assert_raises(RangeError) { r.shuffle(GSL::Vector[1.0, 2.0], -1) }
+    assert_raises(TypeError) { r.shuffle('x') }
+    assert_nil r.shuffle(GSL::Vector.alloc(0))
+    v = GSL::Vector[1.0, 2.0, 3.0, 4.0]
+    assert_nil r.shuffle(v, 2)
+    assert_equal [3.0, 4.0], v.to_a[2, 2]
+    assert_equal [1.0, 2.0], v.to_a[0, 2].sort
+    GSL::Ran.shuffle(r, perm, 2)
+    assert_equal [0, 1], perm.to_a.sort
+  end
+
+  def test_vector_delete_returns_the_deleted_value
+    v = GSL::Vector[1.0, 100.0, 3.0]
+    assert_equal 100.0, v.delete(100.0)
+    assert_equal [1.0, 3.0], v.to_a
+    assert_nil v.delete(5.0)
+    assert_nil GSL::Vector[1.0, 2.0].delete(-9.223372036854776e+18)
+    vi = GSL::Vector::Int[1, 7, 3, 7]
+    assert_equal 7, vi.delete(7)
+    assert_equal [1, 3], vi.to_a
+    assert_nil vi.delete(5)
+    assert_raises(RangeError) { vi.delete(2**40) }
+  end
+
+  def test_blas_flags_are_checked
+    a = GSL::Matrix[[2.0]]
+    x = GSL::Vector[3.0]
+    assert_raises(ArgumentError) { a.dsymv(2, -1.0, x) }
+    assert_raises(ArgumentError) { GSL::Blas.dtrmv(9, 9, 9, a, x) }
+    assert_raises(ArgumentError) { GSL::Blas.dgemm(1, GSL::Blas::NoTrans, 1.0, a, a) }
+    assert_raises(ArgumentError) { GSL::Blas.dsyr(0, 1.0, x, a) }
+    assert_equal [6.0], GSL::Blas.dtrmv(GSL::Blas::Upper, GSL::Blas::NoTrans,
+                                        GSL::Blas::NonUnit, a, x).to_a
+    assert_equal [[4.0]], GSL::Blas.dgemm(GSL::Blas::NoTrans, GSL::Blas::NoTrans, 1.0, a, a).to_a
+  end
+
+  def test_matrix_power_with_a_huge_exponent_returns
+    assert_equal [[1.0]], GSL::Matrix[[1.0]].power(2**31).to_a
+    assert_equal [[0.0, 0.0], [0.0, 1.0]], GSL::Matrix[[0.5, 0.0], [0.0, 1.0]].power(2**60).to_a
+    assert_equal [[1]], GSL::Matrix::Int[[-1]].power(2**32).to_a
+    assert_equal [[8.0, 5.0], [5.0, 3.0]], GSL::Matrix[[1.0, 1.0], [1.0, 0.0]].power(5).to_a
+    assert_equal [[8, 5], [5, 3]], GSL::Matrix::Int[[1, 1], [1, 0]].power(5).to_a
+    assert_equal [[2.0]], GSL::Matrix[[2.0]].power(0).to_a
+  end
+
+  def test_negative_binomial_probability_must_be_positive
+    r = GSL::Rng.alloc
+    assert_raises(ArgumentError) { r.pascal(0.0, 7) }
+    assert_raises(ArgumentError) { r.negative_binomial(0.0, 7) }
+    assert_raises(ArgumentError) { r.negative_binomial(Float::NAN, 7) }
+    assert_raises(ArgumentError) { GSL::Ran.negative_binomial(r, 1.5, 3) }
+    assert_raises(RangeError) { r.negative_binomial(1e-300, 7) }
+    assert_equal 0, r.pascal(1.0, 3)
+    assert_kind_of Integer, r.negative_binomial(0.5, 3)
+  end
 end

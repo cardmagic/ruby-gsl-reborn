@@ -13,6 +13,7 @@
 #include "include/rb_gsl_common.h"
 #include "include/rb_gsl_complex.h"
 #include "include/rb_gsl_array.h"
+#include "include/rb_gsl_blas.h"
 
 static VALUE rb_gsl_blas_dgemm(int argc, VALUE *argv, VALUE obj)
 {
@@ -38,8 +39,8 @@ static VALUE rb_gsl_blas_dgemm(int argc, VALUE *argv, VALUE obj)
     Need_Float(argv[2]);
     CHECK_MATRIX(argv[3]);
     CHECK_MATRIX(argv[4]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     alpha = NUM2DBL(argv[2]);
     Data_Get_Matrix(argv[3], A);
     Data_Get_Matrix(argv[4], B);
@@ -54,8 +55,8 @@ static VALUE rb_gsl_blas_dgemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX(argv[3]);
     CHECK_MATRIX(argv[4]);
     Need_Float(argv[5]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     alpha = NUM2DBL(argv[2]);
     Data_Get_Matrix(argv[3], A);
     Data_Get_Matrix(argv[4], B);
@@ -71,8 +72,8 @@ static VALUE rb_gsl_blas_dgemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX(argv[4]);
     Need_Float(argv[5]);
     CHECK_MATRIX(argv[6]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     alpha = NUM2DBL(argv[2]);
     Data_Get_Matrix(argv[3], A);
     Data_Get_Matrix(argv[4], B);
@@ -113,8 +114,8 @@ static VALUE rb_gsl_blas_zgemm(int argc, VALUE *argv, VALUE obj)
     CHECK_COMPLEX(argv[2]);
     CHECK_MATRIX_COMPLEX(argv[3]);
     CHECK_MATRIX_COMPLEX(argv[4]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -128,8 +129,8 @@ static VALUE rb_gsl_blas_zgemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[3]);
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -145,8 +146,8 @@ static VALUE rb_gsl_blas_zgemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
     CHECK_MATRIX_COMPLEX(argv[6]);
-    TransA = FIX2INT(argv[0]);
-    TransB = FIX2INT(argv[1]);
+    TransA = rb_gsl_blas_trans(argv[0]);
+    TransB = rb_gsl_blas_trans(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -187,8 +188,8 @@ static VALUE rb_gsl_blas_dsymm(int argc, VALUE *argv, VALUE obj)
     Need_Float(argv[2]);
     CHECK_MATRIX(argv[3]);
     CHECK_MATRIX(argv[4]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     alpha = NUM2DBL(argv[2]);
     TypedData_Get_Struct(argv[3], gsl_matrix, &gsl_matrix_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix, &gsl_matrix_data_type, B);
@@ -204,8 +205,8 @@ static VALUE rb_gsl_blas_dsymm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX(argv[4]);
     Need_Float(argv[5]);
     CHECK_MATRIX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     alpha = NUM2DBL(argv[2]);
     TypedData_Get_Struct(argv[3], gsl_matrix, &gsl_matrix_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix, &gsl_matrix_data_type, B);
@@ -221,8 +222,8 @@ static VALUE rb_gsl_blas_dsymm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX(argv[4]);
     Need_Float(argv[5]);
     CHECK_MATRIX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     alpha = NUM2DBL(argv[2]);
     TypedData_Get_Struct(argv[3], gsl_matrix, &gsl_matrix_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix, &gsl_matrix_data_type, B);
@@ -263,8 +264,8 @@ static VALUE rb_gsl_blas_zsymm(int argc, VALUE *argv, VALUE obj)
     CHECK_COMPLEX(argv[2]);
     CHECK_MATRIX_COMPLEX(argv[3]);
     CHECK_MATRIX_COMPLEX(argv[4]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -279,8 +280,8 @@ static VALUE rb_gsl_blas_zsymm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
     CHECK_MATRIX_COMPLEX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -296,8 +297,8 @@ static VALUE rb_gsl_blas_zsymm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
     CHECK_MATRIX_COMPLEX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -338,8 +339,8 @@ static VALUE rb_gsl_blas_zhemm(int argc, VALUE *argv, VALUE obj)
     CHECK_COMPLEX(argv[2]);
     CHECK_MATRIX_COMPLEX(argv[3]);
     CHECK_MATRIX_COMPLEX(argv[4]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -354,8 +355,8 @@ static VALUE rb_gsl_blas_zhemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
     CHECK_MATRIX_COMPLEX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -371,8 +372,8 @@ static VALUE rb_gsl_blas_zhemm(int argc, VALUE *argv, VALUE obj)
     CHECK_MATRIX_COMPLEX(argv[4]);
     CHECK_COMPLEX(argv[5]);
     CHECK_MATRIX_COMPLEX(argv[6]);
-    Side = FIX2INT(argv[0]);
-    Uplo = FIX2INT(argv[1]);
+    Side = rb_gsl_blas_side(argv[0]);
+    Uplo = rb_gsl_blas_uplo(argv[1]);
     TypedData_Get_Struct(argv[2], gsl_complex, &gsl_complex_data_type, pa);
     TypedData_Get_Struct(argv[3], gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
     TypedData_Get_Struct(argv[4], gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -400,10 +401,10 @@ static VALUE rb_gsl_blas_dtrmm(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_FIXNUM(s);  CHECK_FIXNUM(u);  CHECK_FIXNUM(ta);  CHECK_FIXNUM(d);
   Need_Float(a);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -423,10 +424,10 @@ static VALUE rb_gsl_blas_dtrmm2(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_FIXNUM(s);  CHECK_FIXNUM(u);  CHECK_FIXNUM(ta);  CHECK_FIXNUM(d);
   Need_Float(a);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -449,10 +450,10 @@ static VALUE rb_gsl_blas_ztrmm(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_COMPLEX(a);
   CHECK_MATRIX_COMPLEX(aa);
   CHECK_MATRIX_COMPLEX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -472,10 +473,10 @@ static VALUE rb_gsl_blas_ztrmm2(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_FIXNUM(s);  CHECK_FIXNUM(u);  CHECK_FIXNUM(ta);  CHECK_FIXNUM(d);
   CHECK_COMPLEX(a);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -497,10 +498,10 @@ static VALUE rb_gsl_blas_dtrsm(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_FIXNUM(s);  CHECK_FIXNUM(u);  CHECK_FIXNUM(ta);  CHECK_FIXNUM(d);
   Need_Float(a);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -520,10 +521,10 @@ static VALUE rb_gsl_blas_dtrsm2(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_FIXNUM(s);  CHECK_FIXNUM(u);  CHECK_FIXNUM(ta);  CHECK_FIXNUM(d);
   Need_Float(a);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -546,10 +547,10 @@ static VALUE rb_gsl_blas_ztrsm(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_COMPLEX(a);
   CHECK_MATRIX_COMPLEX(aa);
   CHECK_MATRIX_COMPLEX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -570,10 +571,10 @@ static VALUE rb_gsl_blas_ztrsm2(VALUE obj, VALUE s, VALUE u, VALUE ta,
   CHECK_COMPLEX(a);
   CHECK_MATRIX_COMPLEX(aa);
   CHECK_MATRIX_COMPLEX(bb);
-  Side = FIX2INT(s);
-  Uplo = FIX2INT(u);
-  TransA = FIX2INT(ta);
-  Diag = FIX2INT(d);
+  Side = rb_gsl_blas_side(s);
+  Uplo = rb_gsl_blas_uplo(u);
+  TransA = rb_gsl_blas_trans(ta);
+  Diag = rb_gsl_blas_diag(d);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix_complex, &gsl_matrix_complex_data_type, B);
@@ -593,8 +594,8 @@ static VALUE rb_gsl_blas_dsyrk(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX(aa);  CHECK_MATRIX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
@@ -613,8 +614,8 @@ static VALUE rb_gsl_blas_dsyrk2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX(aa);  CHECK_MATRIX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
@@ -635,8 +636,8 @@ static VALUE rb_gsl_blas_zsyrk(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   CHECK_COMPLEX(a);  CHECK_COMPLEX(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(b, gsl_complex, &gsl_complex_data_type, pb);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -655,8 +656,8 @@ static VALUE rb_gsl_blas_zsyrk2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   CHECK_COMPLEX(a);  CHECK_COMPLEX(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(b, gsl_complex, &gsl_complex_data_type, pb);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -678,8 +679,8 @@ static VALUE rb_gsl_blas_zherk(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX_COMPLEX(aa);
   CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -698,8 +699,8 @@ static VALUE rb_gsl_blas_zherk2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -720,8 +721,8 @@ static VALUE rb_gsl_blas_dsyr2k(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);  CHECK_MATRIX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -741,8 +742,8 @@ static VALUE rb_gsl_blas_dsyr2k2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   Need_Float(a);  Need_Float(b);
   CHECK_MATRIX(aa);  CHECK_MATRIX(bb);  CHECK_MATRIX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   alpha = NUM2DBL(a);
   TypedData_Get_Struct(aa, gsl_matrix, &gsl_matrix_data_type, A);
   TypedData_Get_Struct(bb, gsl_matrix, &gsl_matrix_data_type, B);
@@ -764,8 +765,8 @@ static VALUE rb_gsl_blas_zsyr2k(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   CHECK_COMPLEX(a);  CHECK_COMPLEX(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(bb);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(b, gsl_complex, &gsl_complex_data_type, pb);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -785,8 +786,8 @@ static VALUE rb_gsl_blas_zsyr2k2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_FIXNUM(u);  CHECK_FIXNUM(t);
   CHECK_COMPLEX(a);  CHECK_COMPLEX(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(bb);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   TypedData_Get_Struct(b, gsl_complex, &gsl_complex_data_type, pb);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -810,8 +811,8 @@ static VALUE rb_gsl_blas_zher2k(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_COMPLEX(a);
   Need_Float(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(bb);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);
@@ -833,8 +834,8 @@ static VALUE rb_gsl_blas_zher2k2(VALUE obj, VALUE u, VALUE t, VALUE a, VALUE aa,
   CHECK_COMPLEX(a);
   Need_Float(b);
   CHECK_MATRIX_COMPLEX(aa);  CHECK_MATRIX_COMPLEX(bb);  CHECK_MATRIX_COMPLEX(cc);
-  Uplo = FIX2INT(u);
-  Trans = FIX2INT(t);
+  Uplo = rb_gsl_blas_uplo(u);
+  Trans = rb_gsl_blas_trans(t);
   TypedData_Get_Struct(a, gsl_complex, &gsl_complex_data_type, pa);
   beta = NUM2DBL(b);
   TypedData_Get_Struct(aa, gsl_matrix_complex, &gsl_matrix_complex_data_type, A);

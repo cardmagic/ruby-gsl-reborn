@@ -2322,7 +2322,7 @@ static VALUE FUNCTION(rb_gsl_vector,delete)(VALUE obj, VALUE yy)
   GSL_TYPE(gsl_vector) *v;
   BASE x, y;
   size_t i, count = 0;
-  y = NUMCONV(yy);
+  y = NUMCONV2(yy);
   if (rb_obj_is_kind_of(obj,QUALIFIED_VIEW(cgsl_vector,view)))
     rb_raise(rb_eRuntimeError, "prohibited for %s", rb_class2name(CLASS_OF(obj)));
   Data_Get_Vec(obj, v);
@@ -2337,7 +2337,7 @@ static VALUE FUNCTION(rb_gsl_vector,delete)(VALUE obj, VALUE yy)
     }
   }
   v->size -= count;
-  return count ? (VALUE) y : Qnil;
+  return count ? C_TO_VALUE2(y) : Qnil;
 }
 
 /* singleton method */
