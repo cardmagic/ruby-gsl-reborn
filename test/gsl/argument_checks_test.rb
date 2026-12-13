@@ -243,6 +243,8 @@ class GSLArgumentChecksTest < GSL::TestCase
   def test_circulant_of_an_empty_vector_is_empty
     assert_equal [0, 0], GSL::Matrix.circulant([]).size
     assert_equal [0, 0], GSL::Vector.alloc(0).to_m_circulant.size
+    assert_equal [0, 0], GSL::Matrix::Int.circulant([]).size
+    assert_equal [0, 0], GSL::Vector::Int.alloc(0).to_m_circulant.size
     assert_equal [[3.0, 1.0, 2.0], [2.0, 3.0, 1.0], [1.0, 2.0, 3.0]],
                  GSL::Matrix.circulant([1.0, 2.0, 3.0]).to_a
   end
@@ -263,5 +265,10 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_raises(RangeError) { r.poisson(1e300, 2) }
     assert_kind_of Integer, r.poisson(3.0)
     assert_equal 2, r.poisson(1e9, 2).size
+    calls = 0
+    mean = Object.new
+    mean.define_singleton_method(:to_f) { (calls += 1) == 1 ? 3.0 : Float::INFINITY }
+    assert_kind_of Integer, r.poisson(mean)
+    assert_equal 1, calls
   end
 end

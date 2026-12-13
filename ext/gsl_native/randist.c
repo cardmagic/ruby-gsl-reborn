@@ -693,6 +693,8 @@ static VALUE rb_gsl_ran_gumbel2_pdf(VALUE obj, VALUE x, VALUE a, VALUE b)
 static VALUE rb_gsl_ran_poisson(int argc, VALUE *argv, VALUE obj)
 {
   int mu_index;
+  double mu;
+  VALUE args[3];
   switch (TYPE(obj)) {
   case T_MODULE: case T_CLASS: case T_OBJECT:
     mu_index = 1;
@@ -703,9 +705,17 @@ static VALUE rb_gsl_ran_poisson(int argc, VALUE *argv, VALUE obj)
   }
   /* gsl_ran_poisson does not return for an infinite mean, and a draw near
      a huge mean overflows its unsigned int sum and the int it is stored as.
-     Half of INT_MAX leaves tens of thousands of standard deviations. */
-  if (argc > mu_index && !(NUM2DBL(argv[mu_index]) <= INT_MAX / 2))
-    rb_raise(rb_eRangeError, "mean must be a number no larger than %d", INT_MAX / 2);
+     Half of INT_MAX leaves tens of thousands of standard deviations.
+     The mean is converted once and passed on as a Float, so a to_f that
+     answers differently on a second call cannot get past the check. */
+  if (argc > mu_index && argc <= 3) {
+    mu = NUM2DBL(argv[mu_index]);
+    if (!(mu <= INT_MAX / 2))
+      rb_raise(rb_eRangeError, "mean must be a number no larger than %d", INT_MAX / 2);
+    MEMCPY(args, argv, VALUE, argc);
+    args[mu_index] = rb_float_new(mu);
+    argv = args;
+  }
   return rb_gsl_ran_eval1_uint(argc, argv, obj, gsl_ran_poisson);
 }
 
