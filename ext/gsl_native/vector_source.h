@@ -1458,9 +1458,9 @@ static VALUE FUNCTION(rb_gsl_vector,subvector)(int argc, VALUE *argv, VALUE obj)
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
   *vv = FUNCTION(gsl_vector,subvector_with_stride)(v, offset, stride, n);
   if (VEC_COL_P(obj))
-    return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv), obj);
   else
-    return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv), obj);
 }
 
 static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv, VALUE obj)
@@ -1524,9 +1524,9 @@ static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
   *vv = FUNCTION(gsl_vector,subvector_with_stride)(v, (size_t)offset, stride, n);
   if (VEC_COL_P(obj))
-    return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,col_view), &VECTOR_VIEW_DATA_TYPE, vv), obj);
   else
-    return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_vector,view), &VECTOR_VIEW_DATA_TYPE, vv), obj);
 }
 
 static VALUE FUNCTION(rb_gsl_vector,matrix_view)(int argc, VALUE *argv, VALUE obj)
@@ -1548,7 +1548,7 @@ static VALUE FUNCTION(rb_gsl_vector,matrix_view)(int argc, VALUE *argv, VALUE ob
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
     break;
   }
-  return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_matrix,view), &MATRIX_VIEW_DATA_TYPE, mv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_matrix,view), &MATRIX_VIEW_DATA_TYPE, mv), obj);
 }
 
 static VALUE FUNCTION(rb_gsl_vector,matrix_view_with_tda)(VALUE obj, VALUE nn1, VALUE nn2,
@@ -1559,7 +1559,7 @@ static VALUE FUNCTION(rb_gsl_vector,matrix_view_with_tda)(VALUE obj, VALUE nn1, 
   Data_Get_Vec(obj, v);
   mv = ALLOC(QUALIFIED_VIEW(gsl_matrix,view));
   *mv = FUNCTION(gsl_matrix,view_vector_with_tda)(v, FIX2INT(nn1), FIX2INT(nn2), FIX2INT(tda));
-  return TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_matrix,view), &MATRIX_VIEW_DATA_TYPE, mv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(QUALIFIED_VIEW(cgsl_matrix,view), &MATRIX_VIEW_DATA_TYPE, mv), obj);
 }
 
 void FUNCTION(mygsl_vector,shift)(GSL_TYPE(gsl_vector) *p, size_t n)
@@ -1922,7 +1922,7 @@ static VALUE FUNCTION(rb_gsl_vector,block)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
-  return TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_BORROWED_DATA_TYPE, v->block);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(GSL_TYPE(cgsl_block), &BLOCK_BORROWED_DATA_TYPE, v->block), obj);
 }
 
 /*****/

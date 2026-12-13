@@ -422,6 +422,10 @@ size_t rb_gsl_size_from_value(VALUE n);
    the result to lie in [0, length). */
 size_t rb_gsl_check_index(VALUE idx, size_t length);
 
+/* Record that view points into memory owned by parent, so the garbage
+   collector keeps parent alive while view is reachable. Returns view. */
+VALUE rb_gsl_keep_parent(VALUE view, VALUE parent);
+
 /* Product of two sizes. Raises RangeError when the product would wrap. */
 size_t rb_gsl_mul_size(size_t a, size_t b);
 

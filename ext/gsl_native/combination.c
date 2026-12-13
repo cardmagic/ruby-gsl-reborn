@@ -132,7 +132,7 @@ static VALUE rb_gsl_combination_data(VALUE obj)
   p = ALLOC(gsl_permutation);
   p->size = c->k;
   p->data = c->data;
-  return TypedData_Wrap_Struct(cgsl_combination_data, &gsl_combination_data_view_type, p);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_combination_data, &gsl_combination_data_view_type, p), obj);
 }
 
 static VALUE rb_gsl_combination_valid(VALUE obj)

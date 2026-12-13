@@ -57,7 +57,7 @@ static VALUE rb_gsl_cheb_coef(VALUE obj)
   v->vector.size = p->order + 1;
   v->vector.stride = 1;
   v->vector.owner = 0;
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_cheb_f(VALUE obj)
@@ -70,7 +70,7 @@ static VALUE rb_gsl_cheb_f(VALUE obj)
   v->vector.size = p->order + 1;
   v->vector.stride = 1;
   v->vector.owner = 0;
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_cheb_init(VALUE obj, VALUE ff, VALUE aa, VALUE bb)

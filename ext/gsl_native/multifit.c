@@ -294,7 +294,7 @@ static VALUE rb_gsl_multifit_fdfsolver_position(VALUE obj)
   gsl_vector *x = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
   x = gsl_multifit_fdfsolver_position(solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x), obj);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_print_state(VALUE obj, VALUE i)
@@ -447,21 +447,21 @@ static VALUE rb_gsl_multifit_fdfsolver_x(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->x);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->x), obj);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_dx(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->dx);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->dx), obj);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_f(VALUE obj)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->f);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, solver->f), obj);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_J(VALUE obj)
@@ -469,7 +469,7 @@ static VALUE rb_gsl_multifit_fdfsolver_J(VALUE obj)
   gsl_multifit_fdfsolver *solver = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
 #ifdef HAVE_GSL_MULTIFIT_FDFSOLVER_J
-  return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_tmp_data_type, solver->J);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_tmp_data_type, solver->J), obj);
 #else
   gsl_matrix *J = gsl_matrix_alloc(solver->f->size, solver->x->size);
   rb_gsl_multifit_fdfsolver_jac(solver, J);

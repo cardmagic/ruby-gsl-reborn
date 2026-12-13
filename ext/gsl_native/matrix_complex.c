@@ -561,7 +561,7 @@ static VALUE rb_gsl_matrix_complex_ptr(VALUE obj, VALUE i, VALUE j)
   gsl_complex *c = NULL;
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   c = gsl_matrix_complex_ptr(m, FIX2INT(i), FIX2INT(j));
-  return TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_borrowed_data_type, c);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_borrowed_data_type, c), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_printf(int argc, VALUE *argv, VALUE obj)
@@ -977,16 +977,16 @@ static VALUE rb_gsl_matrix_complex_submatrix(int argc, VALUE *argv, VALUE obj)
   if(n1 == 0) {
     vv = ALLOC(gsl_vector_complex_view);
     *vv = gsl_matrix_complex_subrow(m, i, j, n2);
-    return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj);
   }
   else if(n2 == 0) {
     vv = ALLOC(gsl_vector_complex_view);
     *vv = gsl_matrix_complex_subcolumn(m, j, i, n1);
-    return TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv), obj);
   } else {
     mv = ALLOC(gsl_matrix_complex_view);
     *mv = gsl_matrix_complex_submatrix(m, i, j, n1, n2);
-    return TypedData_Wrap_Struct(cgsl_matrix_complex_view, &gsl_matrix_complex_view_data_type, mv);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_complex_view, &gsl_matrix_complex_view_data_type, mv), obj);
   }
 }
 
@@ -998,7 +998,7 @@ static VALUE rb_gsl_matrix_complex_row(VALUE obj, VALUE i)
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_matrix_complex_row(m, FIX2INT(i));
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_column(VALUE obj, VALUE i)
@@ -1009,7 +1009,7 @@ static VALUE rb_gsl_matrix_complex_column(VALUE obj, VALUE i)
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_matrix_complex_column(m, FIX2INT(i));
-  return TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_diagonal(VALUE obj)
@@ -1019,7 +1019,7 @@ static VALUE rb_gsl_matrix_complex_diagonal(VALUE obj)
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_matrix_complex_diagonal(m);
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_set_diagonal(VALUE obj, VALUE diag)
@@ -1046,7 +1046,7 @@ static VALUE rb_gsl_matrix_complex_subdiagonal(VALUE obj, VALUE i)
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_matrix_complex_subdiagonal(m, FIX2INT(i));
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_superdiagonal(VALUE obj, VALUE i)
@@ -1057,7 +1057,7 @@ static VALUE rb_gsl_matrix_complex_superdiagonal(VALUE obj, VALUE i)
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_matrix_complex_superdiagonal(m, FIX2INT(i));
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj);
 }
 
 static VALUE rb_gsl_matrix_complex_coerce(VALUE obj, VALUE other)
@@ -1216,7 +1216,7 @@ static VALUE rb_gsl_matrix_complex_each_row(VALUE obj)
   for (i = 0; i < m->size1; i++) {
     vv = ALLOC(gsl_vector_complex_view);
     *vv = gsl_matrix_complex_row(m, i);
-    rb_yield(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv));
+    rb_yield(rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_view_data_type, vv), obj));
   }
   return obj;
 }
@@ -1230,7 +1230,7 @@ static VALUE rb_gsl_matrix_complex_each_col(VALUE obj)
   for (i = 0; i < m->size2; i++) {
     vv = ALLOC(gsl_vector_complex_view);
     *vv = gsl_matrix_complex_column(m, i);
-    rb_yield(TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv));
+    rb_yield(rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_col_view, &gsl_vector_complex_view_data_type, vv), obj));
   }
   return obj;
 }
