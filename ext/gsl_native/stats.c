@@ -29,12 +29,10 @@ static double* get_vector_stats2(int argc, VALUE *argv, VALUE obj,
   return v;
 }
 
-static void rb_gsl_stats_require_size(size_t size, size_t min, const char *what)
+static void rb_gsl_stats_require_size(size_t size, const char *what)
 {
-  if (size < min) {
-    if (min == 1) rb_raise(rb_eArgError, "%s needs at least one value", what);
-    rb_raise(rb_eArgError, "%s needs at least %d values", what, (int) min);
-  }
+  if (size != 0) return;
+  rb_raise(rb_eArgError, "%s needs at least one value", what);
 }
 
 static void rb_gsl_stats_require_same_size(size_t sizew, size_t sizex)
@@ -222,7 +220,7 @@ static VALUE rb_gsl_stats_lag1_autocorrelation(int argc, VALUE *argv, VALUE obj)
   } else {
     get_vector_ptr(obj, &stride, &size);
   }
-  rb_gsl_stats_require_size(size, 1, "lag1_autocorrelation");
+  rb_gsl_stats_require_size(size, "lag1_autocorrelation");
   return rb_gsl_stats_XXX_m(argc, argv, obj,
                             gsl_stats_lag1_autocorrelation, gsl_stats_lag1_autocorrelation_m);
 }
@@ -359,7 +357,7 @@ static VALUE rb_gsl_stats_max(int argc, VALUE *argv, VALUE obj)
   size_t stride, size;
   double max, *data = NULL;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "max");
+  rb_gsl_stats_require_size(size, "max");
   max = gsl_stats_max(data, stride, size);
   return rb_float_new(max);
 }
@@ -369,7 +367,7 @@ static VALUE rb_gsl_stats_min(int argc, VALUE *argv, VALUE obj)
   double min, *data = NULL;
   size_t stride, size;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "min");
+  rb_gsl_stats_require_size(size, "min");
   min = gsl_stats_min(data, stride, size);
   return rb_float_new(min);
 }
@@ -379,7 +377,7 @@ static VALUE rb_gsl_stats_minmax(int argc, VALUE *argv, VALUE obj)
   size_t stride, size;
   double min, max, *data = NULL;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "minmax");
+  rb_gsl_stats_require_size(size, "minmax");
   gsl_stats_minmax(&min, &max, data, stride, size);
   return rb_ary_new3(2, rb_float_new(min), rb_float_new(max));
 }
@@ -389,7 +387,7 @@ static VALUE rb_gsl_stats_max_index(int argc, VALUE *argv, VALUE obj)
   double *data = NULL;
   size_t index, stride, size;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "max_index");
+  rb_gsl_stats_require_size(size, "max_index");
   index = gsl_stats_max_index(data, stride, size);
   return INT2FIX(index);
 }
@@ -399,7 +397,7 @@ static VALUE rb_gsl_stats_min_index(int argc, VALUE *argv, VALUE obj)
   double *data = NULL;
   size_t index, stride, size;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "min_index");
+  rb_gsl_stats_require_size(size, "min_index");
   index = gsl_stats_min_index(data, stride, size);
   return INT2FIX(index);
 }
@@ -409,7 +407,7 @@ static VALUE rb_gsl_stats_minmax_index(int argc, VALUE *argv, VALUE obj)
   double *data = NULL;
   size_t imin, imax, stride, size;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "minmax_index");
+  rb_gsl_stats_require_size(size, "minmax_index");
   gsl_stats_minmax_index(&imin, &imax, data, stride, size);
   return rb_ary_new3(2, INT2FIX(imin), INT2FIX(imax));
 }
@@ -419,7 +417,7 @@ static VALUE rb_gsl_stats_median_from_sorted_data(int argc, VALUE *argv, VALUE o
   size_t stride, size;
   double median, *data = NULL;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "median_from_sorted_data");
+  rb_gsl_stats_require_size(size, "median_from_sorted_data");
   median = gsl_stats_median_from_sorted_data(data, stride, size);
   return rb_float_new(median);
 }
@@ -429,7 +427,7 @@ static VALUE rb_gsl_stats_median(int argc, VALUE *argv, VALUE obj)
   size_t stride, size, i;
   double median, *data = NULL, *data2 = NULL;
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "median");
+  rb_gsl_stats_require_size(size, "median");
   /* Copy the strided samples into a dense buffer. Multiplying size by
      stride walks past a column view, whose elements are not contiguous. */
   if (size > 0 && stride > SIZE_MAX / size)
@@ -451,7 +449,7 @@ static VALUE rb_gsl_stats_quantile_from_sorted_data(int argc, VALUE *argv, VALUE
   double *data = NULL, f;
   if (argc < 1) rb_raise(rb_eArgError, "too few arguments");
   data = get_vector_stats2(argc, argv, obj, &stride, &size);
-  rb_gsl_stats_require_size(size, 1, "quantile_from_sorted_data");
+  rb_gsl_stats_require_size(size, "quantile_from_sorted_data");
   f = NUM2DBL(argv[argc-1]);
   if (!(f >= 0.0 && f <= 1.0))
     rb_raise(rb_eArgError, "fraction must be between 0 and 1");

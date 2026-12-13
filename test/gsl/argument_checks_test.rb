@@ -160,4 +160,12 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / GSL::Matrix::Int[[2, 0]] }
     assert_equal [[2, 2]], (GSL::Matrix::Int[[4, 6]] / GSL::Matrix::Int[[2, 3]]).to_a
   end
+
+  def test_integer_division_by_zero_scalar_raises
+    a = GSL::Vector::Int[4, 6]
+    assert_raises(ZeroDivisionError) { a.div!(0) }
+    assert_equal [4, 6], a.to_a
+    assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0 }
+    assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0.5 }
+  end
 end

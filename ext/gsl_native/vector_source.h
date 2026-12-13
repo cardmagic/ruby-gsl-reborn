@@ -2982,6 +2982,9 @@ static VALUE FUNCTION(rb_gsl_vector,div_inplace)(VALUE vv1, VALUE vv2)
     return FUNCTION(rb_gsl_vector,op_inplace)(vv1, vv2, FUNCTION(gsl_vector,div));
   } else {
     x = NUM2DBL(vv2);
+#ifdef BASE_INT
+    if (x == 0) rb_raise(rb_eZeroDivError, "divided by 0");
+#endif
     Data_Get_Vec(vv1, v1);
     FUNCTION(gsl_vector,scale)(v1, 1.0/x);
     return vv1;

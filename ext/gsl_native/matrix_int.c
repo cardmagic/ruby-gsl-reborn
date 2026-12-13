@@ -83,6 +83,7 @@ static VALUE rb_gsl_matrix_int_operation1(VALUE obj, VALUE other, int flag)
   case T_FIXNUM:
   case T_FLOAT:
     bval = NUM2INT(other);
+    if (flag == GSL_MATRIX_INT_DIV && bval == 0) rb_raise(rb_eZeroDivError, "divided by 0");
     anew = make_matrix_int_clone(a);
     switch (flag) {
     case GSL_MATRIX_INT_ADD:
