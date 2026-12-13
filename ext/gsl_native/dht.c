@@ -14,18 +14,37 @@
 #include "include/rb_gsl_common.h"
 #include <gsl/gsl_dht.h>
 
+/* gsl_dht_alloc allocates size + 2 and size(size + 1)/2 doubles without
+   checking either product, so a negative or huge size wraps to a small
+   buffer that gsl_dht_init then overruns. */
+static size_t dht_size_from_value(VALUE v)
+{
+  size_t n;
+  CHECK_FIXNUM(v);
+  n = rb_gsl_size_from_value(v);
+  if (n != 0 && n / 2 + 1 > SIZE_MAX / sizeof(double) / n)
+    rb_raise(rb_eRangeError, "size %d is too large", (int) n);
+  return n;
+}
+
+/* Sample points and matrix entries read j[n + 1] and J2[n + 1], which hold
+   size + 2 and size + 1 values, so n must be in [0, size). */
+static void dht_check_index(const gsl_dht *t, long n)
+{
+  if (n < 0 || (size_t) n >= t->size)
+    rb_raise(rb_eRangeError, "index %ld out of range [0, %d)", n, (int) t->size);
+}
+
 static VALUE rb_gsl_dht_alloc(int argc, VALUE *argv, VALUE klass)
 {
   gsl_dht *t = NULL;
   switch (argc) {
   case 1:
-    CHECK_FIXNUM(argv[0]);
-    t = gsl_dht_alloc(FIX2INT(argv[0]));
+    t = gsl_dht_alloc(dht_size_from_value(argv[0]));
     break;
   case 3:
-    CHECK_FIXNUM(argv[0]);
     Need_Float(argv[1]); Need_Float(argv[2]);
-    t = gsl_dht_new(FIX2INT(argv[0]), NUM2DBL(argv[1]), NUM2DBL(argv[2]));
+    t = gsl_dht_new(dht_size_from_value(argv[0]), NUM2DBL(argv[1]), NUM2DBL(argv[2]));
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 3)", argc);
@@ -48,19 +67,26 @@ static VALUE rb_gsl_dht_apply(int argc, VALUE *argv, VALUE obj)
   gsl_dht *t = NULL;
   double *ptr1, *ptr2;
   gsl_vector *vin, *vout;
-  size_t size, stride;
+  size_t size1, stride1, size2, stride2;
   VALUE ary;
   switch (argc) {
   case 2:
     TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
-    ptr1 = get_vector_ptr(argv[0], &stride, &size);
-    ptr2 = get_vector_ptr(argv[1], &stride, &size);
+    ptr1 = get_vector_ptr(argv[0], &stride1, &size1);
+    ptr2 = get_vector_ptr(argv[1], &stride2, &size2);
+    /* gsl_dht_apply reads and writes t->size contiguous values. */
+    if (stride1 != 1 || stride2 != 1)
+      rb_raise(rb_eArgError, "vectors must have stride 1");
+    if (size1 < t->size || size2 < t->size)
+      rb_raise(rb_eArgError, "vectors must have at least %d elements", (int) t->size);
     return INT2FIX(gsl_dht_apply(t, ptr1, ptr2));
     break;
   case 1:
     TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
     if (VECTOR_P(argv[0])) {
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, vin);
+      if (vin->size < t->size)
+        rb_raise(rb_eArgError, "vector must have at least %d elements", (int) t->size);
       ptr1 = vin->data;
       vout = gsl_vector_alloc(vin->size);
       ptr2 = vout->data;
@@ -69,6 +95,8 @@ static VALUE rb_gsl_dht_apply(int argc, VALUE *argv, VALUE obj)
     } else if (NA_IsNArray(argv[0])) {
       struct NARRAY *na;
       GetNArray(argv[0], na);
+      if ((size_t) na->total < t->size)
+        rb_raise(rb_eArgError, "array must have at least %d elements", (int) t->size);
       ptr1 = (double*)na->ptr;
       ary = na_make_object(NA_DFLOAT, na->rank, na->shape, CLASS_OF(argv[0]));
       ptr2 = NA_PTR_TYPE(ary, double*);
@@ -77,6 +105,8 @@ static VALUE rb_gsl_dht_apply(int argc, VALUE *argv, VALUE obj)
     } else if (NM_IsNMatrix(argv[0])) {
       NM_DENSE_STORAGE *nm;
       nm = NM_STORAGE_DENSE(argv[0]);
+      if ((size_t) NM_DENSE_COUNT(argv[0]) < t->size)
+        rb_raise(rb_eArgError, "matrix must have at least %d elements", (int) t->size);
       ptr1 = (double*)nm->elements;
       ary = rb_nmatrix_dense_create(FLOAT64, nm->shape, nm->dim, nm->elements, 
         NM_DENSE_COUNT(argv[0]));
@@ -110,6 +140,7 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
   if (CLASS_OF(n) == rb_cRange) n = rb_gsl_range2ary(n);
   switch (TYPE(n)) {
   case T_FIXNUM:
+    dht_check_index(t, FIX2LONG(n));
     return rb_float_new((*sample)(t, FIX2INT(n)));
     break;
   case T_ARRAY:
@@ -117,6 +148,8 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
     size = RARRAY_LEN(n);
     ary = rb_ary_new2(size);
     for (i = 0; i < size; i++) {
+      CHECK_FIXNUM(rb_ary_entry(n, i));
+      dht_check_index(t, FIX2LONG(rb_ary_entry(n, i)));
       nn = FIX2INT(rb_ary_entry(n, i));
       val = (*sample)(t, nn);
       rb_ary_store(ary, i, rb_float_new(val));
@@ -126,6 +159,7 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
   default:
     if (VECTOR_INT_P(n)) {
       TypedData_Get_Struct(n, gsl_vector_int, &gsl_vector_int_data_type, vi);
+      for (i = 0; i < vi->size; i++) dht_check_index(t, gsl_vector_int_get(vi, i));
       v = gsl_vector_alloc(vi->size);
       for (i = 0; i < v->size; i++) {
         nn = gsl_vector_int_get(vi, i);
@@ -141,6 +175,7 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
       GetNArray(n, na);
       ptr = (int*) na->ptr;
       size = na->total;
+      for (i = 0; i < size; i++) dht_check_index(t, ptr[i]);
       ary = na_make_object(NA_DFLOAT, na->rank, na->shape, cNArray);
       ptr2 = NA_PTR_TYPE(ary, double*);
       for (i = 0; i < size; i++) {
@@ -156,6 +191,7 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
       nm = NM_STORAGE_DENSE(n);
       ptr = (int*) nm->elements;
       size = NM_DENSE_COUNT(n);
+      for (i = 0; i < size; i++) dht_check_index(t, ptr[i]);
       ary = rb_nmatrix_dense_create(FLOAT64, nm->shape, nm->dim, nm->elements, 
         NM_DENSE_COUNT(n));
       ptr2 = (double*)NM_DENSE_ELEMENTS(ary);
@@ -229,6 +265,9 @@ static VALUE rb_gsl_dht_sample(int argc, VALUE *argv, VALUE obj)
     return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
+    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
+    dht_check_index(t, FIX2LONG(argv[0]));
+    dht_check_index(t, FIX2LONG(argv[1]));
     n = FIX2INT(argv[0]);
     m = FIX2INT(argv[1]);
     val = t->j[n+1]*gsl_dht_x_sample(t, m)/t->xmax;
@@ -260,6 +299,9 @@ static VALUE rb_gsl_dht_num(int argc, VALUE *argv, VALUE obj)
     return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
+    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
+    dht_check_index(t, FIX2LONG(argv[0]));
+    dht_check_index(t, FIX2LONG(argv[1]));
     n = FIX2INT(argv[0]);
     m = FIX2INT(argv[1]);
     val = gsl_sf_bessel_Jnu(t->nu, t->j[n+1]*gsl_dht_x_sample(t, m)/t->xmax);
@@ -338,6 +380,9 @@ static VALUE rb_gsl_dht_coef(int argc, VALUE *argv, VALUE obj)
     return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
+    CHECK_FIXNUM(argv[0]); CHECK_FIXNUM(argv[1]);
+    dht_check_index(t, FIX2LONG(argv[0]));
+    dht_check_index(t, FIX2LONG(argv[1]));
     n = FIX2INT(argv[0]);
     m = FIX2INT(argv[1]);
     val = gsl_sf_bessel_Jnu(t->nu, t->j[n+1]*gsl_dht_x_sample(t, m)/t->xmax);

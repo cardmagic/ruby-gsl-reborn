@@ -345,4 +345,32 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_equal 0, r.pascal(1.0, 3)
     assert_kind_of Integer, r.negative_binomial(0.5, 3)
   end
+
+  def test_dht_sizes_and_indexes_are_checked
+    assert_raises(RangeError) { GSL::Dht.alloc(-2) }
+    assert_raises(RangeError) { GSL::Dht.alloc(-2, 0.0, 1.0) }
+    d = GSL::Dht.alloc(4, 0.0, 1.0)
+    assert_raises(RangeError) { d.x_sample(4) }
+    assert_raises(RangeError) { d.x_sample(-1) }
+    assert_raises(RangeError) { d.k_sample([0, 9]) }
+    assert_raises(RangeError) { d.k_sample(GSL::Vector::Int[0, 100]) }
+    assert_raises(RangeError) { d.coef(9, 0) }
+    assert_raises(RangeError) { d.num(0, 9) }
+    assert_raises(RangeError) { d.sample(0, 9) }
+    assert_raises(ArgumentError) { d.apply(GSL::Vector[1.0, 2.0]) }
+    assert_raises(ArgumentError) { d.apply(GSL::Vector[1.0, 2.0, 3.0, 4.0], GSL::Vector.alloc(1)) }
+    assert_kind_of Float, d.x_sample(3)
+    assert_equal 2, d.k_sample(GSL::Vector::Int[0, 1]).size
+    assert_equal 4, d.apply(GSL::Vector[1.0, 2.0, 3.0, 4.0]).size
+    out = GSL::Vector.alloc(4)
+    d.apply(GSL::Vector[1.0, 2.0, 3.0, 4.0], out)
+    assert_equal d.apply(GSL::Vector[1.0, 2.0, 3.0, 4.0]).to_a, out.to_a
+  end
+
+  def test_histogram_of_an_empty_vector_raises
+    assert_raises(ArgumentError) { GSL::Vector.alloc(0).histogram(3) }
+    assert_raises(ArgumentError) { GSL::Vector::Int.alloc(0).histogram(3) }
+    assert_equal 3, GSL::Vector[1.0, 2.0, 3.0].histogram(3).bins
+    assert_equal 3, GSL::Vector::Int[1, 2, 3].histogram(3).bins
+  end
 end
