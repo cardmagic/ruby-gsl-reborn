@@ -7,9 +7,10 @@
 
 #include <ruby.h>
 #include <gsl/gsl_matrix.h>
+#include <gsl/gsl_errno.h>
 #include "include/rb_gsl_types.h"
 
-int gsl_matrix_nmf(gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h);
+int gsl_matrix_nmf(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h);
 //double difcost(gsl_matrix *a, gsl_matrix *b);
 double difcost(const gsl_matrix *a, const gsl_matrix *b);
 
@@ -21,22 +22,26 @@ extern VALUE cgsl_matrix;
  * call-seq:
  *   nmf(GSL::Matrix, columns) -> [GSL::Matrix, GSL::Matrix]
  *
- * Calculates the NMF of the given +matrix+, returns the W and H matrices
+ * Calculates the NMF of the given +matrix+, returns the W and H matrices.
+ * The +matrix+ must be non-negative. The same +matrix+ and +columns+ always
+ * give the same W and H.
  */
 static VALUE nmf_wrap(VALUE obj, VALUE matrix, VALUE cols)
 {
   gsl_matrix *w, *h, *m;
-  unsigned int c;
+  int c;
   VALUE arr;
 
   if ( !FIXNUM_P(cols) || (c = NUM2INT(cols)) <= 0 ) {
     rb_raise(rb_eArgError, "Number of columns should be a positive integer.");
   }
-  arr = rb_ary_new2(2);
   TypedData_Get_Struct(matrix, gsl_matrix, &gsl_matrix_data_type, m);
 
   /* compute the NMF */
-  gsl_matrix_nmf(m, c, &w, &h);
+  if (gsl_matrix_nmf(m, c, &w, &h) != GSL_SUCCESS) {
+    rb_raise(rb_eArgError, "NMF needs a matrix with no negative entries.");
+  }
+  arr = rb_ary_new2(2);
 
   rb_ary_push(arr, TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, w));
   rb_ary_push(arr, TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, h));
