@@ -1,10 +1,13 @@
 require 'test_helper'
 require 'weakref'
+require 'tmpdir'
 
 # Views borrow memory from another object. The view must keep that object
 # alive, or the garbage collector can free the memory while the view still
 # points at it.
 class GSLViewLifetimeTest < GSL::TestCase
+  NTUPLE_PATH = File.join(Dir.tmpdir, "gsl_view_lifetime_#{Process.pid}.dat")
+
   CASES = {
     'Vector#subvector' => [-> { GSL::Vector.indgen(64) }, ->(o) { o.subvector(2, 8) }],
     'Vector#view' => [-> { GSL::Vector.indgen(64) }, ->(o) { o.view }],
@@ -24,7 +27,13 @@ class GSLViewLifetimeTest < GSL::TestCase
     'Histogram#bin' => [-> { GSL::Histogram.alloc(64, [0.0, 64.0]) }, ->(o) { o.bin }],
     'Vector#block' => [-> { GSL::Vector.indgen(64) }, ->(o) { o.block }],
     'Matrix#block' => [-> { GSL::Matrix.indgen(8, 8) }, ->(o) { o.block }],
+    'BSpline.knots_uniform' => [-> { GSL::BSpline.alloc(4, 8) }, ->(o) { GSL::BSpline.knots_uniform(0.0, 1.0, o) }],
+    'Ntuple#data' => [-> { GSL::Vector.indgen(4) }, ->(o) { GSL::Ntuple.create(NTUPLE_PATH, o).data }],
   }.freeze
+
+  def teardown
+    File.delete(NTUPLE_PATH) if File.exist?(NTUPLE_PATH)
+  end
 
   # Block has no to_a, so read it element by element.
   def snapshot(view)
@@ -59,5 +68,13 @@ class GSLViewLifetimeTest < GSL::TestCase
     collect
     assert parent_ref.weakref_alive?
     assert_equal [10.0, 11.0, 12.0, 13.0], view.to_a
+  end
+
+  def test_ntuple_data_has_one_entry_per_value
+    assert_equal [0.0, 1.0, 2.0, 3.0], GSL::Ntuple.create(NTUPLE_PATH, GSL::Vector.indgen(4)).data.to_a
+  end
+
+  def test_ntuple_size_cannot_exceed_its_buffer
+    assert_raises(ArgumentError) { GSL::Ntuple.create(NTUPLE_PATH, GSL::Vector.alloc(4), 5) }
   end
 end

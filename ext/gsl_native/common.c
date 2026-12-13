@@ -25,8 +25,7 @@ rb_gsl_keep_parent(VALUE view, VALUE parent)
   static ID id_parent = 0;
 
   if (!id_parent) id_parent = rb_intern("__gsl_parent__");
-  if (!SPECIAL_CONST_P(view) && !SPECIAL_CONST_P(parent) && view != parent)
-    rb_ivar_set(view, id_parent, parent);
+  rb_ivar_set(view, id_parent, parent);
   return view;
 }
 

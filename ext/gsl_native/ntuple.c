@@ -19,66 +19,53 @@ static VALUE cgsl_ntuple;
 static VALUE cgsl_ntuple_select_fn;
 static VALUE cgsl_ntuple_value_fn;
 
-static VALUE rb_gsl_ntuple_new(int argc, VALUE *argv, VALUE klass)
+/* Returns the buffer of the Vector or Matrix in argv[1] and its length in
+   doubles. An explicit length in argv[2] may not exceed the buffer. */
+static double *rb_gsl_ntuple_buffer(int argc, VALUE *argv, size_t *size)
 {
   gsl_vector *v = NULL;
   gsl_matrix *m = NULL;
-  gsl_ntuple *n = NULL;
-  double *data = NULL;
-  size_t size;
-  switch (argc) {
-  case 2:
-  case 3:
-    if (VECTOR_P(argv[1])) {
-      TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
-      data = v->data;
-      size = v->size;
-    } else if (MATRIX_P(argv[1])) {
-      TypedData_Get_Struct(argv[1], gsl_matrix, &gsl_matrix_data_type, m);
-      data = m->data;
-      size = m->size1*m->size2;
-    } else {
-      rb_raise(rb_eTypeError, "Vector or Matrix expected");
-    }
-    if (argc == 3) size = FIX2INT(argv[2]);
-    break;
-  default:
+  double *data;
+  long req;
+  if (argc != 2 && argc != 3)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
-    break;
+  Check_Type(argv[0], T_STRING);
+  if (VECTOR_P(argv[1])) {
+    TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
+    data = v->data;
+    *size = v->size;
+  } else if (MATRIX_P(argv[1])) {
+    TypedData_Get_Struct(argv[1], gsl_matrix, &gsl_matrix_data_type, m);
+    data = m->data;
+    *size = m->size1*m->size2;
+  } else {
+    rb_raise(rb_eTypeError, "Vector or Matrix expected");
   }
-  n = gsl_ntuple_create(STR2CSTR(argv[0]), data, size*sizeof(double));
-  return TypedData_Wrap_Struct(klass, &gsl_ntuple_data_type, n);
+  if (argc == 3) {
+    req = NUM2LONG(argv[2]);
+    if (req < 0 || (size_t) req > *size)
+      rb_raise(rb_eArgError, "size must be between 0 and %lu", (unsigned long) *size);
+    *size = (size_t) req;
+  }
+  return data;
+}
+
+/* The ntuple reads and writes the buffer of argv[1], so it keeps that
+   object alive. */
+static VALUE rb_gsl_ntuple_new(int argc, VALUE *argv, VALUE klass)
+{
+  size_t size;
+  double *data = rb_gsl_ntuple_buffer(argc, argv, &size);
+  gsl_ntuple *n = gsl_ntuple_create(StringValueCStr(argv[0]), data, size*sizeof(double));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(klass, &gsl_ntuple_data_type, n), argv[1]);
 }
 
 VALUE rb_gsl_ntuple_open(int argc, VALUE *argv, VALUE klass)
 {
-  gsl_vector *v = NULL;
-  gsl_matrix *m = NULL;
-  gsl_ntuple *n = NULL;
-  double *data = NULL;
   size_t size;
-  switch (argc) {
-  case 2:
-  case 3:
-    if (VECTOR_P(argv[1])) {
-      TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
-      data = v->data;
-      size = v->size;
-    } else if (MATRIX_P(argv[1])) {
-      TypedData_Get_Struct(argv[1], gsl_matrix, &gsl_matrix_data_type, m);
-      data = m->data;
-      size = m->size1*m->size2;
-    } else {
-      rb_raise(rb_eTypeError, "Vector or Matrix expected");
-    }
-    if (argc == 3) size = FIX2INT(argv[2]);
-    break;
-  default:
-    rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
-    break;
-  }
-  n = gsl_ntuple_open(STR2CSTR(argv[0]), data, size*sizeof(double));
-  return TypedData_Wrap_Struct(klass, &gsl_ntuple_data_type, n);
+  double *data = rb_gsl_ntuple_buffer(argc, argv, &size);
+  gsl_ntuple *n = gsl_ntuple_open(StringValueCStr(argv[0]), data, size*sizeof(double));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(klass, &gsl_ntuple_data_type, n), argv[1]);
 }
 
 VALUE rb_gsl_ntuple_write(VALUE obj)
@@ -126,7 +113,7 @@ VALUE rb_gsl_ntuple_data(VALUE obj)
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_ntuple, &gsl_ntuple_data_type, n);
   v = gsl_vector_view_alloc();
-  v->vector.size = n->size;
+  v->vector.size = n->size / sizeof(double);  /* n->size is in bytes */
   v->vector.stride = 1;
   v->vector.data = n->ntuple_data;
   return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);

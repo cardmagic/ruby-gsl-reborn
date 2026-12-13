@@ -202,7 +202,7 @@ static VALUE rb_gsl_na_to_gsl_vector_complex(VALUE obj, VALUE na)
 
 static VALUE rb_gsl_na_to_gsl_vector_complex_view(VALUE obj, VALUE na)
 {
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_data_type, na_to_gv_complex_view(na));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_data_type, na_to_gv_complex_view(na)), na);
 }
 
 static VALUE rb_gsl_na_to_gsl_vector_int(VALUE obj, VALUE na)

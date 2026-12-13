@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Views keep the object they borrow memory from alive. Subvectors, rows, columns, diagonals, submatrices, `matrix_view`, complex `real`/`imag`, histogram `range`/`bin`, `block`, and solver and workspace accessors (such as `x`, `f`, `dx`, `J`) store a reference to their parent, so the garbage collector no longer frees the parent's data while a view still points at it.
+- `GSL::Ntuple` keeps the vector or matrix it reads and writes alive, `GSL::Ntuple#data` returns one entry per value instead of one per byte, and an explicit size larger than the buffer raises `ArgumentError`. `GSL::CQP::Data` keeps the matrices and vectors passed to its setters alive.
 - Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.
 - Add `GSL::Interp2d#eval_extrap` and `#eval_extrap_e` for GSL 2.6, and `GSL::Spline2d#eval_extrap` and `#eval_extrap_e` for GSL 2.7.
 - Add `GSL::Integration::Fixed` (GSL 2.4), `GSL::Integration::Romberg` (GSL 2.5), and `GSL::Integration::Lebedev` (GSL 2.8).
