@@ -372,6 +372,15 @@ static VALUE rb_gsl_ran_gaussian_pdf(int argc, VALUE *argv, VALUE obj)
   }
 }
 
+/* For a/sigma >= 1, gsl_ran_gaussian_tail loops until
+   sqrt(s*s - 2 log v) * u <= s, which never happens once s*s overflows. */
+static void check_gaussian_tail_args(double a, double sigma)
+{
+  double s = a / sigma;
+  if (s >= 1.0 && !isfinite(s * s))
+    rb_raise(rb_eRangeError, "a/sigma is too large");
+}
+
 static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r = NULL;
@@ -387,6 +396,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       a = NUM2DBL(argv[1]);
       CHECK_RNG(argv[0]);
       TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
+      check_gaussian_tail_args(a, sigma);
       v = gsl_vector_alloc(n);
       for (i = 0; i < n; i++)
         gsl_vector_set(v, i, gsl_ran_gaussian_tail(r, a, sigma));
@@ -399,6 +409,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       CHECK_RNG(argv[0]);
       TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
       a = NUM2DBL(argv[1]);
+      check_gaussian_tail_args(a, sigma);
       return rb_float_new(gsl_ran_gaussian_tail(r, a, sigma));
       break;
     default:
@@ -413,6 +424,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       n = NUM2INT(argv[2]);
       sigma = NUM2DBL(argv[1]);
       a = NUM2DBL(argv[0]);
+      check_gaussian_tail_args(a, sigma);
       v = gsl_vector_alloc(n);
       for (i = 0; i < n; i++)
         gsl_vector_set(v, i, gsl_ran_gaussian_tail(r, a, sigma));
@@ -423,6 +435,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
     /* no break */
     case 1:
       a = NUM2DBL(argv[0]);
+      check_gaussian_tail_args(a, sigma);
       return rb_float_new(gsl_ran_gaussian_tail(r, a, sigma));
       break;
     default:
@@ -632,7 +645,31 @@ static VALUE rb_gsl_ran_tdist_pdf(VALUE obj, VALUE x, VALUE mu)
 
 static VALUE rb_gsl_ran_beta(int argc, VALUE *argv, VALUE obj)
 {
-  return rb_gsl_ran_eval2(argc, argv, obj, gsl_ran_beta);
+  int first;
+  double a, b;
+  VALUE args[4];
+  switch (TYPE(obj)) {
+  case T_MODULE: case T_CLASS: case T_OBJECT:
+    first = 1;
+    break;
+  default:
+    first = 0;
+    break;
+  }
+  /* gsl_ran_beta's rejection loop never ends when both shapes are at most
+     1 and one is not positive. Like poisson, the shapes are converted once
+     and passed on as Floats. */
+  if (argc < first + 2 || argc > first + 3)
+    return rb_gsl_ran_eval2(argc, argv, obj, gsl_ran_beta);
+
+  a = NUM2DBL(argv[first]);
+  b = NUM2DBL(argv[first + 1]);
+  if (!(a > 0.0 && b > 0.0))
+    rb_raise(rb_eArgError, "beta parameters must be positive");
+  MEMCPY(args, argv, VALUE, argc);
+  args[first] = rb_float_new(a);
+  args[first + 1] = rb_float_new(b);
+  return rb_gsl_ran_eval2(argc, args, obj, gsl_ran_beta);
 }
 
 static VALUE rb_gsl_ran_beta_pdf(VALUE obj, VALUE x, VALUE a, VALUE b)

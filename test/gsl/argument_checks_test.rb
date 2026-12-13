@@ -373,4 +373,35 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_equal 3, GSL::Vector[1.0, 2.0, 3.0].histogram(3).bins
     assert_equal 3, GSL::Vector::Int[1, 2, 3].histogram(3).bins
   end
+
+  def test_beta_shapes_must_be_positive
+    r = GSL::Rng.alloc
+    assert_raises(ArgumentError) { r.beta(-2, 1) }
+    assert_raises(ArgumentError) { r.beta(1, -3) }
+    assert_raises(ArgumentError) { r.beta(-3, 0.5, 5) }
+    assert_raises(ArgumentError) { GSL::Ran.beta(r, 0, 1) }
+    assert_raises(ArgumentError) { r.beta(Float::NAN, 1) }
+    assert_in_delta 0.5, r.beta(2, 3), 0.5
+    assert_equal 3, r.beta(0.5, 0.5, 3).size
+    assert_equal 4, GSL::Ran.beta(r, 2, 3, 4).size
+  end
+
+  def test_gaussian_tail_cutoff_must_square_to_a_finite_number
+    r = GSL::Rng.alloc
+    assert_raises(RangeError) { r.gaussian_tail(1e300, 1) }
+    assert_raises(RangeError) { r.gaussian_tail(1.0, 0.0) }
+    assert_raises(RangeError) { r.gaussian_tail(1e300, 1, 3) }
+    assert_raises(RangeError) { GSL::Ran.gaussian_tail(r, 1e300, 1) }
+    assert_operator r.gaussian_tail(2.0, 1.0), :>=, 2.0
+    assert_operator r.gaussian_tail(1e150), :>=, 1e150
+    assert_kind_of Float, r.gaussian_tail(-1e300, 1)
+  end
+
+  def test_random_matrix_sizes_must_be_non_negative
+    assert_raises(RangeError) { GSL::Matrix.randn(-2**31, 0) }
+    assert_raises(RangeError) { GSL::Matrix.rand(2, -1) }
+    assert_raises(RangeError) { GSL::Matrix.rand(2, -1, GSL::Rng.alloc) }
+    assert_equal [2, 3], GSL::Matrix.randn(2, 3).size
+    assert_equal [2, 3], GSL::Matrix.rand(2, 3, GSL::Rng.alloc).size
+  end
 end

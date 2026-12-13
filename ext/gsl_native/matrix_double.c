@@ -498,12 +498,12 @@ static VALUE rb_gsl_matrix_randx(int argc, VALUE *argv, VALUE klass,
                "Wrong argument type (GSL::Rng expected)");
     }
     TypedData_Get_Struct(argv[2], gsl_rng, &gsl_rng_data_type, rng);
-    size1 = FIX2INT(argv[0]);
-    size2 = FIX2INT(argv[1]);
+    size1 = rb_gsl_size_from_value(argv[0]);
+    size2 = rb_gsl_size_from_value(argv[1]);
     break;
   case 2:
-    size1 = FIX2INT(argv[0]);
-    size2 = FIX2INT(argv[1]);
+    size1 = rb_gsl_size_from_value(argv[0]);
+    size2 = rb_gsl_size_from_value(argv[1]);
     rng = gsl_rng_alloc(gsl_rng_default);
     break;
   default:
