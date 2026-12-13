@@ -1,0 +1,171 @@
+require 'test_helper'
+
+# Argument checks for sizes, indexes and operand types. Each bad call here
+# used to read or write outside a buffer, divide by zero, or dereference a
+# NULL pointer. They now raise a Ruby exception, and the valid forms still
+# return the expected values.
+class GSLArgumentChecksTest < GSL::TestCase
+  def empty_vector
+    GSL::Vector[1.0, 2.0].subvector(0, 0)
+  end
+
+  def test_negative_matrix_sizes_raise
+    assert_raises(RangeError) { GSL::Matrix.hilbert(-3) }
+    assert_raises(RangeError) { GSL::Matrix.invhilbert(-3) }
+    assert_raises(RangeError) { GSL::Matrix.pascal(-2) }
+    assert_raises(RangeError) { GSL::Matrix.indgen(-2, 3) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.eye(-2) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.identity(-3) }
+    assert_equal [2, 2], GSL::Matrix.hilbert(2).size
+    assert_equal [3, 3], GSL::Matrix::Complex.eye(3).size
+  end
+
+  def test_combination_index_and_value_are_checked
+    c = GSL::Combination.calloc(4, 2)
+    assert_raises(IndexError) { c.set(3, 1) }
+    assert_raises(IndexError) { c.set(-1, 1) }
+    assert_raises(IndexError) { c.get(2) }
+    assert_raises(ArgumentError) { c.set(1, 9) }
+    c.set(1, 3)
+    assert_equal [0, 3], c.data.to_a
+  end
+
+  def test_rotate_needs_three_elements
+    assert_raises(ArgumentError) { GSL::Vector[1.0].rotateY(0.5) }
+    assert_raises(ArgumentError) { GSL::Vector[1.0, 2.0, 3.0, 4.0].rotateX(0.5) }
+    r = GSL::Vector[1.0, 0.0, 0.0].rotateZ(Math::PI / 2)
+    assert_in_delta 0.0, r[0], 1e-12
+    assert_in_delta 1.0, r[1], 1e-12
+  end
+
+  def test_rotate_reads_strided_views
+    m = GSL::Matrix[[1.0, 9.0], [0.0, 9.0], [0.0, 9.0]]
+    r = m.col(0).rotateZ(Math::PI / 2)
+    assert_in_delta 0.0, r[0], 1e-12
+    assert_in_delta 1.0, r[1], 1e-12
+    assert_in_delta 0.0, r[2], 1e-12
+  end
+
+  def test_fft_convolution_needs_equal_lengths
+    assert_raises(ArgumentError) { GSL::Vector[1.0, 2, 3, 4, 5, 6].convolve(GSL::Vector[1.0, 2]) }
+    assert_raises(ArgumentError) { GSL::Vector[1.0, 2, 3, 4].correlate(GSL::Vector[1.0, 2]) }
+    out = GSL::Vector[1.0, 2, 3, 4].convolve(GSL::Vector[1.0, 0, 0, 0])
+    [1.0, 2.0, 3.0, 4.0].each_with_index { |x, i| assert_in_delta x, out[i], 1e-9 }
+  end
+
+  def test_histogram_percentile_stays_in_range
+    assert_in_delta 4.0, GSL::Histogram.alloc(4, [0.0, 4.0]).median, 1e-12
+    h = GSL::Histogram.alloc(4, [0.0, 4.0])
+    h.increment(1.0)
+    assert_in_delta 4.0, h.percentile(1.0), 1e-12
+    assert_in_delta 1.0, h.percentile_inv(10.0), 1e-12
+  end
+
+  def test_bsearch_indexes_are_checked
+    v = GSL::Vector[1.0, 2, 3, 4]
+    assert_equal 1, v.bsearch(2.5)
+    assert_equal 1, v.bsearch(2.5, 0, 3)
+    assert_raises(RangeError) { v.bsearch(2.5, 0, 100_000) }
+    assert_raises(RangeError) { v.bsearch(2.5, -1, 3) }
+    assert_raises(ArgumentError) { v.bsearch(2.5, 3, 0) }
+  end
+
+  def test_ary_to_gv_needs_an_array
+    assert_raises(TypeError) { GSL::Vector.ary_to_gv(5) }
+  end
+
+  def test_complex_scalar_with_complex_vector_and_matrix
+    z = GSL::Complex.alloc(1.0, 2.0)
+    prod = z * GSL::Vector::Complex[[1.0, 0.0], [0.0, 1.0]]
+    assert_equal [1.0, 2.0, -2.0, 1.0], prod.to_a
+    quot = GSL::Complex.alloc(2.0, 0.0) / GSL::Vector::Complex[[1.0, 0.0], [2.0, 0.0]]
+    assert_equal [2.0, 0.0, 1.0, 0.0], quot.to_a
+    m = GSL::Complex.alloc(2.0, 0.0) * GSL::Matrix::Complex.eye(2)
+    assert_in_delta 2.0, m[0, 0].re, 1e-12
+    assert_in_delta 0.0, m[0, 1].re, 1e-12
+  end
+
+  def test_lu_det_keeps_the_permutation_and_checks_shape
+    m = GSL::Matrix[[4.0, 3.0], [6.0, 3.0]]
+    assert_in_delta(-6.0, GSL::Linalg::LU.det(m), 1e-12)
+    assert_in_delta(-6.0, GSL::Linalg::LU.det(m, GSL::Permutation.alloc(2), 1), 1e-12)
+    assert_raises(ArgumentError) { GSL::Linalg::LU.det(m, GSL::Permutation.alloc(3), 1) }
+    assert_raises(ArgumentError) { GSL::Linalg::LU.det(GSL::Matrix.alloc(2, 3)) }
+  end
+
+  def test_complex_lu_lndet_needs_a_square_matrix
+    assert_raises(ArgumentError) { GSL::Matrix::Complex.alloc(2, 3).LU_lndet }
+    assert_in_delta 0.0, GSL::Matrix::Complex.eye(2).LU_lndet, 1e-12
+  end
+
+  def test_weighted_stats_need_matching_sizes
+    x = GSL::Vector[1.0, 2, 3]
+    short = GSL::Vector[1.0]
+    assert_raises(ArgumentError) { x.wmean(short) }
+    assert_raises(ArgumentError) { x.wvariance(short, 2.0) }
+    assert_raises(ArgumentError) { x.wabsdev(short, 2.0) }
+    assert_raises(ArgumentError) { x.wskew_m_sd(short, 2.0, 1.0) }
+    assert_raises(ArgumentError) { x.wkurtosis_m_sd(short, 2.0, 1.0) }
+    assert_in_delta 2.0, x.wmean(GSL::Vector[1.0, 1, 1]), 1e-12
+  end
+
+  def test_stats_on_empty_data_raise
+    v = empty_vector
+    assert_raises(ArgumentError) { GSL::Stats.max(v) }
+    assert_raises(ArgumentError) { GSL::Stats.min(v) }
+    assert_raises(ArgumentError) { GSL::Stats.minmax(v) }
+    assert_raises(ArgumentError) { GSL::Stats.max_index(v) }
+    assert_raises(ArgumentError) { GSL::Stats.min_index(v) }
+    assert_raises(ArgumentError) { GSL::Stats.minmax_index(v) }
+    assert_raises(ArgumentError) { GSL::Stats.median_from_sorted_data(v) }
+    assert_raises(ArgumentError) { GSL::Stats.median(v) }
+    assert_raises(ArgumentError) { GSL::Stats.lag1_autocorrelation(v) }
+    assert_raises(ArgumentError) { v.quantile_from_sorted_data(0.5) }
+  end
+
+  def test_vector_min_max_on_empty_raise
+    v = empty_vector
+    %i[max min minmax maxmin max_index min_index minmax_index maxmin_index].each do |name|
+      assert_raises(ArgumentError, name.to_s) { v.send(name) }
+    end
+    assert_equal 3.0, GSL::Vector[1.0, 3, 2].max
+    assert_equal [0, 1], GSL::Vector[1.0, 3, 2].minmax_index
+  end
+
+  def test_quantile_fraction_is_checked
+    v = GSL::Vector[1.0, 2, 3]
+    assert_raises(ArgumentError) { v.quantile_from_sorted_data(Float::NAN) }
+    assert_raises(ArgumentError) { v.quantile_from_sorted_data(1.5) }
+    assert_in_delta 2.0, v.quantile_from_sorted_data(0.5), 1e-12
+  end
+
+  def test_poly_eval_checks_coefficient_count
+    assert_raises(ArgumentError) { GSL::Poly.eval(GSL::Vector[], 1.0) }
+    assert_raises(ArgumentError) { GSL::Poly.eval(GSL::Vector[1.0, 2.0], 5, 3.0) }
+    assert_raises(ArgumentError) { GSL::Poly.eval(GSL::Vector[1.0, 2.0], -1, 3.0) }
+    assert_raises(ArgumentError) { GSL::Poly.complex_eval([], 1.0) }
+    assert_raises(ArgumentError) { GSL::Poly[].eval(1.0) }
+    assert_in_delta 7.0, GSL::Poly.eval(GSL::Vector[1.0, 2.0], 3.0), 1e-12
+    assert_in_delta 1.0, GSL::Poly.eval(GSL::Vector[1.0, 2.0], 1, 3.0), 1e-12
+    assert_in_delta 7.0, GSL::Poly.complex_eval([1.0, 2.0], 3.0), 1e-12
+    assert_in_delta 7.0, GSL::Poly[1.0, 2.0].eval(3.0), 1e-12
+  end
+
+  def test_integer_division_by_zero_raises
+    a = GSL::Vector::Int[4, 6]
+    assert_raises(ZeroDivisionError) { a.div!(GSL::Vector::Int[2, 0]) }
+    assert_equal [4, 6], a.to_a
+    a.div!(GSL::Vector::Int[2, 3])
+    assert_equal [2, 2], a.to_a
+    assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / GSL::Matrix::Int[[2, 0]] }
+    assert_equal [[2, 2]], (GSL::Matrix::Int[[4, 6]] / GSL::Matrix::Int[[2, 3]]).to_a
+  end
+
+  def test_integer_division_by_zero_scalar_raises
+    a = GSL::Vector::Int[4, 6]
+    assert_raises(ZeroDivisionError) { a.div!(0) }
+    assert_equal [4, 6], a.to_a
+    assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0 }
+    assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0.5 }
+  end
+end

@@ -308,6 +308,7 @@ VALUE rb_ary_to_gv(VALUE klass, VALUE ary)
 {
   gsl_vector *v = NULL;
   size_t i, size;
+  Check_Type(ary, T_ARRAY);
   size = RARRAY_LEN(ary);
   v = gsl_vector_alloc(size);
   if (v == NULL) rb_raise(rb_eNoMemError, "gsl_vector_alloc failed");

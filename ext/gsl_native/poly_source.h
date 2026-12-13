@@ -104,6 +104,10 @@ static VALUE rb_gsl_poly_eval_singleton(VALUE klass, VALUE a, VALUE x)
                rb_class2name(CLASS_OF(a)));
     }
   }
+  if (N == 0) {
+    if (flag == 1) gsl_vector_free(v);
+    rb_raise(rb_eArgError, "polynomial needs at least one coefficient");
+  }
   switch (TYPE(x)) {
   case T_FIXNUM:
   case T_BIGNUM:
@@ -249,6 +253,7 @@ static VALUE FUNCTION(rb_gsl_poly,eval)(VALUE obj, VALUE xx)
 #endif
 
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_poly), &VECTOR_DATA_TYPE, p);
+  if (p->size == 0) rb_raise(rb_eArgError, "polynomial needs at least one coefficient");
   if (CLASS_OF(xx) == rb_cRange) xx = rb_gsl_range2ary(xx);
   switch (TYPE(xx)) {
   case T_FIXNUM:
@@ -340,13 +345,19 @@ static VALUE FUNCTION(rb_gsl_poly,eval2)(int argc, VALUE *argv, VALUE obj)
     break;
   case 3:
     TypedData_Get_Struct(argv[0], GSL_TYPE(gsl_poly), &VECTOR_DATA_TYPE, p);
-    size = FIX2INT(argv[1]);
+    Check_Type(argv[1], T_FIXNUM);
+    size = (size_t) FIX2LONG(argv[1]);
     xx = argv[2];
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
     break;
   }
+  if (p->size == 0) rb_raise(rb_eArgError, "polynomial needs at least one coefficient");
+  if (argc == 3 && FIX2LONG(argv[1]) < 0)
+    rb_raise(rb_eArgError, "coefficient count must not be negative");
+  if (size == 0 || size > p->size)
+    rb_raise(rb_eArgError, "coefficient count must be between 1 and %d", (int) p->size);
   if (CLASS_OF(xx) == rb_cRange) xx = rb_gsl_range2ary(xx);
   switch (TYPE(xx)) {
   case T_FIXNUM:

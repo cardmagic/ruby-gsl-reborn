@@ -121,6 +121,25 @@ static VALUE rb_gsl_interp_min_size(VALUE obj)
   return INT2FIX(gsl_interp_min_size(rgi->p));
 }
 
+/* gsl_interp_bsearch reads v->data[index] directly, so the vector must be
+   contiguous and both indexes must lie inside it. The one- and two-argument
+   forms search the whole vector. */
+static size_t rb_gsl_bsearch_last(const gsl_vector *v)
+{
+  if (v->size == 0) rb_raise(rb_eArgError, "vector must not be empty");
+  if (v->stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
+  return v->size - 1;
+}
+
+static size_t rb_gsl_bsearch_index(VALUE idx, const gsl_vector *v)
+{
+  double d = NUM2DBL(idx);
+  size_t last = rb_gsl_bsearch_last(v);
+  if (!(d >= 0.0 && d <= (double) last))
+    rb_raise(rb_eRangeError, "index %g outside 0..%lu", d, (unsigned long) last);
+  return (size_t) d;
+}
+
 static VALUE rb_gsl_interp_bsearch(int argc, VALUE *argv, VALUE obj)
 {
   gsl_vector *v = NULL;
@@ -134,16 +153,16 @@ static VALUE rb_gsl_interp_bsearch(int argc, VALUE *argv, VALUE obj)
       Need_Float(argv[1]);
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
       x = NUM2DBL(argv[1]);
-      indexl = gsl_vector_get(v, 0);
-      indexh = gsl_vector_get(v, v->size-1);
+      indexl = 0;
+      indexh = rb_gsl_bsearch_last(v);
       break;
     case 4:
       CHECK_VECTOR(argv[0]);
       Need_Float(argv[1]); Need_Float(argv[2]); Need_Float(argv[3]);
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
       x = NUM2DBL(argv[1]);
-      indexl = NUM2DBL(argv[2]);
-      indexh = NUM2DBL(argv[3]);
+      indexl = rb_gsl_bsearch_index(argv[2], v);
+      indexh = rb_gsl_bsearch_index(argv[3], v);
       break;
     default:
       rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 4)", argc);
@@ -156,14 +175,14 @@ static VALUE rb_gsl_interp_bsearch(int argc, VALUE *argv, VALUE obj)
     case 1:
       Need_Float(argv[0]);
       x = NUM2DBL(argv[0]);
-      indexl = gsl_vector_get(v, 0);
-      indexh = gsl_vector_get(v, v->size-1);
+      indexl = 0;
+      indexh = rb_gsl_bsearch_last(v);
       break;
     case 3:
       Need_Float(argv[0]); Need_Float(argv[1]); Need_Float(argv[2]);
       x = NUM2DBL(argv[0]);
-      indexl = NUM2DBL(argv[1]);
-      indexh = NUM2DBL(argv[2]);
+      indexl = rb_gsl_bsearch_index(argv[1], v);
+      indexh = rb_gsl_bsearch_index(argv[2], v);
       break;
     default:
       rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 3)", argc);
@@ -171,6 +190,9 @@ static VALUE rb_gsl_interp_bsearch(int argc, VALUE *argv, VALUE obj)
     }
     break;
   }
+  if (indexl > indexh)
+    rb_raise(rb_eArgError, "lower index %lu is above upper index %lu",
+             (unsigned long) indexl, (unsigned long) indexh);
   return INT2FIX(gsl_interp_bsearch(v->data, x, indexl, indexh));
 }
 

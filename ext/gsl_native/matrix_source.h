@@ -1734,7 +1734,7 @@ static VALUE FUNCTION(rb_gsl_matrix,pascal1)(VALUE obj, VALUE n)
   BASE x;
   size_t i, j, dim;
   CHECK_FIXNUM(n);
-  dim = (size_t) FIX2INT(n);
+  dim = rb_gsl_size_from_value(n);
   m = FUNCTION(gsl_matrix,alloc)(dim, dim);
   for (j = 0; j < dim; j++) FUNCTION(gsl_matrix,set)(m, 0, j, (BASE) 1);
   for (i = 1; i < dim; i++) {
@@ -1754,7 +1754,7 @@ static VALUE FUNCTION(rb_gsl_matrix,hilbert)(VALUE obj, VALUE n)
   double x;
   size_t i, j, dim;
   CHECK_FIXNUM(n);
-  dim = (size_t) FIX2INT(n);
+  dim = rb_gsl_size_from_value(n);
   m = FUNCTION(gsl_matrix,alloc)(dim, dim);
   for (i = 0; i < dim; i++) {
     for (j = 0; j < dim; j++) {
@@ -1772,7 +1772,7 @@ static VALUE FUNCTION(rb_gsl_matrix,invhilbert)(VALUE obj, VALUE n)
   double x, y;
   size_t i, j, dim;
   CHECK_FIXNUM(n);
-  dim = (size_t) FIX2INT(n);
+  dim = rb_gsl_size_from_value(n);
   m = FUNCTION(gsl_matrix,alloc)(dim, dim);
   for (i = 0; i < dim; i++) {
     for (j = 0; j < dim; j++) {
@@ -1903,8 +1903,8 @@ static VALUE FUNCTION(rb_gsl_matrix,indgen_singleton)(int argc, VALUE *argv, VAL
     start = NUMCONV2(argv[2]);
   /* no break */
   case 2:
-    n1 = NUM2INT(argv[0]);
-    n2 = NUM2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2-4)", argc);

@@ -1804,6 +1804,10 @@ static double histogram_percentile(const gsl_histogram *h, double f)
     if ((s+val) > sf) break;
     s += val;
   }
+  /* The percentile was not reached inside any bin, for example f >= 1 or an
+     empty histogram. range[n] is the last valid edge; range[n+1] does not
+     exist. */
+  if (i >= h->n) return h->range[h->n];
   ri = h->range[i];
   ri1 = h->range[i+1];
   x = (sf - s)*(ri1 - ri)/val + ri;
@@ -1841,6 +1845,8 @@ static double histogram_percentile_inv(const gsl_histogram *h, double x)
     if (h->range[i+1] > x) break;
     s += val;
   }
+  /* x is at or above the upper edge, so every bin counts. */
+  if (i >= h->n) return s/sum;
   ri = h->range[i];
   ri1 = h->range[i+1];
   q = s + val/(ri1 - ri)*(x - ri);

@@ -98,6 +98,26 @@ static void rbgsl_calc_conv_corr_c(const double *data1, const double *data2,
   }
 }
 
+/* Both operands must have the same, nonzero length: the product is taken
+   element by element over size1 elements of each. */
+static void rb_gsl_fft_conv_corr_check_sizes(size_t size1, size_t size2)
+{
+  if (size1 != size2)
+    rb_raise(rb_eArgError, "vector lengths differ (%lu and %lu)",
+             (unsigned long) size1, (unsigned long) size2);
+  if (size1 == 0)
+    rb_raise(rb_eArgError, "vectors must not be empty");
+}
+
+static gsl_vector *rb_gsl_fft_conv_corr_copy(const double *data, size_t size, size_t stride)
+{
+  gsl_vector *v;
+  size_t i;
+  v = gsl_vector_alloc(size);
+  for (i = 0; i < size; i++) v->data[i] = data[i*stride];
+  return v;
+}
+
 static VALUE rb_gsl_fft_conv_corr(int argc, VALUE *argv, VALUE obj,
                                   enum FFT_CONV_CORR flag1,
                                   enum FFT_CONV_CORR flag2)
@@ -117,6 +137,7 @@ static VALUE rb_gsl_fft_conv_corr(int argc, VALUE *argv, VALUE obj,
   case 3:
     data1 = get_ptr_double3(obj, &size1, &stride1, &naflag1);
     data2 = get_ptr_double3(argv[0], &size2, &stride2, &naflag2);
+    rb_gsl_fft_conv_corr_check_sizes(size1, size2);
     CHECK_WAVETABLE(argv[1]);
     TypedData_Get_Struct(argv[1], gsl_fft_halfcomplex_wavetable, &gsl_fft_halfcomplex_wavetable_data_type, table);
     CHECK_WORKSPACE(argv[2]);
@@ -125,6 +146,7 @@ static VALUE rb_gsl_fft_conv_corr(int argc, VALUE *argv, VALUE obj,
   case 2:
     data1 = get_ptr_double3(obj, &size1, &stride1, &naflag1);
     data2 = get_ptr_double3(argv[0], &size2, &stride2, &naflag2);
+    rb_gsl_fft_conv_corr_check_sizes(size1, size2);
     if (WAVETABLE_P(argv[1])) {
       TypedData_Get_Struct(argv[1], gsl_fft_halfcomplex_wavetable, &gsl_fft_halfcomplex_wavetable_data_type, table);
       space = gsl_fft_real_workspace_alloc(size1);
@@ -143,6 +165,7 @@ static VALUE rb_gsl_fft_conv_corr(int argc, VALUE *argv, VALUE obj,
   case 1:
     data1 = get_ptr_double3(obj, &size1, &stride1, &naflag1);
     data2 = get_ptr_double3(argv[0], &size2, &stride2, &naflag2);
+    rb_gsl_fft_conv_corr_check_sizes(size1, size2);
     table = gsl_fft_halfcomplex_wavetable_alloc(size1);
     space = gsl_fft_real_workspace_alloc(size1);
     flagt = 1;
@@ -177,39 +200,27 @@ static VALUE rb_gsl_fft_conv_corr(int argc, VALUE *argv, VALUE obj,
   default:
     break;
   }
+  /* Work on contiguous copies. The transforms below and
+     rbgsl_calc_conv_corr_c index the data with stride 1, so a strided view
+     used directly would be read and written past its elements. */
+  vtmp1 = rb_gsl_fft_conv_corr_copy(data1, size1, stride1);
+  vtmp2 = rb_gsl_fft_conv_corr_copy(data2, size2, stride2);
+  data1 = vtmp1->data;
+  data2 = vtmp2->data;
   switch (flag1) {
   case RB_GSL_FFT_REAL:  // do FFT
-    vtmp1 = gsl_vector_alloc(size1);
-    vtmp2 = gsl_vector_alloc(size2);
-    memcpy(vtmp1->data, data1, sizeof(double)*size1);
-    memcpy(vtmp2->data, data2, sizeof(double)*size2);
-    data1 = vtmp1->data;
-    data2 = vtmp2->data;
     rtable = gsl_fft_real_wavetable_alloc(size1);
     if (size1 == space->n) {
-      gsl_fft_real_transform(data1, stride1, size1, rtable, space);
+      gsl_fft_real_transform(data1, 1, size1, rtable, space);
+      gsl_fft_real_transform(data2, 1, size2, rtable, space);
     } else {
       space2 = gsl_fft_real_workspace_alloc(size1);
-      gsl_fft_real_transform(data1, stride1, size1, rtable, space2);
-      /* no freeing space2 here */
-    }
-    if (size1 != size2) {
-      if (rtable) gsl_fft_real_wavetable_free(rtable);
-      rtable = gsl_fft_real_wavetable_alloc(size2);
-    }
-    if (size2 == space->n) {
-      gsl_fft_real_transform(data2, stride2, size2, rtable, space);
-    } else if (size2 == size1) {
-      gsl_fft_real_transform(data2, stride2, size2, rtable, space2);
+      gsl_fft_real_transform(data1, 1, size1, rtable, space2);
+      gsl_fft_real_transform(data2, 1, size2, rtable, space2);
       gsl_fft_real_workspace_free(space2);
-    } else {
-      if (space2) gsl_fft_real_workspace_free(space2);
-      space2 = gsl_fft_real_workspace_alloc(size2);
-      gsl_fft_real_transform(data2, stride2, size2, rtable, space2);
-      gsl_fft_real_workspace_free(space2);
+      space2 = NULL;
     }
     gsl_fft_real_wavetable_free(rtable);
-    space2 = NULL;
     rtable = NULL;
     break;
   case RB_GSL_FFT_HALFCOMPLEX:

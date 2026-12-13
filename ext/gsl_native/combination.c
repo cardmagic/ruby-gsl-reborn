@@ -93,8 +93,9 @@ static VALUE rb_gsl_combination_get(VALUE obj, VALUE ii)
   size_t i;
   CHECK_FIXNUM(ii);
   TypedData_Get_Struct(obj, gsl_combination, &gsl_combination_data_type, c);
-  i = FIX2INT(ii);
-  if (i > c->n) rb_raise(rb_eIndexError, "index out of range");
+  if (FIX2LONG(ii) < 0 || (size_t) FIX2LONG(ii) >= c->k)
+    rb_raise(rb_eIndexError, "index out of range");
+  i = (size_t) FIX2LONG(ii);
   return INT2FIX(gsl_combination_get(c, i));
 }
 
@@ -105,8 +106,12 @@ static VALUE rb_gsl_combination_set(VALUE obj, VALUE ii, VALUE val)
   CHECK_FIXNUM(ii);
   CHECK_FIXNUM(val);
   TypedData_Get_Struct(obj, gsl_combination, &gsl_combination_data_type, c);
-  i = FIX2INT(ii);
-  c->data[i] = FIX2INT(val);
+  if (FIX2LONG(ii) < 0 || (size_t) FIX2LONG(ii) >= c->k)
+    rb_raise(rb_eIndexError, "index out of range");
+  if (FIX2LONG(val) < 0 || (size_t) FIX2LONG(val) >= c->n)
+    rb_raise(rb_eArgError, "value must be in 0...%lu", (unsigned long) c->n);
+  i = (size_t) FIX2LONG(ii);
+  c->data[i] = (size_t) FIX2LONG(val);
   return obj;
 }
 
