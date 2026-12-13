@@ -1030,8 +1030,15 @@ static VALUE rb_gsl_poly_dd_init(VALUE obj, VALUE vxa, VALUE vya)
 {
   gsl_vector *xa = NULL, *ya = NULL;
   gsl_poly *dd = NULL;
+  CHECK_VECTOR(vxa);
+  CHECK_VECTOR(vya);
   TypedData_Get_Struct(vxa, gsl_vector, &gsl_vector_data_type, xa);
   TypedData_Get_Struct(vya, gsl_vector, &gsl_vector_data_type, ya);
+  if (xa->size == 0 || xa->size != ya->size)
+    rb_raise(rb_eArgError, "xa and ya must be non-empty and the same size (%d != %d)",
+             (int) xa->size, (int) ya->size);
+  if (xa->stride != 1 || ya->stride != 1)
+    rb_raise(rb_eArgError, "xa and ya must be contiguous vectors");
   dd = gsl_vector_alloc(xa->size);
   gsl_poly_dd_init(dd->data, xa->data, ya->data, xa->size);
   return TypedData_Wrap_Struct(cgsl_poly_dd, &gsl_vector_data_type, dd);
@@ -1048,6 +1055,9 @@ static VALUE rb_gsl_poly_dd_eval(VALUE obj, VALUE xxa, VALUE xx)
   TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, dd);
   CHECK_VECTOR(xxa);
   TypedData_Get_Struct(xxa, gsl_vector, &gsl_vector_data_type, xa);
+  if (xa->size < dd->size || xa->stride != 1 || dd->stride != 1)
+    rb_raise(rb_eArgError, "xa must be a contiguous vector of at least %d elements",
+             (int) dd->size);
   switch (TYPE(xx)) {
   case T_FIXNUM:
   case T_BIGNUM:
@@ -1120,6 +1130,8 @@ static VALUE rb_gsl_poly_dd_taylor(int argc, VALUE *argv, VALUE obj)
     CHECK_VECTOR(argv[1]);
     TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, xa);
     if (TYPE(argv[2]) == T_FIXNUM) {
+      if (FIX2INT(argv[2]) <= 0)
+        rb_raise(rb_eArgError, "size must be positive");
       size = FIX2INT(argv[2]);
       w = gsl_vector_alloc(size);
       flag = 1;
@@ -1136,11 +1148,19 @@ static VALUE rb_gsl_poly_dd_taylor(int argc, VALUE *argv, VALUE obj)
     CHECK_VECTOR(argv[3]);
     xp = NUM2DBL(argv[0]);
     TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, xa);
+    if (FIX2INT(argv[2]) <= 0)
+      rb_raise(rb_eArgError, "size must be positive");
     size = FIX2INT(argv[2]);
     TypedData_Get_Struct(argv[3], GSL_TYPE(gsl_vector), &VECTOR_DATA_TYPE, w);
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments");
+  }
+  if (size == 0 || size > dd->size || size > xa->size || size > w->size
+      || dd->stride != 1 || xa->stride != 1 || w->stride != 1) {
+    if (flag == 1) gsl_vector_free(w);
+    rb_raise(rb_eArgError, "size %d must be positive and fit dd, xa and the workspace",
+             (int) size);
   }
   c = gsl_vector_alloc(size);
   gsl_poly_dd_taylor(c->data, xp, dd->data, xa->data, size, w->data);
@@ -1245,10 +1265,23 @@ GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,deconv_vector)(const GSL_TYPE(gsl_vector
   size_t n, i, j, k, jj;
   c2 = FUNCTION(gsl_poly,reduce)(c);
   a2 = FUNCTION(gsl_poly,reduce)(a);
+  aa = FUNCTION(gsl_vector,get)(a2, a2->size - 1);
+  if (aa == 0) {
+    FUNCTION(gsl_vector,free)(c2);
+    FUNCTION(gsl_vector,free)(a2);
+    rb_raise(rb_eZeroDivError, "divided by a zero polynomial");
+  }
+  if (c2->size < a2->size) {
+    n = c2->size;
+    jj = a2->size;
+    FUNCTION(gsl_vector,free)(c2);
+    FUNCTION(gsl_vector,free)(a2);
+    rb_raise(rb_eArgError, "dividend has %d coefficients, fewer than the divisor's %d",
+             (int) n, (int) jj);
+  }
   n = c2->size - a2->size + 1;
   vnew = FUNCTION(gsl_vector,calloc)(n);
-  rtmp = FUNCTION(gsl_vector,alloc)(c2->size - 1);
-  aa = FUNCTION(gsl_vector,get)(a2, a2->size - 1);
+  rtmp = FUNCTION(gsl_vector,alloc)(c2->size > 1 ? c2->size - 1 : 1);
   FUNCTION(gsl_vector,set)(vnew, n-1, FUNCTION(gsl_vector,get)(c2, c2->size-1)/aa);
   for (i = n - 2, k = 1; k < n; i--, k++) {
     x = FUNCTION(gsl_vector,get)(c2, c2->size-1-k);
@@ -1641,6 +1674,18 @@ static VALUE rb_gsl_poly_wfit(int argc, VALUE *argv, VALUE obj)
 #endif
 
 #ifdef BASE_DOUBLE
+static size_t rb_gsl_poly_derivs_len(VALUE n)
+{
+  size_t len = rb_gsl_size_from_value(n);
+  if (len == 0) rb_raise(rb_eArgError, "number of derivatives must be positive");
+  return len;
+}
+
+static void rb_gsl_poly_derivs_check_lenc(size_t lenc)
+{
+  if (lenc == 0) rb_raise(rb_eArgError, "polynomial must have at least one coefficient");
+}
+
 static VALUE rb_gsl_poly_eval_derivs_singleton(int argc, VALUE *argv, VALUE klass)
 {
   VALUE ary;
@@ -1649,13 +1694,14 @@ static VALUE rb_gsl_poly_eval_derivs_singleton(int argc, VALUE *argv, VALUE klas
 
   if (argc < 2) rb_raise(rb_eArgError, "Wrong number of arguments (%d for >= 2)", argc);
   if (rb_obj_is_kind_of(argv[0], rb_cArray)) {
-    v = gsl_vector_alloc(RARRAY_LEN(argv[0]));
-    lenc = v->size;
+    lenc = RARRAY_LEN(argv[0]);
+    rb_gsl_poly_derivs_check_lenc(lenc);
+    if (argc == 2) lenres = lenc + 1;
+    else lenres = rb_gsl_poly_derivs_len(argv[2]);
+    v = gsl_vector_alloc(lenc);
     for (i = 0; i < lenc; i++) {
       gsl_vector_set(v, i, NUM2DBL(rb_ary_entry(argv[0], i)));
     }
-    if (argc == 2) lenres = lenc + 1;
-    else lenres = FIX2INT(argv[2]);
     v2 = gsl_vector_alloc(lenres);
     gsl_poly_eval_derivs(v->data, lenc, NUM2DBL(argv[1]), v2->data, lenres);
     ary = rb_ary_new2(lenres);
@@ -1669,8 +1715,10 @@ static VALUE rb_gsl_poly_eval_derivs_singleton(int argc, VALUE *argv, VALUE klas
   if (rb_obj_is_kind_of(argv[0], cgsl_vector)) {
     TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
     lenc = v->size;
+    rb_gsl_poly_derivs_check_lenc(lenc);
+    if (v->stride != 1) rb_raise(rb_eArgError, "coefficients must be a contiguous vector");
     if (argc == 2) lenres = lenc + 1;
-    else lenres = FIX2INT(argv[2]);
+    else lenres = rb_gsl_poly_derivs_len(argv[2]);
     v2 = gsl_vector_alloc(lenres);
     gsl_poly_eval_derivs(v->data, lenc, NUM2DBL(argv[1]), v2->data, lenres);
     return TypedData_Wrap_Struct(cgsl_poly, &gsl_vector_data_type, v2);
@@ -1683,8 +1731,9 @@ static VALUE rb_gsl_poly_eval_derivs_singleton(int argc, VALUE *argv, VALUE klas
     GetNArray(argv[0], na);
     ptr1 = (double*) na->ptr;
     lenc = na->total;
+    rb_gsl_poly_derivs_check_lenc(lenc);
     if (argc == 2) lenres = lenc + 1;
-    else lenres = FIX2INT(argv[2]);
+    else lenres = rb_gsl_poly_derivs_len(argv[2]);
     shape[0] = lenres;
     ary = na_make_object(NA_DFLOAT, na->rank, shape, CLASS_OF(argv[0]));
     ptr2 = NA_PTR_TYPE(ary,double*);
@@ -1700,12 +1749,14 @@ static VALUE rb_gsl_poly_eval_derivs(int argc, VALUE *argv, VALUE obj)
   size_t lenc, lenres;
   TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, v);
   lenc = v->size;
+  rb_gsl_poly_derivs_check_lenc(lenc);
+  if (v->stride != 1) rb_raise(rb_eArgError, "coefficients must be a contiguous vector");
   switch (argc) {
   case 1:
     lenres = lenc + 1;
     break;
   case 2:
-    lenres = FIX2INT(argv[1]);
+    lenres = rb_gsl_poly_derivs_len(argv[1]);
     break;
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments (%d for > 1)", argc);

@@ -720,6 +720,10 @@ static VALUE rb_gsl_vector_complex_subvector_with_stride(VALUE obj, VALUE o, VAL
   if(offset < 0) {
     offset += v->size;
   }
+  if(offset < 0 || FIX2INT(nn) < 0) {
+    rb_raise(rb_eRangeError, "offset or length out of range for Vector::Complex of length %d", (int) v->size);
+  }
+  rb_gsl_check_strided_range(v->size, (size_t)offset, (size_t)(ptrdiff_t)FIX2INT(s), (size_t)FIX2INT(nn));
   vv = gsl_vector_complex_view_alloc();
   *vv = gsl_vector_complex_subvector_with_stride(v, (size_t)offset, FIX2INT(s), FIX2INT(nn));
   if (VECTOR_COMPLEX_ROW_P(obj))

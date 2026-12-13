@@ -168,4 +168,57 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0 }
     assert_raises(ZeroDivisionError) { GSL::Matrix::Int[[4, 6]] / 0.5 }
   end
+
+  def test_subvector_ranges_stay_inside_the_vector
+    v = GSL::Vector[1.0, 2.0, 3.0, 4.0]
+    assert_raises(GSL::ERROR::EINVAL) { v[4, -2] }
+    assert_raises(GSL::ERROR::EINVAL) { GSL::Vector::Int[1, 2, 3, 4][4, -2] }
+    assert_raises(GSL::ERROR::EINVAL) { v[0, 2, 3] }
+    assert_raises(RangeError) { v[-5, 2] }
+    assert_raises(GSL::ERROR::EINVAL) { v.subvector_with_stride(1, -1, 3) }
+    assert_raises(GSL::ERROR::EINVAL) { GSL::Vector::Complex.alloc(4).subvector_with_stride(0, 2, 3) }
+    assert_equal [4.0, 3.0], v[3, -2].to_a
+    assert_equal [1.0, 3.0], v[0, 2, 2].to_a
+    assert_equal [4.0, 3.0, 2.0, 1.0], v.subvector_with_stride(3, -1, 4).to_a
+  end
+
+  def test_complex_lu_det_needs_a_square_matrix
+    assert_raises(ArgumentError) { GSL::Matrix::Complex.alloc(2, 1).LU_det }
+    assert_raises(ArgumentError) { GSL::Linalg::Complex::LU.det(GSL::Matrix::Complex.alloc(2, 1)) }
+    det = GSL::Matrix::Complex.eye(3).LU_det
+    assert_in_delta 1.0, det.real, 1e-12
+    assert_in_delta 0.0, det.imag, 1e-12
+  end
+
+  def test_divided_differences_check_sizes
+    assert_raises(ArgumentError) { GSL::Poly.dd_init(GSL::Vector[1.0, 2.0, 3.0], GSL::Vector[1.0]) }
+    xa = GSL::Vector[1.0, 2.0, 3.0]
+    dd = GSL::Poly.dd_init(xa, GSL::Vector[1.0, 4.0, 9.0])
+    assert_raises(ArgumentError) { dd.eval(GSL::Vector[1.0], 2.5) }
+    assert_raises(ArgumentError) { dd.taylor(0.0, xa, 10) }
+    assert_raises(ArgumentError) { dd.taylor(0.0, xa, -1) }
+    assert_in_delta 6.25, dd.eval(xa, 2.5), 1e-12
+    assert_equal [0.0, 0.0, 1.0], dd.taylor(0.0, xa).to_a
+  end
+
+  def test_eval_derivs_needs_a_positive_length
+    assert_raises(RangeError) { GSL::Poly.eval_derivs([1.0, 2.0], 1.0, -1) }
+    assert_raises(ArgumentError) { GSL::Poly.eval_derivs([1.0, 2.0], 1.0, 0) }
+    assert_raises(ArgumentError) { GSL::Poly.eval_derivs([], 1.0) }
+    assert_raises(RangeError) { GSL::Poly[1.0, 2.0].eval_derivs(1.0, -3) }
+    assert_equal [17.0, 14.0, 6.0, 0.0], GSL::Poly.eval_derivs([1.0, 2.0, 3.0], 2.0)
+  end
+
+  def test_histogram_rebin_factor_must_be_positive
+    h = GSL::Histogram.alloc(4, [0, 4])
+    assert_raises(ArgumentError) { h.rebin(0) }
+    assert_raises(ArgumentError) { h.rebin(-1) }
+    assert_equal 2, h.rebin(2).bins
+  end
+
+  def test_poly_deconv_checks_the_divisor
+    assert_raises(ZeroDivisionError) { GSL::Poly::Int.deconv(GSL::Poly::Int[4], GSL::Vector::Int.alloc(2)) }
+    assert_raises(ArgumentError) { GSL::Poly::Int.deconv(GSL::Poly::Int[1, 2], GSL::Poly::Int[1, 2, 3]) }
+    assert_equal [2.0, 1.0], GSL::Poly.deconv(GSL::Poly[2.0, 3.0, 1.0], GSL::Poly[1.0, 1.0]).to_a
+  end
 end
