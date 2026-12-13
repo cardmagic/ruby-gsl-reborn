@@ -1349,9 +1349,12 @@ VALUE FUNCTION(rb_gsl_matrix,power)(VALUE obj, VALUE bb)
 {
   GSL_TYPE(gsl_matrix) *m = NULL, *mtmp = NULL, *mnew = NULL;
   size_t i, b;
+  long e;
   CHECK_FIXNUM(bb);
   Data_Get_Mat(obj, m);
-  b = FIX2INT(bb);
+  e = FIX2LONG(bb);
+  if (e < 0) rb_raise(rb_eArgError, "negative exponent %ld", e);
+  b = (size_t)e;
   mtmp = FUNCTION(gsl_matrix,alloc)(m->size1, m->size2);
   mnew = FUNCTION(gsl_matrix,alloc)(m->size1, m->size2);
   FUNCTION(gsl_matrix,memcpy)(mnew, m);

@@ -221,4 +221,47 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_raises(ArgumentError) { GSL::Poly::Int.deconv(GSL::Poly::Int[1, 2], GSL::Poly::Int[1, 2, 3]) }
     assert_equal [2.0, 1.0], GSL::Poly.deconv(GSL::Poly[2.0, 3.0, 1.0], GSL::Poly[1.0, 1.0]).to_a
   end
+
+  def test_complex_matrix_dimensions_are_checked
+    assert_raises(RangeError) { GSL::Matrix::Complex.alloc(-2**31, -2**31) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.calloc(-1, 2) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.calloc(2**30, 2**30) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.eye(2**30) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.identity(2**30) }
+    assert_raises(RangeError) { GSL::Matrix::Complex.indgen(2**30, 2**30) }
+    assert_equal [2, 3], GSL::Matrix::Complex[2, 3].size
+  end
+
+  def test_matrix_power_rejects_a_negative_exponent
+    m = GSL::Matrix.alloc([1.0, 1.0, 0.0, 1.0], 2, 2)
+    assert_raises(ArgumentError) { m.power(-1) }
+    assert_raises(ArgumentError) { m ** -2 }
+    assert_raises(ArgumentError) { GSL::Matrix::Int.alloc([1, 2, 3, 4], 2, 2) ^ -3 }
+    assert_equal [[1.0, 3.0], [0.0, 1.0]], (m ** 3).to_a
+  end
+
+  def test_circulant_of_an_empty_vector_is_empty
+    assert_equal [0, 0], GSL::Matrix.circulant([]).size
+    assert_equal [0, 0], GSL::Vector.alloc(0).to_m_circulant.size
+    assert_equal [[3.0, 1.0, 2.0], [2.0, 3.0, 1.0], [1.0, 2.0, 3.0]],
+                 GSL::Matrix.circulant([1.0, 2.0, 3.0]).to_a
+  end
+
+  def test_random_direction_needs_a_positive_dimension
+    r = GSL::Rng.alloc
+    assert_raises(ArgumentError) { r.dir_nd(0) }
+    assert_raises(RangeError) { r.dir_nd(-1) }
+    assert_raises(ArgumentError) { GSL::Ran.dir_nd(r, 0) }
+    assert_equal 3, r.dir_nd(3).size
+  end
+
+  def test_poisson_mean_must_be_finite_and_in_range
+    r = GSL::Rng.alloc
+    assert_raises(RangeError) { r.poisson(Float::INFINITY) }
+    assert_raises(RangeError) { r.poisson(Float::NAN) }
+    assert_raises(RangeError) { GSL::Ran.poisson(r, 1e300) }
+    assert_raises(RangeError) { r.poisson(1e300, 2) }
+    assert_kind_of Integer, r.poisson(3.0)
+    assert_equal 2, r.poisson(1e9, 2).size
+  end
 end

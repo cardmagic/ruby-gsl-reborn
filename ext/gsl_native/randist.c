@@ -692,6 +692,20 @@ static VALUE rb_gsl_ran_gumbel2_pdf(VALUE obj, VALUE x, VALUE a, VALUE b)
 
 static VALUE rb_gsl_ran_poisson(int argc, VALUE *argv, VALUE obj)
 {
+  int mu_index;
+  switch (TYPE(obj)) {
+  case T_MODULE: case T_CLASS: case T_OBJECT:
+    mu_index = 1;
+    break;
+  default:
+    mu_index = 0;
+    break;
+  }
+  /* gsl_ran_poisson does not return for an infinite mean, and a draw near
+     a huge mean overflows its unsigned int sum and the int it is stored as.
+     Half of INT_MAX leaves tens of thousands of standard deviations. */
+  if (argc > mu_index && !(NUM2DBL(argv[mu_index]) <= INT_MAX / 2))
+    rb_raise(rb_eRangeError, "mean must be a number no larger than %d", INT_MAX / 2);
   return rb_gsl_ran_eval1_uint(argc, argv, obj, gsl_ran_poisson);
 }
 
@@ -1027,7 +1041,7 @@ static VALUE rb_gsl_ran_dir_nd(int argc, VALUE *argv, VALUE obj)
     case 2:
       CHECK_RNG(argv[0]); CHECK_FIXNUM(argv[1]);
       TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
-      n = FIX2INT(argv[1]);
+      n = rb_gsl_size_from_value(argv[1]);
       break;
     default:
       rb_raise(rb_eArgError, "wrong number of arguments (%d for 1)", argc);
@@ -1038,7 +1052,7 @@ static VALUE rb_gsl_ran_dir_nd(int argc, VALUE *argv, VALUE obj)
     switch (argc) {
     case 1:
       CHECK_FIXNUM(argv[0]);
-      n = FIX2INT(argv[0]);
+      n = rb_gsl_size_from_value(argv[0]);
       TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
       break;
     default:
@@ -1046,6 +1060,8 @@ static VALUE rb_gsl_ran_dir_nd(int argc, VALUE *argv, VALUE obj)
       break;
     }
   }
+  /* gsl_ran_dir_nd never returns for a zero dimension. */
+  if (n == 0) rb_raise(rb_eArgError, "dimension must be at least 1");
   v = gsl_vector_alloc(n);
   gsl_ran_dir_nd(r, n, v->data);
   return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
