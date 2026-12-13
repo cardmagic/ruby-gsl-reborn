@@ -114,6 +114,18 @@ class StringInputTest < GSL::TestCase
     end
   end
 
+  def test_vector_filescan_rejects_nul_bytes
+    [GSL::Vector, GSL::Vector::Int].each do |klass|
+      ["1 2\0\n3 4\n", "1 2\n3 4\0\n5 6\n"].each do |data|
+        Dir.mktmpdir do |dir|
+          name = File.join(dir, 'nul.dat')
+          File.binwrite(name, data)
+          assert_raises(ArgumentError, "#{klass} #{data.inspect}") { klass.filescan(name) }
+        end
+      end
+    end
+  end
+
   def test_complex_printf_rejects_unsafe_formats
     c = GSL::Complex.alloc(1.0, 2.0)
     ['%s', '%s%s%s%s', '%f %f', '%n', '%d', '%8.3Lf', 'no conversion', '%f' + ' ' * 40].each do |fmt|

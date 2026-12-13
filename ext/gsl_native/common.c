@@ -171,16 +171,21 @@ size_t rb_gsl_count_file_lines(const char *filename, int skip_comments)
 int rb_gsl_read_line(FILE *fp, char **buf, size_t *cap)
 {
   size_t len = 0;
+  int c;
   if (*buf == NULL) {
     *cap = 256;
     *buf = ruby_xmalloc(*cap);
   }
-  while (fgets(*buf + len, (int) (*cap - len), fp)) {
-    len += strlen(*buf + len);
-    if (len > 0 && (*buf)[len - 1] == '\n') return 1;
-    *cap *= 2;
-    *buf = ruby_xrealloc(*buf, *cap);
+  while ((c = getc(fp)) != EOF) {
+    if (c == '\0') return -1;
+    if (len + 2 > *cap) {
+      *cap *= 2;
+      *buf = ruby_xrealloc(*buf, *cap);
+    }
+    (*buf)[len++] = (char) c;
+    if (c == '\n') break;
   }
+  (*buf)[len] = '\0';
   return len > 0;
 }
 

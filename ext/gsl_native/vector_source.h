@@ -2335,7 +2335,7 @@ static VALUE FUNCTION(rb_gsl_vector,delete)(VALUE obj, VALUE yy)
 static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
 {
   FILE *fp = NULL;
-  int k, found = 0;
+  int k, r;
   char filename[1024], *line = NULL;
   size_t cap = 0, n = 0, lines, j, ii, jj, lineno;
   GSL_TYPE(gsl_vector) **x;
@@ -2346,15 +2346,15 @@ static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
   lines = rb_gsl_count_file_lines(filename, 1);  /*  vector length */
   if ((fp = fopen(filename, "r")) == NULL)
     rb_raise(rb_eIOError, "cannot open file %s.", filename);
-  while (rb_gsl_read_line(fp, &line, &cap)) {
+  while ((r = rb_gsl_read_line(fp, &line, &cap)) > 0) {
     if (line[0] == '#') continue;
     n = count_columns(line);  /* number of vectors to be created */
-    found = 1;
     break;
   }
-  if (!found) {
+  if (r <= 0) {
     ruby_xfree(line);
     fclose(fp);
+    if (r < 0) rb_raise(rb_eArgError, "%s contains a NUL byte", filename);
     rb_raise(rb_eArgError, "no data lines in %s", filename);
   }
   x = (GSL_TYPE(gsl_vector)**)ruby_xmalloc2(n, sizeof(GSL_TYPE(gsl_vector)*));
@@ -2366,7 +2366,7 @@ static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
   rewind(fp);
   ii = 0;
   lineno = 0;
-  while (ii < lines && rb_gsl_read_line(fp, &line, &cap)) {
+  while (ii < lines && (r = rb_gsl_read_line(fp, &line, &cap)) > 0) {
     char *p = line;
     lineno++;
     if (line[0] == '#') continue;
@@ -2388,6 +2388,7 @@ static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
   ruby_xfree(line);
   ruby_xfree(x);
   fclose(fp);
+  if (r < 0) rb_raise(rb_eArgError, "%s contains a NUL byte", filename);
   return ary;
 }
 #undef FORMAT_TMP
