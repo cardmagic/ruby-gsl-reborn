@@ -459,7 +459,7 @@ static const gsl_multimin_fdfminimizer_type* get_fdfminimizer_type(VALUE t)
   char name[64];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "conjugate_fr") == 0)
       return gsl_multimin_fdfminimizer_conjugate_fr;
     else if (str_tail_grep(name, "conjugate_pr") == 0)
@@ -606,7 +606,7 @@ static const gsl_multimin_fminimizer_type* get_fminimizer_type(VALUE t)
 
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "nmsimplex") == 0)
       return gsl_multimin_fminimizer_nmsimplex;
     if (str_tail_grep(name, "nmsimplex2rand") == 0)

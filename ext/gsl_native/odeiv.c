@@ -356,7 +356,7 @@ static const gsl_odeiv_step_type* rb_gsl_odeiv_step_type_get(VALUE tt)
     }
     break;
   case T_STRING:
-    strcpy(name, STR2CSTR(tt));
+    RB_GSL_COPY_CSTR(name, tt, "type name");
     if (str_tail_grep(name, "rk2") == 0) T = gsl_odeiv_step_rk2;
     else if (str_tail_grep(name, "rk4") == 0) T = gsl_odeiv_step_rk4;
     else if (str_tail_grep(name, "rkf45") == 0) T = gsl_odeiv_step_rkf45;
