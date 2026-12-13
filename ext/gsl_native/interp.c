@@ -459,7 +459,7 @@ const gsl_interp_type* get_interp_type(VALUE t)
     }
     break;
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "linear") == 0) {
       return gsl_interp_linear;
     } else if (str_tail_grep(name, "polynomial") == 0) {

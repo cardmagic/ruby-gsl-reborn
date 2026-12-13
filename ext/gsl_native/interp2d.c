@@ -254,7 +254,7 @@ const gsl_interp2d_type* get_interp2d_type(VALUE t)
           rb_raise(rb_eRuntimeError, "Cannot recognize type %d.\n", type);
       } 
     case T_STRING:
-      strcpy(name, STR2CSTR(t));
+      RB_GSL_COPY_CSTR(name, t, "type name");
 
       if (str_tail_grep("bicubic", name) == 0) {
         return gsl_interp2d_bicubic;

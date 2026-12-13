@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Type names, fit types, file names, and `GSL::Complex#printf` formats are length-checked before they are copied into fixed-size buffers. A string that does not fit raises `ArgumentError`.
+- Solver type names shorter than a candidate name no longer read before the start of the string while matching.
+- `GSL::Complex#printf` accepts only a format with one floating-point conversion and raises `ArgumentError` for any other format.
+- `GSL::Histogram.alloc(filename)` and `GSL::Vector.filescan` count lines in C instead of passing the file name to a shell command. `GSL::Vector.filescan` no longer loops forever on a comment line after the first data line.
+- `GSL_SANITIZE=1` builds turn off `_FORTIFY_SOURCE`, and `GSL_SANITIZE_STACK=1` keeps ASan stack checks on. CI adds a Ruby 3.4 job built with `_setjmp` that runs the suite with stack checks.
 - Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.
 - Add `GSL::Interp2d#eval_extrap` and `#eval_extrap_e` for GSL 2.6, and `GSL::Spline2d#eval_extrap` and `#eval_extrap_e` for GSL 2.7.
 - Add `GSL::Integration::Fixed` (GSL 2.4), `GSL::Integration::Romberg` (GSL 2.5), and `GSL::Integration::Lebedev` (GSL 2.8).

@@ -211,7 +211,7 @@ static VALUE rb_gsl_multifit_fdfsolver_new(int argc, VALUE *argv, VALUE klass)
   case 3:
     switch (TYPE(argv[0])) {
     case T_STRING:
-      strcpy(name, STR2CSTR(argv[0]));
+      RB_GSL_COPY_CSTR(name, argv[0], "type name");
       if (str_tail_grep(name, "lmsder") == 0) {
         T = gsl_multifit_fdfsolver_lmsder;
       } else if (str_tail_grep(name, "lmder") == 0) {
@@ -1713,13 +1713,13 @@ static VALUE rb_gsl_multifit_fit(int argc, VALUE *argv, VALUE klass)
     Data_Get_Vector(argv[0], x);
     Data_Get_Vector(argv[1], y);
     w = NULL;
-    strcpy(fittype, STR2CSTR(argv[2]));
+    RB_GSL_COPY_CSTR(fittype, argv[2], "fit type");
     break;
   case 4:
     Data_Get_Vector(argv[0], x);
     Data_Get_Vector(argv[1], w);
     Data_Get_Vector(argv[2], y);
-    strcpy(fittype, STR2CSTR(argv[3]));
+    RB_GSL_COPY_CSTR(fittype, argv[3], "fit type");
     break;
   default:
     rb_raise(rb_eArgError, "wrong number of arguments");

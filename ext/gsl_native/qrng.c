@@ -35,7 +35,7 @@ static const gsl_qrng_type* get_gsl_qrng_type(VALUE t)
 
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (strstr(name, "niederreiter_2")) return T = gsl_qrng_niederreiter_2;
 #ifdef HAVE_QRNGEXTRA_QRNGEXTRA_H
     else if (strstr(name, "hdsobol")) return T = qrngextra_hdsobol;

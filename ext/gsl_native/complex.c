@@ -165,14 +165,39 @@ static VALUE rb_gsl_complex_print(VALUE obj)
   return obj;
 }
 
+/* Accept a format with exactly one floating-point conversion, such as
+   "%8.3f" or "x=%g", and no other conversions. Anything else would make
+   fprintf read arguments that were never passed. */
+static int rb_gsl_complex_valid_format(const char *fmt)
+{
+  const char *p;
+  int count = 0;
+  for (p = fmt; *p; p++) {
+    if (*p != '%') continue;
+    p++;
+    if (*p == '%') continue;
+    while (*p && strchr("-+ #0", *p)) p++;
+    while (*p >= '0' && *p <= '9') p++;
+    if (*p == '.') {
+      p++;
+      while (*p >= '0' && *p <= '9') p++;
+    }
+    if (*p == '\0' || !strchr("eEfFgGaA", *p)) return 0;
+    count++;
+  }
+  return count == 1;
+}
+
 static VALUE rb_gsl_complex_printf(VALUE obj, VALUE s)
 {
   gsl_complex *c = NULL;
   char tmp[32], format[64];
   Check_Type(s, T_STRING);
   TypedData_Get_Struct(obj, gsl_complex, &gsl_complex_data_type, c);
-  strcpy(tmp, STR2CSTR(s));
-  sprintf(format, "%s %s\n", tmp, tmp);
+  RB_GSL_COPY_CSTR(tmp, s, "format");
+  if (!rb_gsl_complex_valid_format(tmp))
+    rb_raise(rb_eArgError, "format must have one floating-point conversion, such as \"%%8.3f\"");
+  snprintf(format, sizeof(format), "%s %s\n", tmp, tmp);
   fprintf(stdout, format, GSL_REAL(*c), GSL_IMAG(*c));
   return obj;
 }

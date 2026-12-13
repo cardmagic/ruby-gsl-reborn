@@ -12,7 +12,7 @@ gem "ruby-gsl-reborn"
 
 **What you get.** Calls stay in-process, at GSL's C speed: linear algebra, sparse matrices, SVD, statistics, moving-window statistics, digital filters, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
 
-**Compatibility.** GNU GSL 2.x, tested through GSL 2.9. The build finds libgsl with `pkg-config` when it is available and falls back to `gsl-config`. `--with-gsl-dir` and explicit `--with-gsl-version`, `--with-gsl-cflags`, and `--with-gsl-libs` overrides still apply. CI covers Ruby 3.2, 3.3, and 3.4, a GSL 2.9 build from source, and a Ruby 3.4 job that compiles with `GSL_SANITIZE=1` and runs the suite with address and undefined-behavior checks.
+**Compatibility.** GNU GSL 2.x, tested through GSL 2.9. The build finds libgsl with `pkg-config` when it is available and falls back to `gsl-config`. `--with-gsl-dir` and explicit `--with-gsl-version`, `--with-gsl-cflags`, and `--with-gsl-libs` overrides still apply. CI covers Ruby 3.2, 3.3, and 3.4, a GSL 2.9 build from source, and Ruby 3.4 jobs that compile with `GSL_SANITIZE=1` and run the suite with address and undefined-behavior checks, one of them with stack checks on.
 
 Permission is granted to copy, distribute and/or modify this document under
 the terms of the GNU Free Documentation License.
@@ -178,6 +178,8 @@ Compile with address and undefined-behavior checks when you want that instrument
 ```sh
 GSL_SANITIZE=1 bundle exec rake compile
 ```
+
+Stack checks are off by default, because Ruby's own `setjmp` handling confuses them. With a Ruby built using `--with-setjmp-type=_setjmp`, add `GSL_SANITIZE_STACK=1` to keep them on.
 
 `bash test.sh` also runs the suite with and without NMatrix and NArray.
 

@@ -2335,23 +2335,15 @@ static VALUE FUNCTION(rb_gsl_vector,delete)(VALUE obj, VALUE yy)
 static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
 {
   FILE *fp = NULL;
-  int nn, k;
+  int k;
   char buf[1024], filename[1024];
-  size_t n, lines, i, j, ii = 0, jj;
-  long pos;
+  size_t n, lines, j, ii = 0, jj;
   GSL_TYPE(gsl_vector) **x;
   BASE val;
   VALUE ary;
   Check_Type(file, T_STRING);
-  strcpy(filename, STR2CSTR(file));
-  sprintf(buf, "sed '/^#/d' %s | wc", filename);
-  if ((fp = popen(buf, "r")) == NULL)
-    rb_raise(rb_eIOError, "popen failed.");
-  if (fgets(buf, 1024, fp) == NULL)
-    rb_sys_fail(0);
-  pclose(fp);
-  sscanf(buf, "%d", &nn);
-  lines = (size_t) nn;  /*  vector length */
+  RB_GSL_COPY_CSTR(filename, file, "file name");
+  lines = rb_gsl_count_file_lines(filename, 1);  /*  vector length */
   if ((fp = fopen(filename, "r")) == NULL)
     rb_raise(rb_eIOError, "cannot open file %s.", filename);
   while (1) {
@@ -2368,16 +2360,17 @@ static VALUE FUNCTION(rb_gsl_vector,filescan)(VALUE klass, VALUE file)
     rb_ary_store(ary, j, TypedData_Wrap_Struct(GSL_TYPE(cgsl_vector), &VECTOR_DATA_TYPE, x[j]));
   }
   rewind(fp);
-  for (i = 0, ii = 0; ii < lines; i++) {
-    pos = ftell(fp);
-    if (fgets(buf, 1024, fp) == NULL)
-      rb_sys_fail(0);
+  /* Parse each data line from the buffer. Reading with fscanf straight from
+     the file looped forever on a comment line after the first data line. */
+  ii = 0;
+  while (ii < lines && fgets(buf, sizeof(buf), fp)) {
+    char *p = buf;
     if (buf[0] == '#') continue;
-    fseek(fp, pos, SEEK_SET);
-    for (j = 0, jj = 0; jj < n; j++) {
-      k = fscanf(fp, FORMAT_TMP, &val);
-      if (k != 1) continue;
-      FUNCTION(gsl_vector,set)(x[jj++], ii, val);
+    for (jj = 0; jj < n; jj++) {
+      k = 0;
+      if (sscanf(p, FORMAT_TMP "%n", &val, &k) != 1 || k == 0) break;
+      FUNCTION(gsl_vector,set)(x[jj], ii, val);
+      p += k;
     }
     ii += 1;
   }
