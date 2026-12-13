@@ -14,6 +14,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <limits.h>
+#include <stdio.h>
+#include <gsl/gsl_errno.h>
 
 /* Views (subvector, row, col, diagonal, submatrix, real/imag, histogram
    range/bin, solver state, ...) borrow their data from another object. The
@@ -64,6 +66,43 @@ rb_gsl_check_index(VALUE idx, size_t length)
     rb_raise(rb_eRangeError, "index %ld outside length %lu",
              i, (unsigned long)length);
   return (size_t)i;
+}
+
+/* Report a bad subvector the way GSL's own range checks do (GSL::ERROR::EINVAL
+   through the installed handler). If the handler is off, raise RangeError. */
+static void
+rb_gsl_strided_range_error(const char *msg)
+{
+  gsl_error(msg, __FILE__, __LINE__, GSL_EINVAL);
+  rb_raise(rb_eRangeError, "%s", msg);
+}
+
+void
+rb_gsl_check_strided_range(size_t length, size_t offset, size_t stride, size_t n)
+{
+  char msg[160];
+  size_t mag, room;
+  int negative;
+
+  /* GSL itself reports a zero length or zero stride. */
+  if (n == 0 || stride == 0)
+    return;
+  if (offset >= length) {
+    snprintf(msg, sizeof(msg), "offset %lu outside length %lu",
+             (unsigned long)offset, (unsigned long)length);
+    rb_gsl_strided_range_error(msg);
+  }
+  /* A negative stride is stored as its two's complement in a size_t. */
+  negative = stride > SIZE_MAX / 2;
+  mag = negative ? (size_t)0 - stride : stride;
+  room = negative ? offset : length - 1 - offset;
+  if (n - 1 > room / mag) {
+    snprintf(msg, sizeof(msg),
+             "%lu elements from offset %lu with stride %s%lu reach outside length %lu",
+             (unsigned long)n, (unsigned long)offset, negative ? "-" : "",
+             (unsigned long)mag, (unsigned long)length);
+    rb_gsl_strided_range_error(msg);
+  }
 }
 
 size_t

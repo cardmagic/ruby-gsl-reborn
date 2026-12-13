@@ -422,6 +422,10 @@ size_t rb_gsl_size_from_value(VALUE n);
    the result to lie in [0, length). */
 size_t rb_gsl_check_index(VALUE idx, size_t length);
 
+/* Require a strided run of n elements starting at offset to stay in
+   [0, length). A negative stride is stored as a wrapped size_t. */
+void rb_gsl_check_strided_range(size_t length, size_t offset, size_t stride, size_t n);
+
 /* Record that view points into memory owned by parent, so the garbage
    collector keeps parent alive while view is reachable. Returns view. */
 VALUE rb_gsl_keep_parent(VALUE view, VALUE parent);
