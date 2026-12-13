@@ -457,12 +457,10 @@ static VALUE rb_gsl_vector_complex_to_s(VALUE obj)
 static VALUE rb_gsl_vector_complex_inspect(VALUE obj)
 {
   VALUE str;
-  char buf[128];
   gsl_vector_complex *v;
 
   TypedData_Get_Struct(obj, gsl_vector_complex, &gsl_vector_complex_data_type, v);
-  sprintf(buf, "#<%s[%lu]:%#lx>\n", rb_class2name(CLASS_OF(obj)), v->size, NUM2ULONG(rb_obj_id(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("#<%s[%lu]:%#lx>\n", rb_class2name(CLASS_OF(obj)), v->size, NUM2ULONG(rb_obj_id(obj)));
   return rb_str_concat(str, rb_gsl_vector_complex_to_s(obj));
 }
 

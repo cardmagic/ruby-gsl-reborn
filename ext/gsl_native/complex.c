@@ -899,10 +899,8 @@ static VALUE rb_gsl_complex_to_s(VALUE obj)
 
 static VALUE rb_gsl_complex_inspect(VALUE obj)
 {
-  char buf[256];
   VALUE str;
-  sprintf(buf, "%s\n", rb_class2name(CLASS_OF(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("%s\n", rb_class2name(CLASS_OF(obj)));
   return rb_str_concat(str, rb_gsl_complex_to_s(obj));
 }
 

@@ -1591,12 +1591,12 @@ static VALUE FUNCTION(rb_gsl_poly,companion_matrix)(VALUE obj)
 static VALUE FUNCTION(rb_gsl_poly,info)(VALUE obj)
 {
   GSL_TYPE(gsl_poly) *v;
-  char buf[256];
+  VALUE str;
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_poly), &VECTOR_DATA_TYPE, v);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
-  sprintf(buf, "%sOrder:      %d\n", buf, (int) v->size-1);
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(obj)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
+  rb_str_catf(str, "Order:      %d\n", (int) v->size-1);
+  return str;
 }
 
 #ifdef BASE_DOUBLE

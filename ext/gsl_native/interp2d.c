@@ -273,31 +273,18 @@ const gsl_interp2d_type* get_interp2d_type(VALUE t)
 static VALUE rb_gsl_interp2d_info(VALUE self)
 {
   rb_gsl_interp2d *p;
-  char buf[512];
-  size_t n = 0;
-  int wrote;
+  VALUE str;
   TypedData_Get_Struct(self, rb_gsl_interp2d, &rb_gsl_interp2d_data_type, p);
-  wrote = snprintf(buf + n, sizeof(buf) - n, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "Type:       %s\n", gsl_interp2d_name(p->p));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xmin:       %f\n", p->p->xmin);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xmax:       %f\n", p->p->xmax);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ymin:       %f\n", p->p->ymin);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ymax:       %f\n", p->p->ymax);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xsize:       %d\n", (int) p->p->xsize);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ysize:       %d\n", (int) p->p->ysize);
-  if (wrote > 0) n += (size_t) wrote;
-  (void) n;
-
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(self)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
+  rb_str_catf(str, "Type:       %s\n", gsl_interp2d_name(p->p));
+  rb_str_catf(str, "xmin:       %f\n", p->p->xmin);
+  rb_str_catf(str, "xmax:       %f\n", p->p->xmax);
+  rb_str_catf(str, "ymin:       %f\n", p->p->ymin);
+  rb_str_catf(str, "ymax:       %f\n", p->p->ymax);
+  rb_str_catf(str, "xsize:       %d\n", (int) p->p->xsize);
+  rb_str_catf(str, "ysize:       %d\n", (int) p->p->ysize);
+  return str;
 }
 
 void Init_gsl_interp2d(VALUE module)

@@ -527,13 +527,14 @@ static VALUE rb_gsl_vector_graph2(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL, *y = NULL;
   gsl_histogram *h = NULL;
   VALUE vx = (VALUE) NULL;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   int flag = 0;
   FILE *fp = NULL;
   if (argc < 1)
     rb_raise(rb_eArgError, "two few arguments");
   if (TYPE(argv[argc-1]) == T_STRING) {
-    sprintf(command, "graph -T X %s", STR2CSTR(argv[argc-1]));
+    command[0] = '\0';
+    rb_gsl_command_catf(command, "graph -T X %s", STR2CSTR(argv[argc-1]));
     iend = argc-1;
   } else {
     strcpy(command, "graph -T X -C -g 3");
@@ -763,18 +764,16 @@ static VALUE rb_gsl_vector_plot2(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL, *y = NULL, *xerr = NULL, *yerr = NULL;
   FILE *fp = NULL;
   size_t i, n;
-  char command[1024];
-  fp = popen("gnuplot -persist", "w");
-  if (fp == NULL) rb_raise(rb_eIOError, "GNU graph not found.");
+  char command[RB_GSL_COMMAND_SIZE];
   strcpy(command, "plot '-'");
   switch (argc) {
   case 5:
     if (TYPE(argv[4]) == T_STRING)
-      sprintf(command, "%s %s", command, STR2CSTR(argv[4]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[4]));
   /* no break */
   case 4:
     if (TYPE(argv[3]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[3]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[3]));
     } else if (VECTOR_P(argv[3])) {
       TypedData_Get_Struct(argv[3], gsl_vector, &gsl_vector_data_type, yerr);
     } else {
@@ -784,7 +783,7 @@ static VALUE rb_gsl_vector_plot2(int argc, VALUE *argv, VALUE obj)
   /* no break */
   case 3:
     if (TYPE(argv[2]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[2]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[2]));
     } else if (VECTOR_P(argv[2])) {
       TypedData_Get_Struct(argv[2], gsl_vector, &gsl_vector_data_type, xerr);
     } else {
@@ -794,7 +793,7 @@ static VALUE rb_gsl_vector_plot2(int argc, VALUE *argv, VALUE obj)
   /* no break */
   case 2:
     if (TYPE(argv[1]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[1]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[1]));
     } else if (VECTOR_P(argv[1])) {
       TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, y);
     } else {
@@ -804,7 +803,7 @@ static VALUE rb_gsl_vector_plot2(int argc, VALUE *argv, VALUE obj)
   /* no break */
   case 1:
     if (TYPE(argv[0]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[0]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[0]));
     } else if (VECTOR_P(argv[0])) {
       TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, x);
     } else {
@@ -818,6 +817,10 @@ static VALUE rb_gsl_vector_plot2(int argc, VALUE *argv, VALUE obj)
   }
   if (x == NULL) rb_raise(rb_eRuntimeError, "x data is not given");
   n = x->size;
+  /* Open the pipe only after the arguments are checked, so a raise above
+     does not leave a gnuplot process and its pipe open. */
+  fp = popen("gnuplot -persist", "w");
+  if (fp == NULL) rb_raise(rb_eIOError, "GNU graph not found.");
   fprintf(fp, "%s\n", command);
   for (i = 0; i < n; i++) {
     if (y == NULL)

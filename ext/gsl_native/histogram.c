@@ -1006,7 +1006,7 @@ static VALUE rb_gsl_histogram_graph(int argc, VALUE *argv, VALUE obj)
   gsl_histogram *v = NULL;
   FILE *fp = NULL;
   size_t i;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, v);
   switch (argc) {
   case 0:

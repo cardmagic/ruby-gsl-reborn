@@ -1186,7 +1186,7 @@ static VALUE FUNCTION(rb_gsl_vector,graph)(int argc, VALUE *argv, VALUE obj)
   GSL_TYPE(gsl_vector) *x = NULL, *y = NULL;
   FILE *fp = NULL;
   size_t i;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   Data_Get_Vec(obj, y);
   switch (argc) {
   case 0:
@@ -1243,7 +1243,7 @@ static VALUE FUNCTION(rb_gsl_vector,graph_step)(int argc, VALUE *argv, VALUE obj
   GSL_TYPE(gsl_vector) *x = NULL, *y = NULL;
   FILE *fp = NULL;
   size_t i;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   Data_Get_Vec(obj, y);
   switch (argc) {
   case 0:
@@ -1454,9 +1454,7 @@ VALUE FUNCTION(rb_gsl_vector,to_s)(VALUE obj)
 static VALUE FUNCTION(rb_gsl_vector,inspect)(VALUE obj)
 {
   VALUE str;
-  char buf[64];
-  sprintf(buf, "%s\n", rb_class2name(CLASS_OF(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("%s\n", rb_class2name(CLASS_OF(obj)));
   return rb_str_concat(str, FUNCTION(rb_gsl_vector,to_s)(obj));
 }
 

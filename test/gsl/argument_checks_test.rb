@@ -437,4 +437,49 @@ class GSLArgumentChecksTest < GSL::TestCase
     q, = GSL::Poly.deconv(GSL::Poly[6, 5, 1], GSL::Poly[2, 1])
     assert_equal [3.0, 1.0], q.to_a
   end
+
+  # info and inspect used to print the class name into a fixed stack buffer,
+  # so a subclass with a long name overflowed it.
+  LONG_CLASS_NAME = "LongName" + "x" * 300
+
+  def long_named(base, tag)
+    name = LONG_CLASS_NAME + tag
+    return Object.const_get(name) if Object.const_defined?(name)
+    Object.const_set(name, Class.new(base))
+  end
+
+  def assert_names_class(obj, *methods)
+    methods.each do |m|
+      assert_includes obj.public_send(m).to_s, obj.class.name, "#{obj.class.superclass}##{m}"
+    end
+  end
+
+  def test_info_and_inspect_with_a_long_class_name
+    assert_names_class(long_named(GSL::Poly, "Poly")[1, 2], :info, :inspect)
+    assert_names_class(long_named(GSL::Poly::Int, "PolyInt")[1, 2], :info, :inspect)
+    assert_names_class(long_named(GSL::Vector, "Vector")[1, 2], :info, :inspect)
+    assert_names_class(long_named(GSL::Vector::Int, "VectorInt")[1, 2], :info, :inspect)
+    assert_names_class(long_named(GSL::Vector::Complex, "VectorComplex").alloc(2), :info, :inspect)
+    assert_names_class(long_named(GSL::Matrix, "Matrix").zeros(2, 2), :info, :inspect)
+    assert_names_class(long_named(GSL::Matrix::Int, "MatrixInt").zeros(2, 2), :info, :inspect)
+    assert_names_class(long_named(GSL::Complex, "Complex").alloc(1, 2), :inspect)
+    assert_names_class(long_named(GSL::Permutation, "Permutation").alloc(3), :info, :inspect)
+    assert_names_class(long_named(GSL::Block, "Block").alloc(3), :info, :inspect)
+    assert_names_class(long_named(GSL::Interp, "Interp").alloc("linear", 3), :info)
+    assert_names_class(long_named(GSL::Spline, "Spline").alloc("linear", 3), :info)
+    assert_names_class(long_named(GSL::Interp2d, "Interp2d").alloc(GSL::Interp2d::BILINEAR, 2, 2), :info)
+    assert_names_class(long_named(GSL::Sf::Result, "SfResult").new, :inspect)
+  end
+
+  # Two values with three-digit exponents need more than the old 32 bytes.
+  def test_sf_result_to_s_with_tiny_values
+    r = GSL::Sf.exp_e(-300)
+    assert_match(/\A\S+e-131 \S+e-1\d\d\z/, r.to_s)
+  end
+
+  # The plot command is built in a fixed buffer; an option that does not fit
+  # now raises instead of writing past it, before gnuplot is started.
+  def test_vector_plot_rejects_an_option_that_does_not_fit
+    assert_raises(ArgumentError) { GSL::Vector.plot(GSL::Vector[1, 2], "x" * 2000) }
+  end
 end
