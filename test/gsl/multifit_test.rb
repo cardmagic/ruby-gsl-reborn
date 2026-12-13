@@ -168,6 +168,41 @@ class MultifitTest < GSL::TestCase
     }
   end
 
+  def collect_garbage
+    3.times do
+      GC.start(full_mark: true, immediate_sweep: true)
+      Array.new(64) { [Object.new, 'x' * 32] }
+    end
+  end
+
+  def make_line_fit
+    fdf = GSL::MultiFit::Function_fdf.alloc(
+      ->(x, t, y, f) { t.size.times { |i| f[i] = x[0] * t[i] - y[i] } },
+      ->(x, t, _y, df) { t.size.times { |i| df.set(i, 0, t[i]) } },
+      1
+    )
+    fdf.set_data(GSL::Vector[1.0, 2.0, 3.0], GSL::Vector[2.0, 4.0, 6.0])
+    fdf
+  end
+
+  def test_function_fdf_keeps_its_procs_and_data_through_gc
+    fdf = make_line_fit
+    collect_garbage
+    s = GSL::MultiFit::FdfSolver.alloc('lmsder', 3, 1)
+    s.set(fdf, GSL::Vector[0.0])
+    collect_garbage
+    5.times { s.iterate }
+    assert_in_delta 2.0, s.x[0], 1e-8
+  end
+
+  def test_solver_keeps_its_function_through_gc
+    s = GSL::MultiFit::FdfSolver.alloc('lmsder', 3, 1)
+    s.set(make_line_fit, GSL::Vector[0.0])
+    collect_garbage
+    5.times { s.iterate }
+    assert_in_delta 2.0, s.x[0], 1e-8
+  end
+
   def test_brown
     brown_N = 20
     brown_P = 4

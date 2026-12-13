@@ -31,7 +31,7 @@ static const ool_conmin_minimizer_type* get_minimizer_type(VALUE t)
 
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "pgrad") == 0) {
       return ool_conmin_minimizer_pgrad;
     } else if (str_tail_grep(name, "spg") == 0) {

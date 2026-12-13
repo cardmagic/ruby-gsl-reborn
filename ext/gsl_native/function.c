@@ -256,7 +256,7 @@ static VALUE rb_gsl_function_graph(int argc, VALUE *argv, VALUE obj)
   switch (argc) {
   case 2:
     Check_Type(argv[1], T_STRING);
-    strcpy(opt, STR2CSTR(argv[1]));
+    RB_GSL_COPY_CSTR(opt, argv[1], "option");
   /* no break, do next */
   case 1:
     if (CLASS_OF(argv[0]) == rb_cRange) argv[0] = rb_gsl_range2ary(argv[0]);

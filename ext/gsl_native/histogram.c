@@ -176,24 +176,19 @@ static VALUE rb_gsl_histogram_alloc_from_file(VALUE klass, VALUE name)
 {
   char filename[1024], buf[1024];
   gsl_histogram *h;
-  int nn;
   size_t n, i;
   FILE *fp = NULL;
-  double upper;
-  strcpy(filename, StringValuePtr(name));
-  sprintf(buf, "wc %s", filename);
-  fp = popen(buf, "r");
-  if (fp == NULL) rb_raise(rb_eIOError, "popen failed.");
-  if (fgets(buf, 1024, fp) == NULL)
-    rb_sys_fail(0);
-  pclose(fp);
-  sscanf(buf, "%d", &nn);
-  n = (size_t) nn;      /* vector length */
+  double upper = 0.0;
+  RB_GSL_COPY_CSTR(filename, name, "file name");
+  /* Count the lines in C. The bin count used to come from running
+     "wc" on the file name through popen. */
+  n = rb_gsl_count_file_lines(filename, 0);
+  if (n == 0) rb_raise(rb_eArgError, "file %s has no histogram bins", filename);
   fp = fopen(filename, "r");
   if (fp == NULL) rb_raise(rb_eIOError, "cannot open file %s.", filename);
   h = gsl_histogram_alloc(n);
   i = 0;
-  while (fgets(buf, 1024, fp)) {
+  while (i < n && fgets(buf, sizeof(buf), fp)) {
     sscanf(buf, "%lg %lg %lg", h->range+i, &upper, h->bin+i);
     i++;
   }
@@ -1563,7 +1558,7 @@ static VALUE rb_gsl_histogram_fit(int argc, VALUE *argv, VALUE obj)
   char fittype[32];
   if (argc < 1) rb_raise(rb_eArgError, "too few arguments");
   Check_Type(argv[0], T_STRING);
-  strcpy(fittype, STR2CSTR(argv[0]));
+  RB_GSL_COPY_CSTR(fittype, argv[0], "fit type");
   if (str_head_grep(fittype, "exp") == 0) {
     return rb_gsl_histogram_fit_exponential(argc-1, argv+1, obj);
   } else if (str_head_grep(fittype, "power") == 0) {

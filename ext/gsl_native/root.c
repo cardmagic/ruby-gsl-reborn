@@ -37,7 +37,7 @@ static VALUE rb_gsl_fsolver_new(VALUE klass, VALUE t)
   char name[32];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (!str_tail_grep(name, "bisection")) {
       T = gsl_root_fsolver_bisection;
     } else if (!str_tail_grep(name, "falsepos")) {
@@ -220,7 +220,7 @@ static VALUE rb_gsl_fdfsolver_new(VALUE klass, VALUE t)
   char name[32];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (!str_tail_grep(name, "newton")) {
       T = gsl_root_fdfsolver_newton;
     } else if (!str_tail_grep(name, "secant")) {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Type names, fit types, file names, and `GSL::Complex#printf` formats are length-checked before they are copied into fixed-size buffers. A string that does not fit raises `ArgumentError`.
+- Solver type names shorter than a candidate name no longer read before the start of the string while matching.
+- `GSL::Complex#printf` accepts only a format with one floating-point conversion and raises `ArgumentError` for any other format.
+- `GSL::Histogram.alloc(filename)` and `GSL::Vector.filescan` count lines in C instead of passing the file name to a shell command. `GSL::Vector.filescan` no longer loops forever on a comment line after the first data line, and raises `ArgumentError` for a file that contains a NUL byte.
+- `GSL::MultiFit::Function_fdf` marks its procs and data for the garbage collector, and `GSL::MultiFit::FdfSolver#set` keeps its function, so a fit no longer fails with `ArgumentError` after a GC.
+- `GSL_SANITIZE=1` builds turn off `_FORTIFY_SOURCE`, and `GSL_SANITIZE_STACK=1` keeps ASan stack checks on. CI adds a Ruby 3.4 job built with `_setjmp` that runs the suite with stack checks.
 - Size and index arguments are checked before use: negative sizes for `Matrix.hilbert`, `invhilbert`, `pascal`, `indgen`, and `Matrix::Complex.eye`/`identity` raise `RangeError`; `Combination#get`/`#set`, `Vector#bsearch`, `Linalg::LU.det` permutations, and `Poly.eval` coefficient counts are bounds-checked.
 - `Vector#rotateX`/`rotateY`/`rotateZ`/`rotate` require a 3-element vector and read strided views correctly. FFT `convolve`/`correlate` require equal lengths, handle strided views, and free their work buffer.
 - Weighted statistics require weight and data vectors of the same size. `min`/`max`/`minmax` (and the `_index` forms), `median`, `lag1_autocorrelation`, and `quantile_from_sorted_data` raise `ArgumentError` on empty data; `quantile_from_sorted_data` checks that the fraction is in 0..1.

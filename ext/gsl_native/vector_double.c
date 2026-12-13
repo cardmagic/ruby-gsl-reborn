@@ -897,7 +897,6 @@ static VALUE rb_gsl_vector_normalize_bang(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_vector_filescan_na(VALUE klass, VALUE file)
 {
   FILE *fp = NULL;
-  int nn;
   char buf[1024], filename[1024], *p;
   size_t n, lines, i, j;
   double **ptr;
@@ -905,16 +904,11 @@ static VALUE rb_gsl_vector_filescan_na(VALUE klass, VALUE file)
   int shape[1];
   VALUE ary, na;
   Check_Type(file, T_STRING);
-  strcpy(filename, STR2CSTR(file));
-  sprintf(buf, "wc %s", filename);
-  fp = popen(buf, "r");
-  if (fgets(buf, 1024, fp) == NULL)
-    rb_sys_fail(0);
-  pclose(fp);
-  sscanf(buf, "%d", &nn);
-  lines = (size_t) nn;      /* vector length */
+  RB_GSL_COPY_CSTR(filename, file, "file name");
+  lines = rb_gsl_count_file_lines(filename, 0);      /* vector length */
   shape[0] = lines;
   fp = fopen(filename, "r");
+  if (fp == NULL) rb_raise(rb_eIOError, "cannot open file %s.", filename);
   if (fgets(buf, 1024, fp) == NULL)
     rb_sys_fail(0);
   n = count_columns(buf);   /* number of vectors created */
