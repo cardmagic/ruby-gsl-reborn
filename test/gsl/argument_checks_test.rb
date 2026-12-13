@@ -404,4 +404,27 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_equal [2, 3], GSL::Matrix.randn(2, 3).size
     assert_equal [2, 3], GSL::Matrix.rand(2, 3, GSL::Rng.alloc).size
   end
+
+  def test_binomial_probability_must_be_between_zero_and_one
+    r = GSL::Rng.alloc
+    assert_raises(ArgumentError) { r.binomial(Float::NAN, 7) }
+    assert_raises(ArgumentError) { r.binomial(1.5, 7) }
+    assert_raises(ArgumentError) { r.binomial_tpe(-0.1, 7) }
+    assert_raises(ArgumentError) { GSL::Ran.binomial(r, Float::NAN, 7) }
+    assert_operator r.binomial(0.3, 7), :<=, 7
+    assert_equal 7, r.binomial_tpe(1.0, 7)
+  end
+
+  def test_polynomial_roots_need_finite_coefficients_and_a_sane_size
+    assert_raises(ArgumentError) { GSL::Poly.complex_solve(-Float::INFINITY, 8, -4) }
+    assert_raises(ArgumentError) { GSL::Poly[1, 2, Float::INFINITY].roots }
+    assert_raises(ArgumentError) { GSL::Poly.complex_solve(GSL::Vector[1, 2, 3], 0) }
+    assert_raises(ArgumentError) { GSL::Poly.complex_solve(GSL::Vector[1, 2, 3], 9) }
+    assert_raises(ArgumentError) { GSL::Poly.complex_solve([1, 2, 3], 5) }
+    assert_raises(ArgumentError) { GSL::Poly.complex_solve(5) }
+    assert_equal 2, GSL::Poly.complex_solve(GSL::Vector[1, 2, 3, 4], 3).size
+    assert_equal 2, GSL::Poly[1, 2, 3].roots.size
+    assert_equal 2, GSL::Poly::Int[1, 2, 3].roots.size
+    assert_raises(ArgumentError) { GSL::Poly::Int.complex_solve(GSL::Vector::Int[1, 2, 3], 0) }
+  end
 end

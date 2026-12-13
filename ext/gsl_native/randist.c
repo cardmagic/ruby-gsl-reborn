@@ -771,6 +771,12 @@ static VALUE rb_gsl_ran_bernoulli_pdf(VALUE obj, VALUE x, VALUE mu)
   return rb_gsl_eval_pdf_cdf2_uint(x, mu, gsl_ran_bernoulli_pdf);
 }
 
+static void check_binomial_probability(double p)
+{
+  if (p >= 0.0 && p <= 1.0) return;
+  rb_raise(rb_eArgError, "binomial probability must be between 0 and 1");
+}
+
 static VALUE rb_gsl_ran_binomial(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r;
@@ -803,6 +809,7 @@ static VALUE rb_gsl_ran_binomial(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_binomial_probability(p);
   return UINT2NUM(gsl_ran_binomial(r, p, n));
 }
 
@@ -838,6 +845,7 @@ static VALUE rb_gsl_ran_binomial_tpe(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_binomial_probability(p);
   return UINT2NUM(gsl_ran_binomial_tpe(r, p, n));
 }
 
@@ -1149,9 +1157,9 @@ static void shuffle_object(gsl_rng *r, VALUE target, VALUE count)
   if (!NIL_P(count)) {
     CHECK_FIXNUM(count);
     n = rb_gsl_size_from_value(count);
-    if (n > size)
-      rb_raise(rb_eArgError, "count %d is larger than size %d", (int) n, (int) size);
   }
+  if (n > size)
+    rb_raise(rb_eArgError, "count %d is larger than size %d", (int) n, (int) size);
   /* gsl_ran_shuffle starts its loop at n - 1, which wraps for n == 0. */
   if (n == 0) return;
   gsl_ran_shuffle(r, base, n, elem);

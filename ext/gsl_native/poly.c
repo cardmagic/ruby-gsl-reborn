@@ -17,6 +17,23 @@ void Init_gsl_poly_init(VALUE module);
 void Init_gsl_poly_int_init(VALUE module);
 void Init_gsl_poly2(VALUE module);
 
+/* Shared by the double and int templates: gsl_poly_complex_solve needs at
+ * least two coefficients, and its balancing loop never ends on an infinite
+ * one. Frees a before raising. */
+static void poly_check_coefficients(gsl_vector *a, size_t size)
+{
+  size_t i;
+  if (size < 2) {
+    gsl_vector_free(a);
+    rb_raise(rb_eArgError, "a polynomial needs at least two coefficients");
+  }
+  for (i = 0; i < size; i++) {
+    if (gsl_finite(gsl_vector_get(a, i))) continue;
+    gsl_vector_free(a);
+    rb_raise(rb_eArgError, "polynomial coefficients must be finite");
+  }
+}
+
 #define BASE_DOUBLE
 #include "include/templates_on.h"
 #include "poly_source.h"
