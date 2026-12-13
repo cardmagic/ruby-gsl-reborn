@@ -156,11 +156,11 @@ static double update(const gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
 }
 
 /*
- * Runs the multiplicative updates from a start drawn with the given seed.
- * V must be non-negative.
+ * The main thing - compute the nmf. The start is drawn from a fixed seed,
+ * so the same V and cols always give the same W and H. Returns GSL_EDOM,
+ * with *w and *h set to NULL, when V has a negative entry.
  */
-static int nmf_from_seed(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h,
-                         unsigned long seed, int maxiter)
+int gsl_matrix_nmf(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h)
 {
   double dist = 1;
   int iter = 1;
@@ -175,7 +175,7 @@ static int nmf_from_seed(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matr
   if (max <= 0) max = 1; /* V is all zeros: any positive start converges to 0 */
 
   r = gsl_rng_alloc(gsl_rng_mt19937);
-  gsl_rng_set(r, seed);
+  gsl_rng_set(r, NMF_SEED);
 
   *w = gsl_matrix_alloc(v->size1, cols);
   initmatrix(*w, min, max/2, r); // the multiplicative rules tend to increase w
@@ -185,7 +185,7 @@ static int nmf_from_seed(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matr
 
   gsl_rng_free(r);
 
-  while(dist >= THRESH && iter < maxiter)
+  while(dist >= THRESH && iter < MAXITER)
   {
     dist = update(v, *w, *h);
 #ifdef DEBUG
@@ -199,14 +199,4 @@ static int nmf_from_seed(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matr
     iter++;
   }
   return GSL_SUCCESS;
-}
-
-/*
- * The main thing - compute the nmf. The start is drawn from a fixed seed,
- * so the same V and cols always give the same W and H. Returns GSL_EDOM,
- * with *w and *h set to NULL, when V has a negative entry.
- */
-int gsl_matrix_nmf(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h)
-{
-  return nmf_from_seed(v, cols, w, h, NMF_SEED, MAXITER);
 }
