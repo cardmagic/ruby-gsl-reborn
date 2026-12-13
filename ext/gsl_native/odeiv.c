@@ -451,13 +451,13 @@ static VALUE rb_gsl_odeiv_step_apply(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_odeiv_step_info(VALUE obj)
 {
   gsl_odeiv_step *s;
-  char buf[256];
+  VALUE str;
   TypedData_Get_Struct(obj, gsl_odeiv_step, &gsl_odeiv_step_data_type, s);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
-  sprintf(buf, "%sType:       %s\n", buf, gsl_odeiv_step_name(s));
-  sprintf(buf, "%sDimension:  %d\n", buf, (int) s->dimension);
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(obj)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
+  rb_str_catf(str, "Type:       %s\n", gsl_odeiv_step_name(s));
+  rb_str_catf(str, "Dimension:  %d\n", (int) s->dimension);
+  return str;
 }
 
 static gsl_odeiv_control* make_control_standard(VALUE epsabs,

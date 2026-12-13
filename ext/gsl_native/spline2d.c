@@ -212,30 +212,18 @@ static VALUE rb_gsl_spline2d_eval_extrap_e(VALUE self, VALUE xx, VALUE yy)
 static VALUE rb_gsl_spline2d_info(VALUE self)
 {
   rb_gsl_spline2d *p = NULL;
-  char buf[512];
-  size_t n = 0;
-  int wrote;
+  VALUE str;
   TypedData_Get_Struct(self, rb_gsl_spline2d, &rb_gsl_spline2d_data_type, p);
-  wrote = snprintf(buf + n, sizeof(buf) - n, "Class:      %s\n", rb_class2name(CLASS_OF(self)));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "Type:       %s\n", gsl_interp2d_name(&p->s->interp_object));
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xmin:       %f\n", p->s->interp_object.xmin);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xmax:       %f\n", p->s->interp_object.xmax);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ymin:       %f\n", p->s->interp_object.ymin);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ymax:       %f\n", p->s->interp_object.ymax);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "xSize:       %d\n", (int) p->s->interp_object.xsize);
-  if (wrote > 0) n += (size_t) wrote;
-  wrote = snprintf(buf + n, sizeof(buf) - n, "ySize:       %d\n", (int) p->s->interp_object.ysize);
-  if (wrote > 0) n += (size_t) wrote;
-  (void) n;
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(self)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(self))));
+  rb_str_catf(str, "Type:       %s\n", gsl_interp2d_name(&p->s->interp_object));
+  rb_str_catf(str, "xmin:       %f\n", p->s->interp_object.xmin);
+  rb_str_catf(str, "xmax:       %f\n", p->s->interp_object.xmax);
+  rb_str_catf(str, "ymin:       %f\n", p->s->interp_object.ymin);
+  rb_str_catf(str, "ymax:       %f\n", p->s->interp_object.ymax);
+  rb_str_catf(str, "xSize:       %d\n", (int) p->s->interp_object.xsize);
+  rb_str_catf(str, "ySize:       %d\n", (int) p->s->interp_object.ysize);
+  return str;
 }
 
 void Init_gsl_spline2d(VALUE module)

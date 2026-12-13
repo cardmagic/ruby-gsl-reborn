@@ -12,6 +12,7 @@
 #include "include/rb_gsl_array.h"
 #include "include/rb_gsl_histogram.h"
 #include <string.h>
+#include <stdarg.h>
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -194,6 +195,23 @@ void rb_gsl_copy_cstr(VALUE str, char *buf, size_t size, const char *what)
              what, len, (unsigned long) (size == 0 ? 0 : size - 1));
   memcpy(buf, src, (size_t) len);
   buf[len] = '\0';
+}
+
+/* Appends to a shell or gnuplot command held in a RB_GSL_COMMAND_SIZE buffer.
+ * Raises instead of writing past the end. */
+void rb_gsl_command_catf(char *command, const char *fmt, ...)
+{
+  size_t len = strlen(command);
+  va_list ap;
+  int n;
+  va_start(ap, fmt);
+  n = vsnprintf(command + len, RB_GSL_COMMAND_SIZE - len, fmt, ap);
+  va_end(ap);
+  if (n < 0 || (size_t) n >= RB_GSL_COMMAND_SIZE - len) {
+    command[len] = '\0';
+    rb_raise(rb_eArgError, "plot command is too long (at most %d bytes)",
+             RB_GSL_COMMAND_SIZE - 1);
+  }
 }
 
 /* Count newline-terminated lines in a file, as "wc -l" does. With

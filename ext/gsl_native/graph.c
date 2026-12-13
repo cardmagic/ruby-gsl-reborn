@@ -15,7 +15,8 @@ void make_graphcommand(char *command, VALUE hash)
 {
   VALUE val;
   if (TYPE(hash) == T_STRING) {
-    sprintf(command, "graph -T X -g 3 %s", STR2CSTR(hash));
+    command[0] = '\0';
+    rb_gsl_command_catf(command, "graph -T X -g 3 %s", STR2CSTR(hash));
     return;
   }
   strcpy(command, "graph");
@@ -23,98 +24,98 @@ void make_graphcommand(char *command, VALUE hash)
                                      "wrong argument type %s (Hash expected)",
                                      rb_class2name(CLASS_OF(hash)));
   if ((val = rb_hash_aref(hash, rb_str_new2("T"))) != Qnil)
-    sprintf(command, "%s -T %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -T %s", STR2CSTR(val));
   else
-    sprintf(command, "%s -T X", command);
+    rb_gsl_command_catf(command, " -T X");
   val = rb_hash_aref(hash, rb_str_new2("C"));
   if (val == Qtrue)
-    sprintf(command, "%s -C", command);
+    rb_gsl_command_catf(command, " -C");
   if ((val = rb_hash_aref(hash, rb_str_new2("g"))) != Qnil)
-    sprintf(command, "%s -g %d", command, (int) FIX2INT(val));
+    rb_gsl_command_catf(command, " -g %d", (int) FIX2INT(val));
   else
-    sprintf(command, "%s -g 3", command);
+    rb_gsl_command_catf(command, " -g 3");
   if ((val = rb_hash_aref(hash, rb_str_new2("B"))) == Qtrue)
-    sprintf(command, "%s -B", command);
+    rb_gsl_command_catf(command, " -B");
   if ((val = rb_hash_aref(hash, rb_str_new2("E"))) != Qnil)
-    sprintf(command, "%s -E %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -E %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("f"))) != Qnil)
-    sprintf(command, "%s -f %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -f %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("F"))) != Qnil)
-    sprintf(command, "%s -F %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -F %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("h"))) != Qnil)
-    sprintf(command, "%s -h %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -h %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("k"))) != Qnil)
-    sprintf(command, "%s -k %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -k %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("K"))) != Qnil)
-    sprintf(command, "%s -K %d", command, (int) FIX2INT(val));
+    rb_gsl_command_catf(command, " -K %d", (int) FIX2INT(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("l"))) != Qnil) {
     if (str_tail_grep(STR2CSTR(val), "xy") || str_tail_grep(STR2CSTR(val), "x/y"))
-      sprintf(command, "%s -l x -l y", command);
+      rb_gsl_command_catf(command, " -l x -l y");
     else
-      sprintf(command, "%s -l %s", command, STR2CSTR(val));
+      rb_gsl_command_catf(command, " -l %s", STR2CSTR(val));
   }
   if ((val = rb_hash_aref(hash, rb_str_new2("L"))) != Qnil)
-    sprintf(command, "%s -L \"%s\"", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -L \"%s\"", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("N"))) != Qnil)
-    sprintf(command, "%s -N %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -N %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("r"))) != Qnil)
-    sprintf(command, "%s -r %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -r %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("R"))) != Qnil)
-    sprintf(command, "%s -R %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -R %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("s"))) == Qtrue)
-    sprintf(command, "%s -s", command);
+    rb_gsl_command_catf(command, " -s");
   if ((val = rb_hash_aref(hash, rb_str_new2("t"))) == Qtrue)
-    sprintf(command, "%s -t", command);
+    rb_gsl_command_catf(command, " -t");
   if ((val = rb_hash_aref(hash, rb_str_new2("u"))) != Qnil)
-    sprintf(command, "%s -u %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -u %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("w"))) != Qnil)
-    sprintf(command, "%s -w %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -w %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("x"))) != Qnil)
-    sprintf(command, "%s -x %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -x %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("X"))) != Qnil)
-    sprintf(command, "%s -X \"%s\"", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -X \"%s\"", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("y"))) != Qnil)
-    sprintf(command, "%s -y %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -y %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("Y"))) != Qnil)
-    sprintf(command, "%s -Y \"%s\"", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " -Y \"%s\"", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("bg-color"))) != Qnil)
-    sprintf(command, "%s --bg-color %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --bg-color %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("bitmap-size"))) != Qnil)
-    sprintf(command, "%s --bitmap-size %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --bitmap-size %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("frame-color"))) != Qnil)
-    sprintf(command, "%s --frame-color %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --frame-color %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("frame-line-width"))) != Qnil)
-    sprintf(command, "%s --frame-line-width %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " --frame-line-width %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("max-line-length"))) != Qnil)
-    sprintf(command, "%s --max-line-length %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " --max-line-length %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("page-size"))) != Qnil)
-    sprintf(command, "%s --page-size %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --page-size %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("pen-colors"))) != Qnil)
-    sprintf(command, "%s --pen-colors %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --pen-colors %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("rotation"))) != Qnil)
-    sprintf(command, "%s --rotation %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " --rotation %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("title-font-name"))) != Qnil)
-    sprintf(command, "%s --title-font-name %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --title-font-name %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("title-font-size"))) != Qnil)
-    sprintf(command, "%s --title-font-size %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " --title-font-size %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("toggle-rotate-y-label"))) == Qtrue)
-    sprintf(command, "%s --toggle-rotate-y-label", command);
+    rb_gsl_command_catf(command, " --toggle-rotate-y-label");
   if ((val = rb_hash_aref(hash, rb_str_new2("m"))) != Qnil)
-    sprintf(command, "%s -m %d", command, (int) FIX2INT(val));
+    rb_gsl_command_catf(command, " -m %d", (int) FIX2INT(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("S"))) != Qnil)
-    sprintf(command, "%s -S %d", command, (int) FIX2INT(val));
+    rb_gsl_command_catf(command, " -S %d", (int) FIX2INT(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("W"))) != Qnil)
-    sprintf(command, "%s -W %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -W %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("q"))) != Qnil)
-    sprintf(command, "%s -q %f", command, NUM2DBL(val));
+    rb_gsl_command_catf(command, " -q %f", NUM2DBL(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("symbol-font-name"))) != Qnil)
-    sprintf(command, "%s --symbol-font-name %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --symbol-font-name %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("reposition"))) != Qnil)
-    sprintf(command, "%s --reposition %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --reposition %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("blankout"))) != Qnil)
-    sprintf(command, "%s --blankout %s", command, STR2CSTR(val));
+    rb_gsl_command_catf(command, " --blankout %s", STR2CSTR(val));
   if ((val = rb_hash_aref(hash, rb_str_new2("O"))) == Qtrue)
-    sprintf(command, "%s -O", command);
+    rb_gsl_command_catf(command, " -O");
 }
 
 static void gsl_graph_init(gsl_graph *g);
@@ -968,85 +969,85 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   VALUE val;
   strcpy(command, "graph");
   if (g->T == Qnil)
-    sprintf(command, "%s -T X", command);
+    rb_gsl_command_catf(command, " -T X");
   else
-    sprintf(command, "%s -T %s", command, STR2CSTR(g->T));
+    rb_gsl_command_catf(command, " -T %s", STR2CSTR(g->T));
   if (TYPE(g->E) == T_STRING) {
     RB_GSL_COPY_CSTR(str, g->E, "option");
     if (strcmp(str, "x") == 0)
-      sprintf(command, "%s -E x", command);
+      rb_gsl_command_catf(command, " -E x");
     else if (strcmp(str, "y") == 0)
-      sprintf(command, "%s -E y", command);
+      rb_gsl_command_catf(command, " -E y");
     else if (strcmp(str, "xy")*strcmp(str, "x/y") == 0)
-      sprintf(command, "%s -E x -E y", command);
+      rb_gsl_command_catf(command, " -E x -E y");
     else
       rb_raise(rb_eRuntimeError, "unrecognized -E option %s", str);
   }
   if (g->f != Qnil)
-    sprintf(command, "%s -f %f", command, NUM2DBL(g->f));
+    rb_gsl_command_catf(command, " -f %f", NUM2DBL(g->f));
   if (TYPE(g->F) == T_STRING)
-    sprintf(command, "%s -F %s", command, STR2CSTR(g->F));
+    rb_gsl_command_catf(command, " -F %s", STR2CSTR(g->F));
   if (TYPE(g->g) == T_FIXNUM)
-    sprintf(command, "%s -g %d", command, (int) FIX2INT(g->g));
+    rb_gsl_command_catf(command, " -g %d", (int) FIX2INT(g->g));
   if (g->h != Qnil)
-    sprintf(command, "%s -h %f", command, NUM2DBL(g->h));
+    rb_gsl_command_catf(command, " -h %f", NUM2DBL(g->h));
   if (g->k != Qnil)
-    sprintf(command, "%s -k %f", command, NUM2DBL(g->k));
+    rb_gsl_command_catf(command, " -k %f", NUM2DBL(g->k));
   if (TYPE(g->K) == T_FIXNUM)
-    sprintf(command, "%s -K %d", command, (int) FIX2INT(g->K));
+    rb_gsl_command_catf(command, " -K %d", (int) FIX2INT(g->K));
   if (TYPE(g->l) == T_STRING) {
     RB_GSL_COPY_CSTR(str, g->l, "option");
     if (strcmp(str, "x") == 0)
-      sprintf(command, "%s -l x", command);
+      rb_gsl_command_catf(command, " -l x");
     else if (strcmp(str, "y") == 0)
-      sprintf(command, "%s -l y", command);
+      rb_gsl_command_catf(command, " -l y");
     else if (strcmp(str, "xy")*strcmp(str, "x/y") == 0)
-      sprintf(command, "%s -l x -l y", command);
+      rb_gsl_command_catf(command, " -l x -l y");
     else
       rb_raise(rb_eRuntimeError, "unrecognized -l option %s", str);
   }
   if (TYPE(g->L) == T_STRING)
-    sprintf(command, "%s -L \"%s\"", command, STR2CSTR(g->L));
+    rb_gsl_command_catf(command, " -L \"%s\"", STR2CSTR(g->L));
   if (TYPE(g->N) == T_STRING) {
     RB_GSL_COPY_CSTR(str, g->N, "option");
     if (strcmp(str, "x") == 0)
-      sprintf(command, "%s -N x", command);
+      rb_gsl_command_catf(command, " -N x");
     else if (strcmp(str, "y") == 0)
-      sprintf(command, "%s -N y", command);
+      rb_gsl_command_catf(command, " -N y");
     else if (strcmp(str, "xy")*strcmp(str, "x/y") == 0)
-      sprintf(command, "%s -N x -N y", command);
+      rb_gsl_command_catf(command, " -N x -N y");
     else
       rb_raise(rb_eRuntimeError, "unrecognized -N option %s", str);
   }
   if (g->r != Qnil)
-    sprintf(command, "%s -r %f", command, NUM2DBL(g->r));
+    rb_gsl_command_catf(command, " -r %f", NUM2DBL(g->r));
   if (TYPE(g->R) == T_STRING) {
     RB_GSL_COPY_CSTR(str, g->R, "option");
     if (strcmp(str, "x") == 0)
-      sprintf(command, "%s -R x", command);
+      rb_gsl_command_catf(command, " -R x");
     else if (strcmp(str, "y") == 0)
-      sprintf(command, "%s -R y", command);
+      rb_gsl_command_catf(command, " -R y");
     else if (strcmp(str, "xy")*strcmp(str, "x/y") == 0)
-      sprintf(command, "%s -R x -R y", command);
+      rb_gsl_command_catf(command, " -R x -R y");
     else
       rb_raise(rb_eRuntimeError, "unrecognized -R option %s", str);
   }
   if (g->u != Qnil)
-    sprintf(command, "%s -u %f", command, NUM2DBL(g->u));
+    rb_gsl_command_catf(command, " -u %f", NUM2DBL(g->u));
   if (g->w != Qnil)
-    sprintf(command, "%s -w %f", command, NUM2DBL(g->w));
+    rb_gsl_command_catf(command, " -w %f", NUM2DBL(g->w));
   switch (TYPE(g->x)) {
   case T_STRING:
-    sprintf(command, "%s -x %s", command, STR2CSTR(g->x));
+    rb_gsl_command_catf(command, " -x %s", STR2CSTR(g->x));
     break;
   case T_ARRAY:
-    sprintf(command, "%s -x", command);
+    rb_gsl_command_catf(command, " -x");
     //    len = RARRAY(g->x)->len;
     len = RARRAY_LEN(g->x);
     for (i = 0; i < len; i++) {
       val = rb_ary_entry(g->x, i);
       Need_Float(val);
-      sprintf(command, "%s %f", command, NUM2DBL(val));
+      rb_gsl_command_catf(command, " %f", NUM2DBL(val));
     }
     break;
   default:
@@ -1056,16 +1057,16 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
 
   switch (TYPE(g->y)) {
   case T_STRING:
-    sprintf(command, "%s -y %s", command, STR2CSTR(g->y));
+    rb_gsl_command_catf(command, " -y %s", STR2CSTR(g->y));
     break;
   case T_ARRAY:
-    sprintf(command, "%s -y", command);
+    rb_gsl_command_catf(command, " -y");
     //    len = RARRAY(g->y)->len;
     len = RARRAY_LEN(g->y);
     for (i = 0; i < len; i++) {
       val = rb_ary_entry(g->y, i);
       Need_Float(val);
-      sprintf(command, "%s %f", command, NUM2DBL(val));
+      rb_gsl_command_catf(command, " %f", NUM2DBL(val));
     }
     break;
   default:
@@ -1074,49 +1075,50 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   }
 
   if (g->X != Qnil)
-    sprintf(command, "%s -X \"%s\"", command, STR2CSTR(g->X));
+    rb_gsl_command_catf(command, " -X \"%s\"", STR2CSTR(g->X));
   if (g->Y != Qnil)
-    sprintf(command, "%s -Y \"%s\"", command, STR2CSTR(g->Y));
+    rb_gsl_command_catf(command, " -Y \"%s\"", STR2CSTR(g->Y));
   if (TYPE(g->bg) == T_STRING)
-    sprintf(command, "%s --bg-color %s", command, STR2CSTR(g->bg));
+    rb_gsl_command_catf(command, " --bg-color %s", STR2CSTR(g->bg));
   if (TYPE(g->bitmap_size) == T_STRING)
-    sprintf(command, "%s --bitmap-size %s", command, STR2CSTR(g->bitmap_size));
+    rb_gsl_command_catf(command, " --bitmap-size %s", STR2CSTR(g->bitmap_size));
   if (TYPE(g->frame) == T_STRING)
-    sprintf(command, "%s --frame-color %s", command, STR2CSTR(g->frame));
+    rb_gsl_command_catf(command, " --frame-color %s", STR2CSTR(g->frame));
   if (g->frame_line_width != Qnil)
-    sprintf(command, "%s --frame-line-width %f", command, NUM2DBL(g->frame_line_width));
+    rb_gsl_command_catf(command, " --frame-line-width %f", NUM2DBL(g->frame_line_width));
   if (g->max_line_length != Qnil)
-    sprintf(command, "%s --max_line_length %d", command,
+    rb_gsl_command_catf(command, " --max_line_length %d",
             (int) FIX2INT(g->max_line_length));
   if (g->page_size != Qnil)
-    sprintf(command, "%s --page-size %s", command, STR2CSTR(g->page_size));
+    rb_gsl_command_catf(command, " --page-size %s", STR2CSTR(g->page_size));
   if (g->pen_colors != Qnil)
-    sprintf(command, "%s --pen-colors %s", command, STR2CSTR(g->pen_colors));
+    rb_gsl_command_catf(command, " --pen-colors %s", STR2CSTR(g->pen_colors));
   if (g->rotation != Qnil)
-    sprintf(command, "%s --rotation %d", command, (int) FIX2INT(g->rotation));
+    rb_gsl_command_catf(command, " --rotation %d", (int) FIX2INT(g->rotation));
   if (g->title_font_name != Qnil)
-    sprintf(command, "%s --title-font-name %s", command, STR2CSTR(g->title_font_name));  if (g->title_font_size != Qnil)
-    sprintf(command, "%s --title-font-size %f", command, NUM2DBL(g->title_font_size));
+    rb_gsl_command_catf(command, " --title-font-name %s", STR2CSTR(g->title_font_name));
+  if (g->title_font_size != Qnil)
+    rb_gsl_command_catf(command, " --title-font-size %f", NUM2DBL(g->title_font_size));
   if (g->rotate_y_label == Qtrue)
-    sprintf(command, "%s --toggle-rotate-y-label", command);
+    rb_gsl_command_catf(command, " --toggle-rotate-y-label");
   if (g->I != Qnil)
-    sprintf(command, "%s -I %s", command, STR2CSTR(g->I));
+    rb_gsl_command_catf(command, " -I %s", STR2CSTR(g->I));
   if (g->s == Qtrue)
-    sprintf(command, "%s -s", command);
+    rb_gsl_command_catf(command, " -s");
   if (g->t == Qtrue)
-    sprintf(command, "%s -t", command);
+    rb_gsl_command_catf(command, " -t");
   if (g->B == Qtrue)
-    sprintf(command, "%s -B", command);
+    rb_gsl_command_catf(command, " -B");
   if (g->m != Qnil)
-    sprintf(command, "%s -m %d", command, (int) FIX2INT(g->m));
+    rb_gsl_command_catf(command, " -m %d", (int) FIX2INT(g->m));
   switch (TYPE(g->S)) {
   case T_STRING:
-    sprintf(command, "%s -S %s", command, STR2CSTR(g->S));
+    rb_gsl_command_catf(command, " -S %s", STR2CSTR(g->S));
     break;
   case T_ARRAY:
     //    if (RARRAY(g->S)->len == 2)
     if (RARRAY_LEN(g->S) == 2)
-      sprintf(command, "%s -S %d %f", command, (int) FIX2INT(rb_ary_entry(g->S, 0)),
+      rb_gsl_command_catf(command, " -S %d %f", (int) FIX2INT(rb_ary_entry(g->S, 0)),
               NUM2DBL(rb_ary_entry(g->S, 1)));
     break;
   default:
@@ -1125,25 +1127,25 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   }
 
   if (g->W != Qnil)
-    sprintf(command, "%s -W %f", command, NUM2DBL(g->W));
+    rb_gsl_command_catf(command, " -W %f", NUM2DBL(g->W));
   if (g->q != Qnil)
-    sprintf(command, "%s -q %f", command, NUM2DBL(g->q));
+    rb_gsl_command_catf(command, " -q %f", NUM2DBL(g->q));
   if (g->C == Qtrue)
-    sprintf(command, "%s -C", command);
+    rb_gsl_command_catf(command, " -C");
   if (g->symbol_font_name != Qnil)
-    sprintf(command, "%s --symbol_font_name %s", command, STR2CSTR(g->symbol_font_name));
+    rb_gsl_command_catf(command, " --symbol_font_name %s", STR2CSTR(g->symbol_font_name));
   switch (TYPE(g->reposition)) {
   case T_STRING:
-    sprintf(command, "%s --reposition %s", command, STR2CSTR(g->reposition));
+    rb_gsl_command_catf(command, " --reposition %s", STR2CSTR(g->reposition));
     break;
   case T_ARRAY:
-    sprintf(command, "%s --reposition", command);
+    rb_gsl_command_catf(command, " --reposition");
     //    len =  RARRAY(g->reposition)->len;
     len =  RARRAY_LEN(g->reposition);
     for (i = 0; i <len; i++) {
       val = rb_ary_entry(g->reposition, i);
       Need_Float(val);
-      sprintf(command, "%s %f", command, NUM2DBL(val));
+      rb_gsl_command_catf(command, " %f", NUM2DBL(val));
     }
     break;
   default:
@@ -1152,9 +1154,9 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   }
 
   if (g->blankout != Qnil)
-    sprintf(command, "%s --blankout %f", command, NUM2DBL(g->blankout));
+    rb_gsl_command_catf(command, " --blankout %f", NUM2DBL(g->blankout));
   if (g->O == Qtrue)
-    sprintf(command, "%s -O", command);
+    rb_gsl_command_catf(command, " -O");
 }
 #endif
 
@@ -1166,18 +1168,18 @@ static VALUE rb_gsl_graph_graph(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL, *y = NULL;
   size_t i, size;
   FILE *fp;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   TypedData_Get_Struct(obj, gsl_graph, &gsl_graph_data_type, g);
 
   gsl_graph_set_command(g, command);
   switch (argc) {
   case 3:
     Check_Type(argv[2], T_STRING);
-    sprintf(command, "%s %s", command, STR2CSTR(argv[2]));
+    rb_gsl_command_catf(command, " %s", STR2CSTR(argv[2]));
   /* no break */
   case 2:
     if (TYPE(argv[1]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[1]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[1]));
     } else if (VECTOR_P(argv[1])) {
       g->ydata = argv[1];
     } else {
@@ -1187,7 +1189,7 @@ static VALUE rb_gsl_graph_graph(int argc, VALUE *argv, VALUE obj)
   /* no break */
   case 1:
     if (TYPE(argv[0]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[0]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[0]));
     } else if (VECTOR_P(argv[0])) {
       g->xdata = argv[0];
     } else if (HISTOGRAM_P(argv[0])) {
@@ -1234,18 +1236,18 @@ static VALUE rb_gsl_graph_step(int argc, VALUE *argv, VALUE obj)
   gsl_vector *x = NULL, *y = NULL;
   size_t i, size;
   FILE *fp;
-  char command[1024];
+  char command[RB_GSL_COMMAND_SIZE];
   TypedData_Get_Struct(obj, gsl_graph, &gsl_graph_data_type, g);
 
   gsl_graph_set_command(g, command);
   switch (argc) {
   case 3:
     Check_Type(argv[2], T_STRING);
-    sprintf(command, "%s %s", command, STR2CSTR(argv[2]));
+    rb_gsl_command_catf(command, " %s", STR2CSTR(argv[2]));
   /* no break */
   case 2:
     if (TYPE(argv[1]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[1]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[1]));
     } else if (VECTOR_P(argv[1])) {
       g->ydata = argv[1];
     } else {
@@ -1255,7 +1257,7 @@ static VALUE rb_gsl_graph_step(int argc, VALUE *argv, VALUE obj)
   /* no break */
   case 1:
     if (TYPE(argv[0]) == T_STRING) {
-      sprintf(command, "%s %s", command, STR2CSTR(argv[0]));
+      rb_gsl_command_catf(command, " %s", STR2CSTR(argv[0]));
     } else if (VECTOR_P(argv[0])) {
       g->xdata = argv[0];
     } else {

@@ -507,15 +507,15 @@ const gsl_interp_type* get_interp_type(VALUE t)
 static VALUE rb_gsl_interp_info(VALUE obj)
 {
   rb_gsl_interp *p;
-  char buf[256];
+  VALUE str;
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, p);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
-  sprintf(buf, "%sType:       %s\n", buf, gsl_interp_name(p->p));
-  sprintf(buf, "%sxmin:       %f\n", buf, p->p->xmin);
-  sprintf(buf, "%sxmax:       %f\n", buf, p->p->xmax);
-  sprintf(buf, "%sSize:       %d\n", buf, (int) p->p->size);
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(obj)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
+  rb_str_catf(str, "Type:       %s\n", gsl_interp_name(p->p));
+  rb_str_catf(str, "xmin:       %f\n", p->p->xmin);
+  rb_str_catf(str, "xmax:       %f\n", p->p->xmax);
+  rb_str_catf(str, "Size:       %d\n", (int) p->p->size);
+  return str;
 }
 
 static void rb_gsl_interp_define_const(VALUE klass)

@@ -248,7 +248,7 @@ static VALUE rb_gsl_function_graph(int argc, VALUE *argv, VALUE obj)
   gsl_function *F = NULL;
   gsl_vector *v = NULL;
   double x, y;
-  char opt[256] = "", command[1024];
+  char opt[256] = "", command[RB_GSL_COMMAND_SIZE];
   size_t i, n;
   int flag = 0;
   FILE *fp = NULL;

@@ -656,12 +656,10 @@ static VALUE rb_gsl_matrix_complex_to_s(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_matrix_complex_inspect(int argc, VALUE *argv, VALUE obj)
 {
   VALUE str;
-  char buf[128];
   gsl_matrix_complex *m;
 
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
-  sprintf(buf, "#<%s[%lu,%lu]:%#lx>\n", rb_class2name(CLASS_OF(obj)), m->size1, m->size2, NUM2ULONG(rb_obj_id(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("#<%s[%lu,%lu]:%#lx>\n", rb_class2name(CLASS_OF(obj)), m->size1, m->size2, NUM2ULONG(rb_obj_id(obj)));
   return rb_str_concat(str, rb_gsl_matrix_complex_to_s(argc, argv, obj));
 }
 

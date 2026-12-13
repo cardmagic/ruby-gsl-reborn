@@ -839,9 +839,7 @@ static VALUE FUNCTION(rb_tensor,to_s)(VALUE obj)
 static VALUE FUNCTION(rb_tensor,inspect)(VALUE obj)
 {
   VALUE str;
-  char buf[64];
-  sprintf(buf, "%s\n", rb_class2name(CLASS_OF(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("%s\n", rb_class2name(CLASS_OF(obj)));
   return rb_str_concat(str, FUNCTION(rb_tensor,to_s)(obj));
 }
 
@@ -936,14 +934,14 @@ static VALUE FUNCTION(rb_tensor,coerce)(VALUE obj, VALUE other)
 static VALUE FUNCTION(rb_tensor,info)(VALUE obj)
 {
   GSL_TYPE(rbgsl_tensor) *t;
-  char buf[256];
+  VALUE str;
   Data_Get_Struct(obj, GSL_TYPE(rbgsl_tensor), t);
-  sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
-  sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
-  sprintf(buf, "%sRank:       %d\n", buf, (int) t->tensor->rank);
-  sprintf(buf, "%sDimension:  %d\n", buf, (int) t->tensor->dimension);
-  sprintf(buf, "%sSize:       %d\n", buf, (int) t->tensor->size);
-  return rb_str_new2(buf);
+  str = rb_sprintf("Class:      %s\n", rb_class2name(CLASS_OF(obj)));
+  rb_str_catf(str, "SuperClass: %s\n", rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
+  rb_str_catf(str, "Rank:       %d\n", (int) t->tensor->rank);
+  rb_str_catf(str, "Dimension:  %d\n", (int) t->tensor->dimension);
+  rb_str_catf(str, "Size:       %d\n", (int) t->tensor->size);
+  return str;
 }
 
 void FUNCTION(Init_tensor,init)(VALUE module)

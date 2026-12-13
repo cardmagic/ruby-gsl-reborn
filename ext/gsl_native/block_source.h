@@ -166,9 +166,7 @@ static VALUE FUNCTION(rb_gsl_block,to_s)(VALUE obj)
 static VALUE FUNCTION(rb_gsl_block,inspect)(VALUE obj)
 {
   VALUE str;
-  char buf[64];
-  sprintf(buf, "%s\n", rb_class2name(CLASS_OF(obj)));
-  str = rb_str_new2(buf);
+  str = rb_sprintf("%s\n", rb_class2name(CLASS_OF(obj)));
   return rb_str_concat(str, FUNCTION(rb_gsl_block,to_s)(obj));
 }
 
