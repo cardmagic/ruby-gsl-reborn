@@ -459,6 +459,10 @@ static VALUE rb_gsl_linalg_complex_LU_lndet(int argc, VALUE *argv, VALUE obj)
       mtmp = m;
     }
   }
+  if (m->size1 != m->size2 || m->size1 == 0) {
+    if (flagm == 1) gsl_matrix_complex_free(mtmp);
+    rb_raise(rb_eArgError, "LU_lndet needs a non-empty square matrix");
+  }
   if (flagm == 1) {
     p = gsl_permutation_alloc(m->size1);
     gsl_linalg_complex_LU_decomp(mtmp, p, &signum);

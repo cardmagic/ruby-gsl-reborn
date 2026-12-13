@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Size and index arguments are checked before use: negative sizes for `Matrix.hilbert`, `invhilbert`, `pascal`, `indgen`, and `Matrix::Complex.eye`/`identity` raise `RangeError`; `Combination#get`/`#set`, `Vector#bsearch`, `Linalg::LU.det` permutations, and `Poly.eval` coefficient counts are bounds-checked.
+- `Vector#rotateX`/`rotateY`/`rotateZ`/`rotate` require a 3-element vector and read strided views correctly. FFT `convolve`/`correlate` require equal lengths, handle strided views, and free their work buffer.
+- Weighted statistics require weight and data vectors of the same size. `min`/`max`/`minmax` (and the `_index` forms), `median`, `lag1_autocorrelation`, and `quantile_from_sorted_data` raise `ArgumentError` on empty data; `quantile_from_sorted_data` checks that the fraction is in 0..1.
+- `Histogram#percentile`, `#median`, and `#percentile_inv` stay inside the bin range. `Vector.ary_to_gv` requires an Array. `Matrix::Complex#LU_lndet` requires a square matrix.
+- `GSL::Complex` combined with a `Vector::Complex` or `Matrix::Complex` returns the right size, and division divides instead of adding. `Vector::Int#div!` and `Matrix::Int#/` raise `ZeroDivisionError` on a zero divisor.
 - Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.
 - Add `GSL::Interp2d#eval_extrap` and `#eval_extrap_e` for GSL 2.6, and `GSL::Spline2d#eval_extrap` and `#eval_extrap_e` for GSL 2.7.
 - Add `GSL::Integration::Fixed` (GSL 2.4), `GSL::Integration::Romberg` (GSL 2.5), and `GSL::Integration::Lebedev` (GSL 2.8).

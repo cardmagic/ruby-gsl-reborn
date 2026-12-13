@@ -661,12 +661,23 @@ static VALUE rb_gsl_linalg_LU_det(int argc, VALUE *argv, VALUE obj)
     break;
   }
   size = m->size1;
+  if (m->size1 != m->size2) {
+    if (flagm == 1) gsl_matrix_free(m);
+    rb_raise(rb_eArgError, "matrix must be square");
+  }
   if (flagm == 0) {
-    if (argc-itmp == 1)  sign = FIX2INT(argv[itmp]);
+    if (argc-itmp == 1)  sign = NUM2INT(argv[itmp]);
     else sign = 1;
   } else {
     if (argc-itmp >= 2) {
-      get_permutation(argv[itmp], size, &flagp);
+      /* Keep the permutation. It was dropped here before, so
+         gsl_linalg_LU_decomp received a NULL permutation. */
+      p = get_permutation(argv[itmp], size, &flagp);
+      if (p->size != size) {
+        gsl_matrix_free(m);
+        rb_raise(rb_eArgError, "permutation size %d does not match matrix size %d",
+                 (int) p->size, (int) size);
+      }
     } else {
       p = gsl_permutation_alloc(size);
       flagp = 1;

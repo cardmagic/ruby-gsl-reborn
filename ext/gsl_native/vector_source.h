@@ -647,6 +647,7 @@ static VALUE FUNCTION(rb_gsl_vector,max)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   return C_TO_VALUE2(FUNCTION(gsl_vector,max)(v));
 }
 
@@ -654,6 +655,7 @@ static VALUE FUNCTION(rb_gsl_vector,min)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   return C_TO_VALUE2(FUNCTION(gsl_vector,min)(v));
 }
 
@@ -662,6 +664,7 @@ static VALUE FUNCTION(rb_gsl_vector,minmax)(VALUE obj)
   GSL_TYPE(gsl_vector) *v = NULL;
   BASE min, max;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   FUNCTION(gsl_vector,minmax)(v, &min, &max);
   return rb_ary_new3(2, C_TO_VALUE2(min), C_TO_VALUE2(max));
 }
@@ -671,6 +674,7 @@ static VALUE FUNCTION(rb_gsl_vector,maxmin)(VALUE obj)
   GSL_TYPE(gsl_vector) *v = NULL;
   BASE min, max;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   FUNCTION(gsl_vector,minmax)(v, &min, &max);
   return rb_ary_new3(2, C_TO_VALUE2(max), C_TO_VALUE2(min));
 }
@@ -679,6 +683,7 @@ static VALUE FUNCTION(rb_gsl_vector,max_index)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   return INT2FIX(FUNCTION(gsl_vector,max_index)(v));
 }
 
@@ -686,6 +691,7 @@ static VALUE FUNCTION(rb_gsl_vector,min_index)(VALUE obj)
 {
   GSL_TYPE(gsl_vector) *v = NULL;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   return INT2FIX(FUNCTION(gsl_vector,min_index)(v));
 }
 
@@ -694,6 +700,7 @@ static VALUE FUNCTION(rb_gsl_vector,minmax_index)(VALUE obj)
   GSL_TYPE(gsl_vector) *v = NULL;
   size_t imin, imax;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   FUNCTION(gsl_vector,minmax_index)(v, &imin, &imax);
   return rb_ary_new3(2, INT2FIX(imin), INT2FIX(imax));
 }
@@ -703,6 +710,7 @@ static VALUE FUNCTION(rb_gsl_vector,maxmin_index)(VALUE obj)
   GSL_TYPE(gsl_vector) *v = NULL;
   size_t imin, imax;
   Data_Get_Vec(obj, v);
+  if (v->size == 0) rb_raise(rb_eArgError, "vector is empty");
   FUNCTION(gsl_vector,minmax_index)(v, &imin, &imax);
   return rb_ary_new3(2, INT2FIX(imax), INT2FIX(imin));
 }
@@ -2962,6 +2970,15 @@ static VALUE FUNCTION(rb_gsl_vector,div_inplace)(VALUE vv1, VALUE vv2)
   GSL_TYPE(gsl_vector) *v1;
   double x;
   if(VEC_P(vv2)) {
+#ifdef BASE_INT
+    {
+      GSL_TYPE(gsl_vector) *v2;
+      size_t i;
+      Data_Get_Vec(vv2, v2);
+      for (i = 0; i < v2->size; i++)
+        if (FUNCTION(gsl_vector,get)(v2, i) == 0) rb_raise(rb_eZeroDivError, "divided by 0");
+    }
+#endif
     return FUNCTION(rb_gsl_vector,op_inplace)(vv1, vv2, FUNCTION(gsl_vector,div));
   } else {
     x = NUM2DBL(vv2);

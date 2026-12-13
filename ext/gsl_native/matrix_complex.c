@@ -202,12 +202,12 @@ static VALUE rb_gsl_matrix_complex_eye(int argc, VALUE *argv, VALUE klass)
   switch (argc) {
   case 1:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     z = gsl_complex_rect(1.0, 0.0);
     break;
   case 2:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     switch (TYPE(argv[1])) {
     case T_FIXNUM:
     case T_BIGNUM:
@@ -233,7 +233,7 @@ static VALUE rb_gsl_matrix_complex_eye(int argc, VALUE *argv, VALUE klass)
     break;
   case 3:
     CHECK_FIXNUM(argv[0]);
-    n = FIX2INT(argv[0]);
+    n = rb_gsl_size_from_value(argv[0]);
     Need_Float(argv[1]); Need_Float(argv[2]);
     z = gsl_complex_rect(NUM2DBL(argv[1]), NUM2DBL(argv[2]));
     break;
@@ -253,7 +253,7 @@ static VALUE rb_gsl_matrix_complex_identity(VALUE klass, VALUE nn)
   gsl_matrix_complex *m = NULL;
   gsl_complex z;
   CHECK_FIXNUM(nn);
-  n = FIX2INT(nn);
+  n = rb_gsl_size_from_value(nn);
   m = gsl_matrix_complex_calloc(n, n);
   if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_calloc failed");
   z = gsl_complex_rect(1.0, 0.0);
@@ -1528,17 +1528,17 @@ static VALUE rb_gsl_matrix_complex_indgen_singleton(int argc, VALUE *argv, VALUE
   size_t n1, n2, i, j;
   switch (argc) {
   case 2:
-    n1 = (size_t) NUM2INT(argv[0]);
-    n2 = (size_t) NUM2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     break;
   case 3:
-    n1 = (size_t) NUM2INT(argv[0]);
-    n2 = (size_t) NUM2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     start = NUM2DBL(argv[2]);
     break;
   case 4:
-    n1 = (size_t) NUM2INT(argv[0]);
-    n2 = (size_t) NUM2INT(argv[1]);
+    n1 = rb_gsl_size_from_value(argv[0]);
+    n2 = rb_gsl_size_from_value(argv[1]);
     start = NUM2DBL(argv[2]);
     step = NUM2DBL(argv[3]);
     break;

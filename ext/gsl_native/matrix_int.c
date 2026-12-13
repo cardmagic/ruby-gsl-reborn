@@ -118,6 +118,15 @@ static VALUE rb_gsl_matrix_int_operation1(VALUE obj, VALUE other, int flag)
         /*result =*/ gsl_matrix_int_mul_elements(anew, b);
         break;
       case GSL_MATRIX_INT_DIV:
+        {
+          size_t i, j;
+          for (i = 0; i < b->size1; i++)
+            for (j = 0; j < b->size2; j++)
+              if (gsl_matrix_int_get(b, i, j) == 0) {
+                gsl_matrix_int_free(anew);
+                rb_raise(rb_eZeroDivError, "divided by 0");
+              }
+        }
         /*result =*/ gsl_matrix_int_div_elements(anew, b);
         break;
       default:

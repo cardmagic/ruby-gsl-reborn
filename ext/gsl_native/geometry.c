@@ -101,33 +101,54 @@ void vector3_rotate(const double x[3], double theta, double phi,
   vector3_rotateZ(xout, phi, xout);
 }
 
-static VALUE rb_gsl_vector_rotateX(VALUE obj, VALUE angle)
+/* The rotations work on exactly three elements. Copy them out through
+   gsl_vector_get so strided views read the right elements, and refuse any
+   other length instead of reading or writing past the data. */
+static gsl_vector *rb_gsl_vector3_get(VALUE obj, double x[3])
 {
   gsl_vector *v;
-  TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, v);
-  vector3_rotateX(v->data, NUM2DBL(angle), v->data);
+  size_t i;
+  Data_Get_Vector(obj, v);
+  if (v->size != 3)
+    rb_raise(rb_eArgError, "vector length must be 3 (got %lu)", (unsigned long) v->size);
+  for (i = 0; i < 3; i++) x[i] = gsl_vector_get(v, i);
+  return v;
+}
+
+static VALUE rb_gsl_vector3_put(VALUE obj, gsl_vector *v, const double x[3])
+{
+  size_t i;
+  for (i = 0; i < 3; i++) gsl_vector_set(v, i, x[i]);
   return obj;
+}
+
+static VALUE rb_gsl_vector_rotateX(VALUE obj, VALUE angle)
+{
+  double x[3];
+  gsl_vector *v = rb_gsl_vector3_get(obj, x);
+  vector3_rotateX(x, NUM2DBL(angle), x);
+  return rb_gsl_vector3_put(obj, v, x);
 }
 static VALUE rb_gsl_vector_rotateY(VALUE obj, VALUE angle)
 {
-  gsl_vector *v;
-  TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, v);
-  vector3_rotateY(v->data, NUM2DBL(angle), v->data);
-  return obj;
+  double x[3];
+  gsl_vector *v = rb_gsl_vector3_get(obj, x);
+  vector3_rotateY(x, NUM2DBL(angle), x);
+  return rb_gsl_vector3_put(obj, v, x);
 }
 static VALUE rb_gsl_vector_rotateZ(VALUE obj, VALUE angle)
 {
-  gsl_vector *v;
-  TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, v);
-  vector3_rotateZ(v->data, NUM2DBL(angle), v->data);
-  return obj;
+  double x[3];
+  gsl_vector *v = rb_gsl_vector3_get(obj, x);
+  vector3_rotateZ(x, NUM2DBL(angle), x);
+  return rb_gsl_vector3_put(obj, v, x);
 }
 static VALUE rb_gsl_vector_rotate(VALUE obj, VALUE theta, VALUE phi)
 {
-  gsl_vector *v;
-  TypedData_Get_Struct(obj, gsl_vector, &gsl_vector_data_type, v);
-  vector3_rotate(v->data, NUM2DBL(theta), NUM2DBL(phi), v->data);
-  return obj;
+  double x[3];
+  gsl_vector *v = rb_gsl_vector3_get(obj, x);
+  vector3_rotate(x, NUM2DBL(theta), NUM2DBL(phi), x);
+  return rb_gsl_vector3_put(obj, v, x);
 }
 
 void Init_geometry(VALUE module)

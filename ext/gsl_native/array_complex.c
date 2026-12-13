@@ -110,7 +110,7 @@ static VALUE rb_gsl_complex_arithmetics5(int flag, VALUE obj, VALUE bb)
           gsl_vector_complex_mul(cvnew, cv);
           break;
         case GSL_COMPLEX_DIV:
-          gsl_vector_complex_add(cvnew, cv);
+          gsl_vector_complex_div(cvnew, cv);
           break;
         }
         gsl_vector_complex_free(cv);
@@ -118,7 +118,7 @@ static VALUE rb_gsl_complex_arithmetics5(int flag, VALUE obj, VALUE bb)
       }
       if (VECTOR_COMPLEX_P(bb)) {
         TypedData_Get_Struct(bb, gsl_vector_complex, &gsl_vector_complex_data_type, cv);
-        cvnew = gsl_vector_complex_alloc(v->size);
+        cvnew = gsl_vector_complex_alloc(cv->size);
         if (cvnew == NULL) rb_raise(rb_eNoMemError, "gsl_vector_complex_alloc failed");
         gsl_vector_complex_set_all(cvnew, *a);
         switch (flag) {
@@ -132,7 +132,7 @@ static VALUE rb_gsl_complex_arithmetics5(int flag, VALUE obj, VALUE bb)
           gsl_vector_complex_mul(cvnew, cv);
           break;
         case GSL_COMPLEX_DIV:
-          gsl_vector_complex_add(cvnew, cv);
+          gsl_vector_complex_div(cvnew, cv);
           break;
         }
         return TypedData_Wrap_Struct(cgsl_vector_complex, &gsl_vector_complex_data_type, cvnew);
@@ -146,7 +146,7 @@ static VALUE rb_gsl_complex_arithmetics5(int flag, VALUE obj, VALUE bb)
       } else {
         rb_raise(rb_eTypeError, "wrong argument type %s", rb_class2name(CLASS_OF(bb)));
       }
-      cmself = gsl_matrix_complex_alloc(m->size1, m->size2);
+      cmself = gsl_matrix_complex_alloc(cm->size1, cm->size2);
       if (cmself == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
       gsl_matrix_complex_set_all(cmself, *a);
       switch (flag) {
