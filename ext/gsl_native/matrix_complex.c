@@ -185,12 +185,24 @@ static VALUE rb_gsl_matrix_complex_arithmetics(int flag, VALUE obj, VALUE bb)
   return Qnil;
 }
 
+/* GSL multiplies the dimensions without an overflow check, so a large
+   product wraps and allocates a buffer far smaller than the matrix. */
+static gsl_matrix_complex *matrix_complex_calloc_checked(size_t n1, size_t n2)
+{
+  gsl_matrix_complex *m;
+  if (n1 != 0 && n2 > (SIZE_MAX / sizeof(gsl_complex)) / n1)
+    rb_raise(rb_eRangeError, "matrix dimensions are too large");
+  m = gsl_matrix_complex_calloc(n1, n2);
+  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_calloc failed");
+  return m;
+}
+
 static VALUE rb_gsl_matrix_complex_new(VALUE klass, VALUE s1, VALUE s2)
 {
   gsl_matrix_complex *m = NULL;
   CHECK_FIXNUM(s1); CHECK_FIXNUM(s2);
-  m = gsl_matrix_complex_calloc(FIX2INT(s1),  FIX2INT(s2));
-  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  m = matrix_complex_calloc_checked(rb_gsl_size_from_value(s1),
+                                    rb_gsl_size_from_value(s2));
   return TypedData_Wrap_Struct(klass, &gsl_matrix_complex_data_type, m);
 }
 
@@ -241,8 +253,7 @@ static VALUE rb_gsl_matrix_complex_eye(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1, 2, or 3)", argc);
     break;
   }
-  m = gsl_matrix_complex_calloc(n, n);
-  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_alloc failed");
+  m = matrix_complex_calloc_checked(n, n);
   for (i = 0; i < n; i++) gsl_matrix_complex_set(m, i, i, z);
   return TypedData_Wrap_Struct(klass, &gsl_matrix_complex_data_type, m);
 }
@@ -254,8 +265,7 @@ static VALUE rb_gsl_matrix_complex_identity(VALUE klass, VALUE nn)
   gsl_complex z;
   CHECK_FIXNUM(nn);
   n = rb_gsl_size_from_value(nn);
-  m = gsl_matrix_complex_calloc(n, n);
-  if (m == NULL) rb_raise(rb_eNoMemError, "gsl_matrix_complex_calloc failed");
+  m = matrix_complex_calloc_checked(n, n);
   z = gsl_complex_rect(1.0, 0.0);
   for (i = 0; i < n; i++) gsl_matrix_complex_set(m, i, i, z);
   return TypedData_Wrap_Struct(klass, &gsl_matrix_complex_data_type, m);
@@ -1545,7 +1555,7 @@ static VALUE rb_gsl_matrix_complex_indgen_singleton(int argc, VALUE *argv, VALUE
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments (%d for 0-4)", argc);
   }
-  mnew = gsl_matrix_complex_calloc(n1, n2);
+  mnew = matrix_complex_calloc_checked(n1, n2);
   x = start;
   for (i = 0; i < mnew->size1; i++) {
     for (j = 0; j < mnew->size2; j++) {

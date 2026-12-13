@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `GSL::Matrix::Complex.alloc`, `calloc`, `[]`, `eye`, `identity`, and `indgen` check their sizes, so a negative size or a size whose element count overflows raises `RangeError` instead of writing past a too-small buffer. Four calls that used to hang now return: `Matrix#power` (`**`, `^`) raises `ArgumentError` for a negative exponent, `Matrix.circulant` and `Vector#to_m_circulant` return an empty matrix for an empty vector, `Rng#dir_nd` raises `ArgumentError` for a zero dimension, and `Rng#poisson` raises `RangeError` for an infinite or NaN mean or one larger than 1073741823.
 - `GSL::Matrix::NMF.nmf` and `Matrix#nmf` start from a fixed-seed random start instead of reseeding the C `rand()` from the clock, so the same matrix and column count always give the same result and the global `rand()` state is left alone. Start values are no longer whole numbers that could leave two columns equal and stuck there. A zero row or column no longer turns the result into NaN, and a matrix with a negative entry or a negative column count raises `ArgumentError`.
 - Type names, fit types, file names, and `GSL::Complex#printf` formats are length-checked before they are copied into fixed-size buffers. A string that does not fit raises `ArgumentError`.
 - Solver type names shorter than a candidate name no longer read before the start of the string while matching.
