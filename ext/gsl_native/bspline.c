@@ -52,7 +52,7 @@ static VALUE rb_gsl_bspline_knots(VALUE obj, VALUE b)
     nm_bpts = NM_STORAGE_DENSE(b);
     v = gsl_vector_view_array((double*) nm_bpts->elements, NM_DENSE_COUNT(b));
     gsl_bspline_knots(&v.vector, w);
-    return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);    
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots), obj);
   }
 #endif
   
@@ -60,11 +60,12 @@ static VALUE rb_gsl_bspline_knots(VALUE obj, VALUE b)
   CHECK_VECTOR(b);
   TypedData_Get_Struct(b, gsl_vector, &gsl_vector_data_type, bpts);
   gsl_bspline_knots(bpts, w);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots), obj);
 }
 static VALUE rb_gsl_bspline_knots_uniform(int argc, VALUE *argv, VALUE obj)
 {
   gsl_bspline_workspace *w;
+  VALUE owner;
   int argc2;
   switch (TYPE(obj)) {
   case T_MODULE:
@@ -74,16 +75,18 @@ static VALUE rb_gsl_bspline_knots_uniform(int argc, VALUE *argv, VALUE obj)
       rb_raise(rb_eTypeError, "Wrong argument type %s (GSL::BSpline expected)",
                rb_class2name(CLASS_OF(argv[argc-1])));
     }
-    TypedData_Get_Struct(argv[argc-1], gsl_bspline_workspace, &gsl_bspline_workspace_data_type, w);
+    owner = argv[argc-1];
+    TypedData_Get_Struct(owner, gsl_bspline_workspace, &gsl_bspline_workspace_data_type, w);
     argc2 = argc-1;
     break;
   default:
-    TypedData_Get_Struct(obj, gsl_bspline_workspace, &gsl_bspline_workspace_data_type, w);
+    owner = obj;
+    TypedData_Get_Struct(owner, gsl_bspline_workspace, &gsl_bspline_workspace_data_type, w);
     argc2 = argc;
   }
   if (argc2 != 2) rb_raise(rb_eArgError, "Wrong number of arguments.");
   gsl_bspline_knots_uniform(NUM2DBL(argv[0]), NUM2DBL(argv[1]), w);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, w->knots), owner);
 }
 static VALUE rb_gsl_bspline_eval(int argc, VALUE *argv, VALUE obj)
 {

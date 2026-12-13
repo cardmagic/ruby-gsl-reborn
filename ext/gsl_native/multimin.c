@@ -545,7 +545,7 @@ static VALUE rb_gsl_fdfminimizer_x(VALUE obj)
   TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   x = gsl_multimin_fdfminimizer_x(gmf);
   /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x), obj);
 }
 
 static VALUE rb_gsl_fdfminimizer_gradient(VALUE obj)
@@ -555,7 +555,7 @@ static VALUE rb_gsl_fdfminimizer_gradient(VALUE obj)
   TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   gradient = gsl_multimin_fdfminimizer_gradient(gmf);
   /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, gradient);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, gradient), obj);
 }
 
 static VALUE rb_gsl_fdfminimizer_minimum(VALUE obj)
@@ -676,7 +676,7 @@ static VALUE rb_gsl_fminimizer_x(VALUE obj)
   TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   x = gsl_multimin_fminimizer_x(gmf);
   /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x), obj);
 }
 
 static VALUE rb_gsl_fminimizer_minimum(VALUE obj)

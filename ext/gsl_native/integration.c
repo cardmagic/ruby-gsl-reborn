@@ -977,7 +977,7 @@ static VALUE rb_gsl_integration_workspace_alist(VALUE obj)
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->alist, w->limit, 1);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_integration_workspace_blist(VALUE obj)
@@ -987,7 +987,7 @@ static VALUE rb_gsl_integration_workspace_blist(VALUE obj)
 
   TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->blist, w->limit, 1);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_integration_workspace_rlist(VALUE obj)
@@ -996,7 +996,7 @@ static VALUE rb_gsl_integration_workspace_rlist(VALUE obj)
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->rlist, w->limit, 1);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_integration_workspace_elist(VALUE obj)
@@ -1005,7 +1005,7 @@ static VALUE rb_gsl_integration_workspace_elist(VALUE obj)
   gsl_vector_view *v = NULL;
   TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->elist, w->limit, 1);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_integration_glfixed_table_alloc(VALUE klass, VALUE n)

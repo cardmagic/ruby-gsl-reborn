@@ -263,7 +263,7 @@ static VALUE rb_gsl_histogram2d_get(int argc, VALUE *argv, VALUE obj)
       h1->h.n = h2->ny;
       h1->h.range = h2->yrange;
       h1->h.bin = h2->bin + i*h2->ny;
-      return TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1);
+      return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1), obj);
       break;
     default:
       rb_raise(rb_eTypeError, "wrong argument type %s (Array or Fixnum expected)",
@@ -661,7 +661,7 @@ static VALUE rb_gsl_histogram2d_xrange(VALUE obj)
   v->vector.data = h->xrange;
   v->vector.size = h->nx + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram2d_yrange(VALUE obj)
@@ -673,7 +673,7 @@ static VALUE rb_gsl_histogram2d_yrange(VALUE obj)
   v->vector.data = h->yrange;
   v->vector.size = h->ny + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram2d_bin(VALUE obj)
@@ -685,7 +685,7 @@ static VALUE rb_gsl_histogram2d_bin(VALUE obj)
   v->vector.data = h->bin;
   v->vector.size = h->nx*h->ny;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_bin, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_bin, &gsl_histogram_range_data_type, v), obj);
 }
 
 void mygsl_histogram2d_yproject(const gsl_histogram2d *h2, size_t istart,

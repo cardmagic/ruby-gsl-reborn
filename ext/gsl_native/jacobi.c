@@ -268,7 +268,7 @@ static VALUE rb_jac_quadrature_x(VALUE obj)
   v->vector.data = q->x;
   v->vector.size = q->Q;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_jac_quadrature_w(VALUE obj)
@@ -280,7 +280,7 @@ static VALUE rb_jac_quadrature_w(VALUE obj)
   v->vector.data = q->w;
   v->vector.size = q->Q;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_jac_quadrature_D(VALUE obj)
@@ -292,7 +292,7 @@ static VALUE rb_jac_quadrature_D(VALUE obj)
   v->vector.data = q->D;
   v->vector.size = q->Q;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_jac_quadrature_xp(VALUE obj)
@@ -304,7 +304,7 @@ static VALUE rb_jac_quadrature_xp(VALUE obj)
   v->vector.data = q->w;
   v->vector.size = q->np;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_jac_interpmat_alloc(int argc, VALUE *argv, VALUE obj)

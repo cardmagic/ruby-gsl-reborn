@@ -174,7 +174,7 @@ static VALUE rb_gsl_histogram3d_xrange(VALUE obj)
   v->vector.data = h->xrange;
   v->vector.size = h->nx + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram3d_yrange(VALUE obj)
@@ -186,7 +186,7 @@ static VALUE rb_gsl_histogram3d_yrange(VALUE obj)
   v->vector.data = h->yrange;
   v->vector.size = h->ny + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram3d_zrange(VALUE obj)
@@ -198,7 +198,7 @@ static VALUE rb_gsl_histogram3d_zrange(VALUE obj)
   v->vector.data = h->zrange;
   v->vector.size = h->nz + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram3d_bin(VALUE obj)
@@ -211,7 +211,7 @@ static VALUE rb_gsl_histogram3d_bin(VALUE obj)
   v->vector.data = h->bin;
   v->vector.size = n;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 static size_t
@@ -243,7 +243,7 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
       h2->h.xrange = h->yrange;
       h2->h.yrange = h->zrange;
       h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
-      return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
+      return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2), obj);
       break;
     case T_ARRAY:
       switch (RARRAY_LEN(argv[0])) {
@@ -255,7 +255,7 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
         h2->h.xrange = h->yrange;
         h2->h.yrange = h->zrange;
         h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
-        return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
+        return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2), obj);
         break;
       case 2:
         i = rb_gsl_check_index(rb_ary_entry(argv[0], 0), h->nx);
@@ -264,7 +264,7 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
         h1->h.n = h->nz;
         h1->h.range = h->zrange;
         h1->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, j);
-        return TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1);
+        return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1), obj);
         break;
       case 3:
         i = rb_gsl_check_index(rb_ary_entry(argv[0], 0), h->nx);
@@ -285,7 +285,7 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
         h2->h.xrange = h->yrange;
         h2->h.yrange = h->zrange;
         h2->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, 0);
-        return TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2);
+        return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram3d_view, &gsl_histogram3d_view_data_type, h2), obj);
       }
       rb_raise(rb_eTypeError, "wrong argument type %s (Fixnum or Array expected)",
                rb_class2name(CLASS_OF(argv[0])));
@@ -299,7 +299,7 @@ static VALUE rb_gsl_histogram3d_get(int argc, VALUE *argv, VALUE obj)
     h1->h.n = h->nz;
     h1->h.range = h->zrange;
     h1->h.bin = h->bin + hist3d_index_offset(i, h->ny, h->nz, j);
-    return TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1);
+    return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram2d_view, &gsl_histogram2d_view_data_type, h1), obj);
     break;
   case 3:
     i = rb_gsl_check_index(argv[0], h->nx);

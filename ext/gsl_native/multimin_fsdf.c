@@ -73,7 +73,7 @@ static VALUE rb_gsl_fsdfminimizer_x(VALUE obj)
   gsl_vector *x = NULL;
   TypedData_Get_Struct(obj, gsl_multimin_fsdfminimizer, &gsl_multimin_fsdfminimizer_data_type, gmf);
   x = gsl_multimin_fsdfminimizer_x(gmf);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, x);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, x), obj);
 }
 
 static VALUE rb_gsl_fsdfminimizer_subgradient(VALUE obj)
@@ -82,7 +82,7 @@ static VALUE rb_gsl_fsdfminimizer_subgradient(VALUE obj)
   gsl_vector *gradient = NULL;
   TypedData_Get_Struct(obj, gsl_multimin_fsdfminimizer, &gsl_multimin_fsdfminimizer_data_type, gmf);
   gradient = gsl_multimin_fsdfminimizer_subgradient(gmf);
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, gradient);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, gradient), obj);
 }
 
 static VALUE rb_gsl_fsdfminimizer_minimum(VALUE obj)

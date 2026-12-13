@@ -341,7 +341,7 @@ static VALUE rb_gsl_histogram_range(VALUE obj)
   v->vector.data = h->range;
   v->vector.size = h->n + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram_bin(VALUE obj)
@@ -353,7 +353,7 @@ static VALUE rb_gsl_histogram_bin(VALUE obj)
   v->vector.data = h->bin;
   v->vector.size = h->n;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_bin, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_bin, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram_set_ranges_uniform(int argc, VALUE *argv, VALUE obj)
@@ -985,7 +985,7 @@ static VALUE rb_gsl_histogram_pdf_range(VALUE obj)
   v->vector.data = h->range;
   v->vector.size = h->n + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_histogram_range, &gsl_histogram_range_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram_pdf_sum(VALUE obj)
@@ -997,7 +997,7 @@ static VALUE rb_gsl_histogram_pdf_sum(VALUE obj)
   v->vector.data = h->sum;
   v->vector.size = h->n + 1;
   v->vector.stride = 1;
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_histogram_graph(int argc, VALUE *argv, VALUE obj)

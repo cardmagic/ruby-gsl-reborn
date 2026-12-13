@@ -141,7 +141,7 @@ static VALUE rb_gsl_vector_to_narray_ref(VALUE obj, VALUE klass)
     rb_raise(rb_eRuntimeError, "cannot convert %s to NArray reference object",
              rb_obj_classname(obj));
   }
-  nary = TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na);
+  nary = rb_gsl_keep_parent(TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na), obj);
   return nary;
 }
 
@@ -192,7 +192,7 @@ static VALUE rb_gsl_na_to_gsl_vector(VALUE obj, VALUE na)
 
 static VALUE rb_gsl_na_to_gsl_vector_view(VALUE obj, VALUE na)
 {
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, na_to_gv_view(na));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, na_to_gv_view(na)), na);
 }
 
 static VALUE rb_gsl_na_to_gsl_vector_complex(VALUE obj, VALUE na)
@@ -202,7 +202,7 @@ static VALUE rb_gsl_na_to_gsl_vector_complex(VALUE obj, VALUE na)
 
 static VALUE rb_gsl_na_to_gsl_vector_complex_view(VALUE obj, VALUE na)
 {
-  return TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_data_type, na_to_gv_complex_view(na));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_data_type, na_to_gv_complex_view(na)), na);
 }
 
 static VALUE rb_gsl_na_to_gsl_vector_int(VALUE obj, VALUE na)
@@ -212,7 +212,7 @@ static VALUE rb_gsl_na_to_gsl_vector_int(VALUE obj, VALUE na)
 
 static VALUE rb_gsl_na_to_gsl_vector_int_view(VALUE obj, VALUE na)
 {
-  return TypedData_Wrap_Struct(cgsl_vector_int_view, &gsl_vector_int_view_data_type, na_to_gv_int_view(na));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_int_view, &gsl_vector_int_view_data_type, na_to_gv_int_view(na)), na);
 }
 
 static VALUE rb_gsl_na_to_gsl_vector_method(VALUE na)
@@ -234,7 +234,7 @@ VALUE rb_gsl_na_to_gsl_vector_view_method(VALUE na)
     v = TypedData_Wrap_Struct(cgsl_vector_complex_view, &gsl_vector_complex_data_type, na_to_gv_complex_view(na));
   else
     v = TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, na_to_gv_view(na));
-  return v;
+  return rb_gsl_keep_parent(v, na);
 }
 
 static VALUE rb_gsl_na_to_gsl_vector_int_method(VALUE na)
@@ -244,7 +244,7 @@ static VALUE rb_gsl_na_to_gsl_vector_int_method(VALUE na)
 
 static VALUE rb_gsl_na_to_gsl_vector_int_view_method(VALUE na)
 {
-  return TypedData_Wrap_Struct(cgsl_vector_int_view, &gsl_vector_int_view_data_type, na_to_gv_int_view(na));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_int_view, &gsl_vector_int_view_data_type, na_to_gv_int_view(na)), na);
 }
 
 gsl_vector* na_to_gv(VALUE na)
@@ -395,7 +395,7 @@ static VALUE rb_gsl_matrix_to_narray_ref(VALUE obj, VALUE klass)
   na->shape[0] = m->size2;
   na->shape[1] = m->size1;
   na->ptr = (char *) m->data;
-  nary = TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na);
+  nary = rb_gsl_keep_parent(TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na), obj);
   return nary;
 }
 
@@ -422,7 +422,7 @@ static VALUE rb_gsl_matrix_int_to_narray_ref(VALUE obj, VALUE klass)
   na->shape[0] = m->size2;
   na->shape[1] = m->size1;
   na->ptr = (char *) m->data;
-  nary = TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na);
+  nary = rb_gsl_keep_parent(TypedData_Wrap_Struct(klass, &rb_gsl_na_view_data_type, na), obj);
   return nary;
 }
 
@@ -448,7 +448,7 @@ VALUE rb_gsl_na_to_gsl_matrix_view(VALUE obj, VALUE nna)
 {
   gsl_matrix_view *m = NULL;
   m = na_to_gm_view(nna);
-  return TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, m);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, m), nna);
 }
 
 VALUE rb_gsl_na_to_gsl_matrix_int(VALUE obj, VALUE nna)
@@ -462,7 +462,7 @@ VALUE rb_gsl_na_to_gsl_matrix_int_view(VALUE obj, VALUE nna)
 {
   gsl_matrix_int_view *m = NULL;
   m = na_to_gm_int_view(nna);
-  return TypedData_Wrap_Struct(cgsl_matrix_int_view, &gsl_matrix_int_data_type, m);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_int_view, &gsl_matrix_int_data_type, m), nna);
 }
 
 static VALUE rb_gsl_na_to_gsl_matrix_method(VALUE nna)
@@ -476,7 +476,7 @@ static VALUE rb_gsl_na_to_gsl_matrix_view_method(VALUE nna)
 {
   gsl_matrix_view *m = NULL;
   m = na_to_gm_view(nna);
-  return TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, m);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, m), nna);
 }
 
 static VALUE rb_gsl_na_to_gsl_matrix_int_method(VALUE nna)
@@ -490,7 +490,7 @@ static VALUE rb_gsl_na_to_gsl_matrix_int_view_method(VALUE nna)
 {
   gsl_matrix_int_view *m = NULL;
   m = na_to_gm_int_view(nna);
-  return TypedData_Wrap_Struct(cgsl_matrix_int_view, &gsl_matrix_int_data_type, m);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_int_view, &gsl_matrix_int_data_type, m), nna);
 }
 
 gsl_matrix* na_to_gm(VALUE nna)

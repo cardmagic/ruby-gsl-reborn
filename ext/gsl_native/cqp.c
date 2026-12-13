@@ -63,20 +63,20 @@ static VALUE rb_cqpminimizer_x(VALUE obj)
 {
   gsl_cqpminimizer *m;
   TypedData_Get_Struct(obj, gsl_cqpminimizer, &gsl_cqpminimizer_data_type, m);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_x(m));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_x(m)), obj);
 }
 
 static VALUE rb_cqpminimizer_lm_eq(VALUE obj)
 {
   gsl_cqpminimizer *m;
   TypedData_Get_Struct(obj, gsl_cqpminimizer, &gsl_cqpminimizer_data_type, m);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_lm_eq(m));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_lm_eq(m)), obj);
 }
 static VALUE rb_cqpminimizer_lm_ineq(VALUE obj)
 {
   gsl_cqpminimizer *m;
   TypedData_Get_Struct(obj, gsl_cqpminimizer, &gsl_cqpminimizer_data_type, m);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_lm_ineq(m));
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, gsl_cqpminimizer_lm_ineq(m)), obj);
 }
 static VALUE rb_cqpminimizer_f(VALUE obj)
 {
@@ -124,46 +124,66 @@ static VALUE rb_cqp_data_alloc(VALUE klass)
   return TypedData_Wrap_Struct(klass, &gsl_cqp_data_data_type, d);
 }
 
+/* Data keeps pointers to the matrices and vectors passed to its setters.
+   Each one is stored in a hidden instance variable so it stays alive while
+   Data or a view returned by a getter can still reach it. */
+static ID rb_cqp_data_owner_id(const char *field)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "__gsl_%s__", field);
+  return rb_intern(name);
+}
+
+static void rb_cqp_data_set_owner(VALUE obj, const char *field, VALUE owner)
+{
+  rb_ivar_set(obj, rb_cqp_data_owner_id(field), owner);
+}
+
+static VALUE rb_cqp_data_owner(VALUE obj, const char *field)
+{
+  return rb_attr_get(obj, rb_cqp_data_owner_id(field));
+}
+
 static VALUE rb_cqp_data_Q(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->Q);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->Q), rb_cqp_data_owner(obj, "Q"));
 }
 
 static VALUE rb_cqp_data_q(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->q);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->q), rb_cqp_data_owner(obj, "q"));
 }
 
 static VALUE rb_cqp_data_A(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->A);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->A), rb_cqp_data_owner(obj, "A"));
 }
 
 static VALUE rb_cqp_data_b(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->b);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->b), rb_cqp_data_owner(obj, "b"));
 }
 
 static VALUE rb_cqp_data_C(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->C);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_matrix_view, &gsl_matrix_view_data_type, d->C), rb_cqp_data_owner(obj, "C"));
 }
 
 static VALUE rb_cqp_data_d(VALUE obj)
 {
   gsl_cqp_data *d;
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->d);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, d->d), rb_cqp_data_owner(obj, "d"));
 }
 
 static VALUE rb_cqp_data_set_Q(VALUE obj, VALUE mm)
@@ -173,6 +193,7 @@ static VALUE rb_cqp_data_set_Q(VALUE obj, VALUE mm)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_MATRIX(mm);
   TypedData_Get_Struct(mm, gsl_matrix, &gsl_matrix_data_type, m);
+  rb_cqp_data_set_owner(obj, "Q", mm);
   d->Q = m;
   return Qtrue;
 }
@@ -184,6 +205,7 @@ static VALUE rb_cqp_data_set_q(VALUE obj, VALUE vv)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_VECTOR(vv);
   TypedData_Get_Struct(vv, gsl_vector, &gsl_vector_data_type, v);
+  rb_cqp_data_set_owner(obj, "q", vv);
   d->q = v;
   return Qtrue;
 }
@@ -195,6 +217,7 @@ static VALUE rb_cqp_data_set_A(VALUE obj, VALUE mm)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_MATRIX(mm);
   TypedData_Get_Struct(mm, gsl_matrix, &gsl_matrix_data_type, m);
+  rb_cqp_data_set_owner(obj, "A", mm);
   d->A = m;
   return Qtrue;
 }
@@ -206,6 +229,7 @@ static VALUE rb_cqp_data_set_b(VALUE obj, VALUE vv)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_VECTOR(vv);
   TypedData_Get_Struct(vv, gsl_vector, &gsl_vector_data_type, v);
+  rb_cqp_data_set_owner(obj, "b", vv);
   d->b = v;
   return Qtrue;
 }
@@ -217,6 +241,7 @@ static VALUE rb_cqp_data_set_C(VALUE obj, VALUE mm)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_MATRIX(mm);
   TypedData_Get_Struct(mm, gsl_matrix, &gsl_matrix_data_type, m);
+  rb_cqp_data_set_owner(obj, "C", mm);
   d->C = m;
   return Qtrue;
 }
@@ -228,6 +253,7 @@ static VALUE rb_cqp_data_set_d(VALUE obj, VALUE vv)
   TypedData_Get_Struct(obj, gsl_cqp_data, &gsl_cqp_data_data_type, d);
   CHECK_VECTOR(vv);
   TypedData_Get_Struct(vv, gsl_vector, &gsl_vector_data_type, v);
+  rb_cqp_data_set_owner(obj, "d", vv);
   d->d = v;
   return Qtrue;
 }
