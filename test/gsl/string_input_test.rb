@@ -3,9 +3,6 @@ require 'tmpdir'
 require 'open3'
 require 'rbconfig'
 
-# Type names, file names, and formats come from Ruby strings and are copied
-# into fixed-size C buffers. These tests check that oversized strings are
-# rejected before the copy and that ordinary short names still resolve.
 class StringInputTest < GSL::TestCase
   LONG = 'a' * 300
 
@@ -81,14 +78,38 @@ class StringInputTest < GSL::TestCase
   end
 
   def test_vector_filescan_skips_comments_without_shell
-    Dir.mktmpdir do |dir|
-      Dir.chdir(dir) do
-        name = 'cols;touch pwned'
-        File.write(name, "# header\n1 2\n3 4\n# note\n5 6\n")
-        a, b = GSL::Vector.filescan(name)
-        assert_equal [1.0, 3.0, 5.0], a.to_a
-        assert_equal [2.0, 4.0, 6.0], b.to_a
-        refute File.exist?('pwned'), 'file name was passed to a shell'
+    [GSL::Vector, GSL::Vector::Int].each do |klass|
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          name = 'cols;touch pwned'
+          File.write(name, "# header\n1 2\n3 4\n# note\n5 6\n")
+          a, b = klass.filescan(name)
+          assert_equal [1, 3, 5], a.to_a, klass.name
+          assert_equal [2, 4, 6], b.to_a, klass.name
+          refute File.exist?('pwned'), 'file name was passed to a shell'
+        end
+      end
+    end
+  end
+
+  def test_vector_filescan_reads_long_lines
+    [GSL::Vector, GSL::Vector::Int].each do |klass|
+      Dir.mktmpdir do |dir|
+        name = File.join(dir, 'wide.dat')
+        File.write(name, "1 2\n3" + ' ' * 1100 + "4\n")
+        a, b = klass.filescan(name)
+        assert_equal [1, 3], a.to_a, klass.name
+        assert_equal [2, 4], b.to_a, klass.name
+      end
+    end
+  end
+
+  def test_vector_filescan_rejects_short_rows
+    [GSL::Vector, GSL::Vector::Int].each do |klass|
+      Dir.mktmpdir do |dir|
+        name = File.join(dir, 'short.dat')
+        File.write(name, "1 2\n3\n")
+        assert_raises(ArgumentError, klass.name) { klass.filescan(name) }
       end
     end
   end

@@ -191,7 +191,7 @@ static int rb_gsl_complex_valid_format(const char *fmt)
 static VALUE rb_gsl_complex_printf(VALUE obj, VALUE s)
 {
   gsl_complex *c = NULL;
-  char tmp[32], format[64];
+  char tmp[32], format[2 * sizeof(tmp) + 1];
   Check_Type(s, T_STRING);
   TypedData_Get_Struct(obj, gsl_complex, &gsl_complex_data_type, c);
   RB_GSL_COPY_CSTR(tmp, s, "format");

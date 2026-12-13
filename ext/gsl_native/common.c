@@ -158,13 +158,30 @@ size_t rb_gsl_count_file_lines(const char *filename, int skip_comments)
       comment = skip_comments && c == '#';
       at_start = 0;
     }
-    if (c == '\n') {
-      if (!comment) n++;
-      at_start = 1;
-    }
+    if (c != '\n') continue;
+    if (!comment) n++;
+    at_start = 1;
   }
   fclose(fp);
   return n;
+}
+
+/* Read one whole line, newline included, into *buf, growing it with
+   ruby_xrealloc as needed. Returns 0 at end of file. */
+int rb_gsl_read_line(FILE *fp, char **buf, size_t *cap)
+{
+  size_t len = 0;
+  if (*buf == NULL) {
+    *cap = 256;
+    *buf = ruby_xmalloc(*cap);
+  }
+  while (fgets(*buf + len, (int) (*cap - len), fp)) {
+    len += strlen(*buf + len);
+    if (len > 0 && (*buf)[len - 1] == '\n') return 1;
+    *cap *= 2;
+    *buf = ruby_xrealloc(*buf, *cap);
+  }
+  return len > 0;
 }
 
 int str_head_grep(const char *s0, const char *s1)
