@@ -427,4 +427,14 @@ class GSLArgumentChecksTest < GSL::TestCase
     assert_equal 2, GSL::Poly::Int[1, 2, 3].roots.size
     assert_raises(ArgumentError) { GSL::Poly::Int.complex_solve(GSL::Vector::Int[1, 2, 3], 0) }
   end
+
+  # Dividing -2**31 by -1 used to trap. That call also overflows in the
+  # remainder product (known, separate UB), so this covers the -1 divisor path.
+  def test_integer_deconv_by_minus_one
+    q, r = GSL::Poly::Int.deconv(GSL::Poly::Int[6, 5, 1], GSL::Poly::Int[-2, -1])
+    assert_equal [], r.to_a
+    assert_equal [-3, -1], q.to_a
+    q, = GSL::Poly.deconv(GSL::Poly[6, 5, 1], GSL::Poly[2, 1])
+    assert_equal [3.0, 1.0], q.to_a
+  end
 end

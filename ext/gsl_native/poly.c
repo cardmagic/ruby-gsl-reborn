@@ -34,6 +34,15 @@ static void poly_check_coefficients(gsl_vector *a, size_t size)
   }
 }
 
+/* Poly::Int deconv divides by the divisor's leading coefficient. INT_MIN / -1
+ * traps (SIGFPE), so negate in unsigned arithmetic and wrap like the other
+ * integer arithmetic does. */
+static int poly_int_div(int x, int a)
+{
+  if (a == -1) return (int) (0u - (unsigned int) x);
+  return x / a;
+}
+
 #define BASE_DOUBLE
 #include "include/templates_on.h"
 #include "poly_source.h"
