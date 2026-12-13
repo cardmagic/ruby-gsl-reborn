@@ -129,7 +129,7 @@ VALUE rb_gsl_ntuple_data(VALUE obj)
   v->vector.size = n->size;
   v->vector.stride = 1;
   v->vector.data = n->ntuple_data;
-  return TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view, &gsl_vector_view_data_type, v), obj);
 }
 
 /***** select_fn *****/

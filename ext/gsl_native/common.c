@@ -15,6 +15,21 @@
 #include <ctype.h>
 #include <limits.h>
 
+/* Views (subvector, row, col, diagonal, submatrix, real/imag, histogram
+   range/bin, solver state, ...) borrow their data from another object. The
+   parent is stored in a hidden instance variable, which the GC marks, so
+   the parent's memory is not freed while the view can still reach it. */
+VALUE
+rb_gsl_keep_parent(VALUE view, VALUE parent)
+{
+  static ID id_parent = 0;
+
+  if (!id_parent) id_parent = rb_intern("__gsl_parent__");
+  if (!SPECIAL_CONST_P(view) && !SPECIAL_CONST_P(parent) && view != parent)
+    rb_ivar_set(view, id_parent, parent);
+  return view;
+}
+
 size_t
 rb_gsl_size_from_value(VALUE n)
 {

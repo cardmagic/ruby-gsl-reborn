@@ -624,7 +624,7 @@ static VALUE rb_gsl_odeiv_evolve_y0(VALUE obj)
   v->vector.size = e->dimension;
   v->vector.stride = 1;
   v->vector.owner = 0;
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_odeiv_evolve_yerr(VALUE obj)
@@ -637,7 +637,7 @@ static VALUE rb_gsl_odeiv_evolve_yerr(VALUE obj)
   v->vector.size = e->dimension;
   v->vector.stride = 1;
   v->vector.owner = 0;
-  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v), obj);
 }
 
 static VALUE rb_gsl_odeiv_evolve_apply(VALUE obj, VALUE cc, VALUE ss, VALUE sss,
@@ -778,7 +778,7 @@ static VALUE rb_gsl_odeiv_solver_sys(VALUE obj)
 {
   gsl_odeiv_solver *gos = NULL;
   TypedData_Get_Struct(obj, gsl_odeiv_solver, &gsl_odeiv_solver_data_type, gos);
-  return TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys);
+  return rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys), obj);
 }
 
 static VALUE rb_gsl_odeiv_solver_set_sys(VALUE obj, VALUE ss)
@@ -841,7 +841,7 @@ static VALUE rb_gsl_odeiv_solver_set_params(int argc, VALUE *argv, VALUE obj)
   gsl_odeiv_solver *gos = NULL;
   TypedData_Get_Struct(obj, gsl_odeiv_solver, &gsl_odeiv_solver_data_type, gos);
   rb_gsl_odeiv_system_set_params(argc, argv,
-                                 TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys));
+                                 rb_gsl_keep_parent(TypedData_Wrap_Struct(cgsl_odeiv_system, &gsl_odeiv_system_borrowed_data_type, gos->sys), obj));
   return obj;
 }
 
