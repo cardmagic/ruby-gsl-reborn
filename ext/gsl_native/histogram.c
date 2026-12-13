@@ -1703,6 +1703,8 @@ static VALUE rb_gsl_histogram_rebin(int argc, VALUE *argv, VALUE obj)
   switch (argc) {
   case 1:
     CHECK_FIXNUM(argv[0]);
+    if (FIX2INT(argv[0]) <= 0)
+      rb_raise(rb_eArgError, "rebin factor must be positive");
     m = (size_t) FIX2INT(argv[0]);
     break;
   case 0:

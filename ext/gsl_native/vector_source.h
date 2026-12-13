@@ -188,7 +188,11 @@ void parse_subvector_args(int argc, VALUE *argv, size_t size,
   if(begin < 0) {
     begin += size;
   }
+  if(begin < 0) {
+    rb_raise(rb_eRangeError, "begin value out of range for Vector of length %d", (int) size);
+  }
   *offset = (size_t)begin;
+  rb_gsl_check_strided_range(size, *offset, *stride, *n);
 }
 
 #endif
@@ -1529,6 +1533,7 @@ static VALUE FUNCTION(rb_gsl_vector,subvector_with_stride)(int argc, VALUE *argv
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 - 3)", argc);
     break;
   }
+  rb_gsl_check_strided_range(v->size, (size_t)offset, stride, n);
   vv = ALLOC(QUALIFIED_VIEW(gsl_vector,view));
   *vv = FUNCTION(gsl_vector,subvector_with_stride)(v, (size_t)offset, stride, n);
   if (VEC_COL_P(obj))
