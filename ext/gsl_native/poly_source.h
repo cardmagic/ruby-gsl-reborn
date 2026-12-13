@@ -731,6 +731,7 @@ VALUE FUNCTION(rb_gsl_poly,complex_solve)(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(argv[0])) {
   case T_ARRAY:
     if (size < 0) size = RARRAY_LEN(argv[0]);
+    if (size > RARRAY_LEN(argv[0])) rb_raise(rb_eArgError, "size is larger than the array");
     a = gsl_vector_alloc(size);
     for (i = 0; i < size; i++) gsl_vector_set(a, i, NUMCONV2(rb_ary_entry(argv[0], i)));
     break;
@@ -749,10 +750,12 @@ VALUE FUNCTION(rb_gsl_poly,complex_solve)(int argc, VALUE *argv, VALUE obj)
     } else {
       rb_raise(rb_eTypeError, "wrong argument type (Array, Vector, or Numeric expected");
     }
-    a = gsl_vector_alloc(v->size);
+    if ((size_t) size > v->size) rb_raise(rb_eArgError, "size is larger than the vector");
+    a = gsl_vector_alloc(size);
     for (i = 0; i < size; i++) gsl_vector_set(a, i, FUNCTION(gsl_vector,get)(v, i));
     break;
   }
+  poly_check_coefficients(a, size);
   size2 = 2*(size - 1);
   z = gsl_vector_alloc(size2);
   if (rb_obj_is_kind_of(argv[argc-1], cgsl_poly_workspace)
@@ -963,12 +966,13 @@ VALUE FUNCTION(rb_gsl_poly,complex_solve2)(int argc, VALUE *argv, VALUE obj)
 
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_vector), &VECTOR_DATA_TYPE, v);
   size = v->size;
-  size2 = 2*(size - 1);
-  z = gsl_vector_alloc(size2);
-  a = gsl_vector_alloc(v->size);
-  for (i = 0; i < v->size; i++) {
+  a = gsl_vector_alloc(size);
+  for (i = 0; i < size; i++) {
     gsl_vector_set(a, i, FUNCTION(gsl_vector,get)(v, i));
   }
+  poly_check_coefficients(a, size);
+  size2 = 2*(size - 1);
+  z = gsl_vector_alloc(size2);
   if (argc == 1 && rb_obj_is_kind_of(argv[0], cgsl_poly_workspace)) {
     TypedData_Get_Struct(argv[0], gsl_poly_complex_workspace, &gsl_poly_complex_workspace_data_type, w);
     flag = 0;
@@ -1256,6 +1260,12 @@ GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,integ)(const GSL_TYPE(gsl_vector) *v)
   return vnew;
 }
 
+#ifdef BASE_INT
+#define POLY_DIV(x, a) poly_int_div((x), (a))
+#else
+#define POLY_DIV(x, a) ((x) / (a))
+#endif
+
 GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,deconv_vector)(const GSL_TYPE(gsl_vector) *c, const GSL_TYPE(gsl_vector) *a,
                                                        GSL_TYPE(gsl_vector) **r)
 {
@@ -1282,7 +1292,7 @@ GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,deconv_vector)(const GSL_TYPE(gsl_vector
   n = c2->size - a2->size + 1;
   vnew = FUNCTION(gsl_vector,calloc)(n);
   rtmp = FUNCTION(gsl_vector,alloc)(c2->size > 1 ? c2->size - 1 : 1);
-  FUNCTION(gsl_vector,set)(vnew, n-1, FUNCTION(gsl_vector,get)(c2, c2->size-1)/aa);
+  FUNCTION(gsl_vector,set)(vnew, n-1, POLY_DIV(FUNCTION(gsl_vector,get)(c2, c2->size-1), aa));
   for (i = n - 2, k = 1; k < n; i--, k++) {
     x = FUNCTION(gsl_vector,get)(c2, c2->size-1-k);
     for (j = n-1;; j--) {
@@ -1295,7 +1305,7 @@ GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,deconv_vector)(const GSL_TYPE(gsl_vector
       }
       if (j == 0) break;
     }
-    FUNCTION(gsl_vector,set)(vnew, i, x/aa);
+    FUNCTION(gsl_vector,set)(vnew, i, POLY_DIV(x, aa));
   }
   vtmp = FUNCTION(gsl_poly,conv_vector)(vnew, a2);
   for (i = 0; i < rtmp->size; i++) {
@@ -1310,6 +1320,8 @@ GSL_TYPE(gsl_vector)* FUNCTION(gsl_poly,deconv_vector)(const GSL_TYPE(gsl_vector
   FUNCTION(gsl_vector,free)(a2);
   return vnew;
 }
+
+#undef POLY_DIV
 
 GSL_TYPE(gsl_poly)* FUNCTION(get_poly,get)(VALUE obj, int *flag)
 {

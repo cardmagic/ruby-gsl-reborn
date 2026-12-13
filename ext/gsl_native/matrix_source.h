@@ -1345,30 +1345,42 @@ static VALUE FUNCTION(rb_gsl_matrix,uminus)(VALUE obj)
   return TypedData_Wrap_Struct(GSL_TYPE(cgsl_matrix), &MATRIX_DATA_TYPE, mnew);
 }
 
+#ifdef BASE_DOUBLE
+#define MATRIX_POWER_MATMULT gsl_linalg_matmult
+#else
+#define MATRIX_POWER_MATMULT gsl_linalg_matmult_int
+#endif
 VALUE FUNCTION(rb_gsl_matrix,power)(VALUE obj, VALUE bb)
 {
   GSL_TYPE(gsl_matrix) *m = NULL, *mtmp = NULL, *mnew = NULL;
-  size_t i, b;
+  size_t b, mask;
   long e;
   CHECK_FIXNUM(bb);
   Data_Get_Mat(obj, m);
   e = FIX2LONG(bb);
   if (e < 0) rb_raise(rb_eArgError, "negative exponent %ld", e);
   b = (size_t)e;
-  mtmp = FUNCTION(gsl_matrix,alloc)(m->size1, m->size2);
   mnew = FUNCTION(gsl_matrix,alloc)(m->size1, m->size2);
   FUNCTION(gsl_matrix,memcpy)(mnew, m);
-  for (i = 1; i < b; i++) {
+  if (b < 2)
+    return TypedData_Wrap_Struct(GSL_TYPE(cgsl_matrix), &MATRIX_DATA_TYPE, mnew);
+  /* Square and multiply over the bits of b, so a huge exponent takes
+     O(log b) products instead of b - 1. */
+  mtmp = FUNCTION(gsl_matrix,alloc)(m->size1, m->size2);
+  mask = 1;
+  while (mask <= b / 2) mask <<= 1;
+  for (mask >>= 1; mask > 0; mask >>= 1) {
     FUNCTION(gsl_matrix,memcpy)(mtmp, mnew);
-#ifdef BASE_DOUBLE
-    gsl_linalg_matmult(mtmp, m, mnew);
-#else
-    gsl_linalg_matmult_int(mtmp, m, mnew);
-#endif
+    MATRIX_POWER_MATMULT(mtmp, mtmp, mnew);
+    if (b & mask) {
+      FUNCTION(gsl_matrix,memcpy)(mtmp, mnew);
+      MATRIX_POWER_MATMULT(mtmp, m, mnew);
+    }
   }
   FUNCTION(gsl_matrix,free)(mtmp);
   return TypedData_Wrap_Struct(GSL_TYPE(cgsl_matrix), &MATRIX_DATA_TYPE, mnew);
 }
+#undef MATRIX_POWER_MATMULT
 
 static VALUE FUNCTION(rb_gsl_matrix,submatrix)(int argc, VALUE *argv, VALUE obj)
 {

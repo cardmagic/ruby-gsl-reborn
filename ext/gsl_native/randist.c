@@ -372,6 +372,15 @@ static VALUE rb_gsl_ran_gaussian_pdf(int argc, VALUE *argv, VALUE obj)
   }
 }
 
+/* For a/sigma >= 1, gsl_ran_gaussian_tail loops until
+   sqrt(s*s - 2 log v) * u <= s, which never happens once s*s overflows. */
+static void check_gaussian_tail_args(double a, double sigma)
+{
+  double s = a / sigma;
+  if (s >= 1.0 && !isfinite(s * s))
+    rb_raise(rb_eRangeError, "a/sigma is too large");
+}
+
 static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r = NULL;
@@ -387,6 +396,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       a = NUM2DBL(argv[1]);
       CHECK_RNG(argv[0]);
       TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
+      check_gaussian_tail_args(a, sigma);
       v = gsl_vector_alloc(n);
       for (i = 0; i < n; i++)
         gsl_vector_set(v, i, gsl_ran_gaussian_tail(r, a, sigma));
@@ -399,6 +409,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       CHECK_RNG(argv[0]);
       TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
       a = NUM2DBL(argv[1]);
+      check_gaussian_tail_args(a, sigma);
       return rb_float_new(gsl_ran_gaussian_tail(r, a, sigma));
       break;
     default:
@@ -413,6 +424,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
       n = NUM2INT(argv[2]);
       sigma = NUM2DBL(argv[1]);
       a = NUM2DBL(argv[0]);
+      check_gaussian_tail_args(a, sigma);
       v = gsl_vector_alloc(n);
       for (i = 0; i < n; i++)
         gsl_vector_set(v, i, gsl_ran_gaussian_tail(r, a, sigma));
@@ -423,6 +435,7 @@ static VALUE rb_gsl_ran_gaussian_tail(int argc, VALUE *argv, VALUE obj)
     /* no break */
     case 1:
       a = NUM2DBL(argv[0]);
+      check_gaussian_tail_args(a, sigma);
       return rb_float_new(gsl_ran_gaussian_tail(r, a, sigma));
       break;
     default:
@@ -632,7 +645,31 @@ static VALUE rb_gsl_ran_tdist_pdf(VALUE obj, VALUE x, VALUE mu)
 
 static VALUE rb_gsl_ran_beta(int argc, VALUE *argv, VALUE obj)
 {
-  return rb_gsl_ran_eval2(argc, argv, obj, gsl_ran_beta);
+  int first;
+  double a, b;
+  VALUE args[4];
+  switch (TYPE(obj)) {
+  case T_MODULE: case T_CLASS: case T_OBJECT:
+    first = 1;
+    break;
+  default:
+    first = 0;
+    break;
+  }
+  /* gsl_ran_beta's rejection loop never ends when both shapes are at most
+     1 and one is not positive. Like poisson, the shapes are converted once
+     and passed on as Floats. */
+  if (argc < first + 2 || argc > first + 3)
+    return rb_gsl_ran_eval2(argc, argv, obj, gsl_ran_beta);
+
+  a = NUM2DBL(argv[first]);
+  b = NUM2DBL(argv[first + 1]);
+  if (!(a > 0.0 && b > 0.0))
+    rb_raise(rb_eArgError, "beta parameters must be positive");
+  MEMCPY(args, argv, VALUE, argc);
+  args[first] = rb_float_new(a);
+  args[first + 1] = rb_float_new(b);
+  return rb_gsl_ran_eval2(argc, args, obj, gsl_ran_beta);
 }
 
 static VALUE rb_gsl_ran_beta_pdf(VALUE obj, VALUE x, VALUE a, VALUE b)
@@ -734,6 +771,12 @@ static VALUE rb_gsl_ran_bernoulli_pdf(VALUE obj, VALUE x, VALUE mu)
   return rb_gsl_eval_pdf_cdf2_uint(x, mu, gsl_ran_bernoulli_pdf);
 }
 
+static void check_binomial_probability(double p)
+{
+  if (p >= 0.0 && p <= 1.0) return;
+  rb_raise(rb_eArgError, "binomial probability must be between 0 and 1");
+}
+
 static VALUE rb_gsl_ran_binomial(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r;
@@ -766,6 +809,7 @@ static VALUE rb_gsl_ran_binomial(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_binomial_probability(p);
   return UINT2NUM(gsl_ran_binomial(r, p, n));
 }
 
@@ -801,12 +845,23 @@ static VALUE rb_gsl_ran_binomial_tpe(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_binomial_probability(p);
   return UINT2NUM(gsl_ran_binomial_tpe(r, p, n));
 }
 
 static VALUE rb_gsl_ran_binomial_pdf(VALUE obj, VALUE x, VALUE p, VALUE n)
 {
   return rb_float_new(gsl_ran_binomial_pdf(NUM2UINT(x), NUM2DBL(p), NUM2UINT(n)));
+}
+
+/* p == 0 makes the mean n(1-p)/p infinite and gsl_ran_poisson never
+   returns; cap the mean like Rng#poisson does. */
+static void check_negative_binomial_args(double p, double n)
+{
+  if (!(p > 0.0 && p <= 1.0))
+    rb_raise(rb_eArgError, "probability must be in (0, 1]");
+  if (!(n * ((1.0 - p) / p) <= INT_MAX / 2))
+    rb_raise(rb_eRangeError, "mean n*(1-p)/p must be no larger than %d", INT_MAX / 2);
 }
 
 static VALUE rb_gsl_ran_negative_binomial(int argc, VALUE *argv, VALUE obj)
@@ -841,6 +896,7 @@ static VALUE rb_gsl_ran_negative_binomial(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_negative_binomial_args(p, n);
   return UINT2NUM(gsl_ran_negative_binomial(r, p, n));
 }
 
@@ -881,6 +937,7 @@ static VALUE rb_gsl_ran_pascal(int argc, VALUE *argv, VALUE obj)
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
     break;
   }
+  check_negative_binomial_args(p, n);
   return UINT2NUM(gsl_ran_pascal(r, p, n));
 }
 
@@ -1077,81 +1134,55 @@ static VALUE rb_gsl_ran_dir_nd(int argc, VALUE *argv, VALUE obj)
   return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
 
+/* Shuffle the first count elements of a Vector or Permutation in place.
+   count is Qnil for the whole object. */
+static void shuffle_object(gsl_rng *r, VALUE target, VALUE count)
+{
+  gsl_vector *v = NULL;
+  gsl_permutation *p = NULL;
+  void *base;
+  size_t size, elem, n;
+  if (VECTOR_P(target)) {
+    TypedData_Get_Struct(target, gsl_vector, &gsl_vector_data_type, v);
+    base = v->data; size = v->size; elem = sizeof(double);
+  } else if (PERMUTATION_P(target)) {
+    TypedData_Get_Struct(target, gsl_permutation, &gsl_permutation_data_type, p);
+    base = p->data; size = p->size; elem = sizeof(size_t);
+  } else {
+    rb_raise(rb_eTypeError,
+             "wrong argument type %s (Vector or Permutation expected)",
+             rb_class2name(CLASS_OF(target)));
+  }
+  n = size;
+  if (!NIL_P(count)) {
+    CHECK_FIXNUM(count);
+    n = rb_gsl_size_from_value(count);
+  }
+  if (n > size)
+    rb_raise(rb_eArgError, "count %d is larger than size %d", (int) n, (int) size);
+  /* gsl_ran_shuffle starts its loop at n - 1, which wraps for n == 0. */
+  if (n == 0) return;
+  gsl_ran_shuffle(r, base, n, elem);
+}
+
 static VALUE rb_gsl_ran_shuffle(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r = NULL;
-  gsl_vector *v = NULL;
-  gsl_permutation *p = NULL;
   switch (TYPE(obj)) {
   case T_MODULE:
   case T_CLASS:
   case T_OBJECT:
-    switch (argc) {
-    case 2:
-      CHECK_RNG(argv[0]);
-      TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
-      if (VECTOR_P(argv[1])) {
-        TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
-        gsl_ran_shuffle(r, v->data, v->size, sizeof(double));
-      } else if (PERMUTATION_P(argv[1])) {
-        TypedData_Get_Struct(argv[1], gsl_permutation, &gsl_permutation_data_type, p);
-        gsl_ran_shuffle(r, p->data, p->size, sizeof(size_t));
-      } else {
-        rb_raise(rb_eTypeError, "wrong argument type %s (Vector or Permutation expected)", rb_class2name(CLASS_OF(argv[1])));
-      }
-      break;
-    case 3:
-      CHECK_RNG(argv[0]);
-      CHECK_FIXNUM(argv[2]);
-      TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
-      if (VECTOR_P(argv[1])) {
-        TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v);
-        gsl_ran_shuffle(r, v->data, FIX2INT(argv[2]), sizeof(double));
-      } else if (PERMUTATION_P(argv[1])) {
-        TypedData_Get_Struct(argv[1], gsl_permutation, &gsl_permutation_data_type, p);
-        gsl_ran_shuffle(r, p->data, FIX2INT(argv[2]), sizeof(size_t));
-      } else {
-        rb_raise(rb_eTypeError,
-                 "wrong argument type %s (Vector or Permutation expected)",
-                 rb_class2name(CLASS_OF(argv[1])));
-      }
-      break;
-    default:
+    if (argc != 2 && argc != 3)
       rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
-      break;
-    }
+    CHECK_RNG(argv[0]);
+    TypedData_Get_Struct(argv[0], gsl_rng, &gsl_rng_data_type, r);
+    shuffle_object(r, argv[1], argc == 3 ? argv[2] : Qnil);
     break;
   default:
+    if (argc != 1 && argc != 2)
+      rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
     TypedData_Get_Struct(obj, gsl_rng, &gsl_rng_data_type, r);
-    switch (argc) {
-    case 1:
-      if (VECTOR_P(argv[0])) {
-        TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
-        gsl_ran_shuffle(r, v->data, v->size, sizeof(double));
-      } else if (PERMUTATION_P(argv[0])) {
-        TypedData_Get_Struct(argv[0], gsl_permutation, &gsl_permutation_data_type, p);
-        gsl_ran_shuffle(r, p->data, p->size, sizeof(size_t));
-      } else {
-        rb_raise(rb_eTypeError, "wrong argument type %s (Vector or Permutation expected)", rb_class2name(CLASS_OF(argv[0])));
-      }
-      break;
-    case 2:
-      CHECK_FIXNUM(argv[1]);
-      if (VECTOR_P(argv[0])) {
-        TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
-        gsl_ran_shuffle(r, v->data, FIX2INT(argv[1]), sizeof(double));
-      } else if (PERMUTATION_P(argv[0])) {
-        TypedData_Get_Struct(argv[0], gsl_permutation, &gsl_permutation_data_type, p);
-        gsl_ran_shuffle(r, p->data, FIX2INT(argv[1]), sizeof(size_t));
-      } else {
-        rb_raise(rb_eTypeError,
-                 "wrong argument type %s (Vector or Permutation expected)",
-                 rb_class2name(CLASS_OF(argv[0])));
-      }
-    default:
-      rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
-      break;
-    }
+    shuffle_object(r, argv[0], argc == 2 ? argv[1] : Qnil);
     break;
   }
   return Qnil;
@@ -1242,6 +1273,15 @@ static VALUE rb_gsl_ran_sample(VALUE obj, VALUE vv, VALUE kk)
   return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v2);
 }
 
+/* gsl_ran_dirichlet and its pdf walk alpha->size elements of the second
+   vector, so it must be exactly as long as alpha. */
+static void check_dirichlet_sizes(const gsl_vector *alpha, const gsl_vector *other)
+{
+  if (other->size != alpha->size)
+    rb_raise(rb_eArgError, "vector sizes are different (%d != %d)",
+             (int) other->size, (int) alpha->size);
+}
+
 static VALUE rb_gsl_ran_dirichlet(int argc, VALUE *argv, VALUE obj)
 {
   gsl_rng *r = NULL;
@@ -1255,6 +1295,7 @@ static VALUE rb_gsl_ran_dirichlet(int argc, VALUE *argv, VALUE obj)
   } else if (argc == 2) {
     TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
     TypedData_Get_Struct(argv[1], gsl_vector, &gsl_vector_data_type, v2);
+    check_dirichlet_sizes(v, v2);
     gsl_ran_dirichlet(r, v->size, v->data, v2->data);
     return obj;
   } else {
@@ -1267,6 +1308,7 @@ static VALUE rb_gsl_ran_dirichlet_pdf(VALUE obj, VALUE a, VALUE t)
   gsl_vector *alpha = NULL, *theta = NULL;
   TypedData_Get_Struct(a, gsl_vector, &gsl_vector_data_type, alpha);
   TypedData_Get_Struct(t, gsl_vector, &gsl_vector_data_type, theta);
+  check_dirichlet_sizes(alpha, theta);
   return rb_float_new(gsl_ran_dirichlet_pdf(alpha->size, alpha->data, theta->data));
 }
 static VALUE rb_gsl_ran_dirichlet_lnpdf(VALUE obj, VALUE a, VALUE t)
@@ -1274,6 +1316,7 @@ static VALUE rb_gsl_ran_dirichlet_lnpdf(VALUE obj, VALUE a, VALUE t)
   gsl_vector *alpha = NULL, *theta = NULL;
   TypedData_Get_Struct(a, gsl_vector, &gsl_vector_data_type, alpha);
   TypedData_Get_Struct(t, gsl_vector, &gsl_vector_data_type, theta);
+  check_dirichlet_sizes(alpha, theta);
   return rb_float_new(gsl_ran_dirichlet_lnpdf(alpha->size, alpha->data, theta->data));
 }
 

@@ -212,8 +212,9 @@ int gsl_linalg_matmult_int(const gsl_matrix_int *A,
   }
   else
   {
-    int a, b;
-    int temp;
+    /* Accumulate in unsigned arithmetic so an overflowing product wraps
+       instead of being undefined behavior. */
+    unsigned int a, b, temp;
     size_t i, j, k;
 
     for (i = 0; i < C->size1; i++)
@@ -229,7 +230,7 @@ int gsl_linalg_matmult_int(const gsl_matrix_int *A,
           b = gsl_matrix_int_get(B, k, j);
           temp += a * b;
         }
-        gsl_matrix_int_set(C, i, j, temp);
+        gsl_matrix_int_set(C, i, j, (int) temp);
       }
     }
     return GSL_SUCCESS;
