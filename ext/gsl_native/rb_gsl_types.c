@@ -919,10 +919,11 @@ const rb_data_type_t gsl_multifit_fdfsolver_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
+extern void gsl_multifit_function_fdf_mark(gsl_multifit_function_fdf *F);
 const rb_data_type_t gsl_multifit_function_fdf_data_type = {
     .wrap_struct_name = "GSL::MultiFit::Function_fdf",
     .function = {
-        .dmark = NULL,
+        .dmark = (void (*)(void *))gsl_multifit_function_fdf_mark,
         .dfree = NULL,  /* Not owned by Ruby - owned by solver */
         .dsize = NULL,
     },

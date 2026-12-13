@@ -269,6 +269,8 @@ static VALUE rb_gsl_multifit_fdfsolver_set(VALUE obj, VALUE ff, VALUE xx)
   TypedData_Get_Struct(ff, gsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, f);
   Data_Get_Vector(xx, x);
   status = gsl_multifit_fdfsolver_set(solver, f, x);
+  /* The solver calls back into ff on every iterate. */
+  rb_ivar_set(obj, rb_intern("__gsl_fdf__"), ff);
   return INT2FIX(status);
 }
 
@@ -566,8 +568,7 @@ static void gsl_multifit_function_fdf_free(gsl_multifit_function_fdf *f)
   free((gsl_multifit_function_fdf *) f);
 }
 
-static void gsl_multifit_function_fdf_mark(gsl_multifit_function_fdf *F);
-static void gsl_multifit_function_fdf_mark(gsl_multifit_function_fdf *F)
+void gsl_multifit_function_fdf_mark(gsl_multifit_function_fdf *F)
 {
   rb_gc_mark((VALUE) F->params);
 }
