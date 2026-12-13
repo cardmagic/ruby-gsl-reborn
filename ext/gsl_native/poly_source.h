@@ -1674,7 +1674,6 @@ static VALUE rb_gsl_poly_wfit(int argc, VALUE *argv, VALUE obj)
 #endif
 
 #ifdef BASE_DOUBLE
-/* Result length for eval_derivs: a positive count, checked before allocation. */
 static size_t rb_gsl_poly_derivs_len(VALUE n)
 {
   size_t len = rb_gsl_size_from_value(n);
@@ -1695,15 +1694,14 @@ static VALUE rb_gsl_poly_eval_derivs_singleton(int argc, VALUE *argv, VALUE klas
 
   if (argc < 2) rb_raise(rb_eArgError, "Wrong number of arguments (%d for >= 2)", argc);
   if (rb_obj_is_kind_of(argv[0], rb_cArray)) {
-    rb_gsl_poly_derivs_check_lenc(RARRAY_LEN(argv[0]));
-    if (argc > 2) rb_gsl_poly_derivs_len(argv[2]);
-    v = gsl_vector_alloc(RARRAY_LEN(argv[0]));
-    lenc = v->size;
+    lenc = RARRAY_LEN(argv[0]);
+    rb_gsl_poly_derivs_check_lenc(lenc);
+    if (argc == 2) lenres = lenc + 1;
+    else lenres = rb_gsl_poly_derivs_len(argv[2]);
+    v = gsl_vector_alloc(lenc);
     for (i = 0; i < lenc; i++) {
       gsl_vector_set(v, i, NUM2DBL(rb_ary_entry(argv[0], i)));
     }
-    if (argc == 2) lenres = lenc + 1;
-    else lenres = rb_gsl_poly_derivs_len(argv[2]);
     v2 = gsl_vector_alloc(lenres);
     gsl_poly_eval_derivs(v->data, lenc, NUM2DBL(argv[1]), v2->data, lenres);
     ary = rb_ary_new2(lenres);
