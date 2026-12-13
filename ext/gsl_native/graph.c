@@ -972,7 +972,7 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   else
     sprintf(command, "%s -T %s", command, STR2CSTR(g->T));
   if (TYPE(g->E) == T_STRING) {
-    strcpy(str, STR2CSTR(g->E));
+    RB_GSL_COPY_CSTR(str, g->E, "option");
     if (strcmp(str, "x") == 0)
       sprintf(command, "%s -E x", command);
     else if (strcmp(str, "y") == 0)
@@ -995,7 +995,7 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   if (TYPE(g->K) == T_FIXNUM)
     sprintf(command, "%s -K %d", command, (int) FIX2INT(g->K));
   if (TYPE(g->l) == T_STRING) {
-    strcpy(str, STR2CSTR(g->l));
+    RB_GSL_COPY_CSTR(str, g->l, "option");
     if (strcmp(str, "x") == 0)
       sprintf(command, "%s -l x", command);
     else if (strcmp(str, "y") == 0)
@@ -1008,7 +1008,7 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   if (TYPE(g->L) == T_STRING)
     sprintf(command, "%s -L \"%s\"", command, STR2CSTR(g->L));
   if (TYPE(g->N) == T_STRING) {
-    strcpy(str, STR2CSTR(g->N));
+    RB_GSL_COPY_CSTR(str, g->N, "option");
     if (strcmp(str, "x") == 0)
       sprintf(command, "%s -N x", command);
     else if (strcmp(str, "y") == 0)
@@ -1021,7 +1021,7 @@ static void gsl_graph_set_command(gsl_graph *g, char *command)
   if (g->r != Qnil)
     sprintf(command, "%s -r %f", command, NUM2DBL(g->r));
   if (TYPE(g->R) == T_STRING) {
-    strcpy(str, STR2CSTR(g->R));
+    RB_GSL_COPY_CSTR(str, g->R, "option");
     if (strcmp(str, "x") == 0)
       sprintf(command, "%s -R x", command);
     else if (strcmp(str, "y") == 0)

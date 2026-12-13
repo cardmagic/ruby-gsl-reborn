@@ -27,7 +27,7 @@ static const gsl_min_fminimizer_type* rb_gsl_min_fminimizer_type_get(VALUE t)
   char name[32];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "goldensection") == 0)
       return gsl_min_fminimizer_goldensection;
     else if (str_tail_grep(name, "brent") == 0)

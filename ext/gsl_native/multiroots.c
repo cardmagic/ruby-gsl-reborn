@@ -443,7 +443,7 @@ static const gsl_multiroot_fsolver_type* get_fsolver_type(VALUE t)
   char name[32];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name,STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "hybrids") == 0) return gsl_multiroot_fsolver_hybrids;
     else if (str_tail_grep(name, "hybrid") == 0) return gsl_multiroot_fsolver_hybrid;
     else if (str_tail_grep(name, "dnewton") == 0) return gsl_multiroot_fsolver_dnewton;
@@ -472,7 +472,7 @@ static const gsl_multiroot_fdfsolver_type* get_fdfsolver_type(VALUE t)
   char name[32];
   switch (TYPE(t)) {
   case T_STRING:
-    strcpy(name,STR2CSTR(t));
+    RB_GSL_COPY_CSTR(name, t, "type name");
     if (str_tail_grep(name, "hybridsj") == 0) return gsl_multiroot_fdfsolver_hybridsj;
     else if (str_tail_grep(name, "hybridj") == 0) return gsl_multiroot_fdfsolver_hybridj;
     else if (str_tail_grep(name, "gnewton") == 0) return gsl_multiroot_fdfsolver_gnewton;

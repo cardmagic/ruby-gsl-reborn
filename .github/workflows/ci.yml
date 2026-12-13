@@ -196,3 +196,71 @@ jobs:
           export ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0
           export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
           bundle exec rake test
+
+  sanitize-stack:
+    name: Ruby 3.4 ASan/UBSan with stack checks
+    runs-on: ubuntu-latest
+    env:
+      RUBY_PREFIX: ${{ github.workspace }}/.ruby-setjmp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GSL, libasan and Ruby build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgsl-dev libasan8 build-essential autoconf bison \
+            libffi-dev libgdbm-dev libgmp-dev libreadline-dev libssl-dev libyaml-dev zlib1g-dev
+
+      - name: Pick Ruby 3.4 release
+        id: ruby-version
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/rbenv/ruby-build.git "$RUNNER_TEMP/ruby-build"
+          version=$("$RUNNER_TEMP/ruby-build/bin/ruby-build" --definitions | grep -E '^3\.4\.[0-9]+$' | sort -V | tail -1)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Ruby built with _setjmp
+        id: cache-ruby
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.RUBY_PREFIX }}
+          key: ruby-setjmp-${{ steps.ruby-version.outputs.version }}-${{ runner.os }}-${{ runner.arch }}-v1
+
+      # ASan cannot follow __builtin_setjmp/__builtin_longjmp, which stock Ruby
+      # uses for exceptions. With stack instrumentation on, the stale stack
+      # poison those jumps leave behind shows up as false reports. A Ruby that
+      # uses _setjmp avoids that, so the extension can keep stack checks.
+      - name: Build Ruby with _setjmp
+        if: steps.cache-ruby.outputs.cache-hit != 'true'
+        env:
+          RUBY_CONFIGURE_OPTS: --with-setjmp-type=_setjmp --disable-install-doc
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/ruby-build/bin/ruby-build" "${{ steps.ruby-version.outputs.version }}" "$RUBY_PREFIX"
+
+      - name: Use Ruby built with _setjmp
+        run: |
+          set -euo pipefail
+          echo "$RUBY_PREFIX/bin" >> "$GITHUB_PATH"
+          config_h=$("$RUBY_PREFIX/bin/ruby" -e 'print File.join(RbConfig::CONFIG["rubyarchhdrdir"], "ruby", "config.h")')
+          grep -E 'define RUBY_SETJMP\(env\) _setjmp' "$config_h"
+
+      - name: Install gems
+        run: bundle install --jobs 4
+
+      - name: Compile C extension with stack-instrumented sanitizers
+        run: GSL_SANITIZE=1 GSL_SANITIZE_STACK=1 bundle exec rake compile
+
+      - name: Run tests under ASan and UBSan
+        run: |
+          set -euo pipefail
+          LIBASAN=$(gcc -print-file-name=libasan.so)
+          if [[ "$LIBASAN" != /* ]]; then
+            echo "libasan.so path is not absolute: ${LIBASAN}" >&2
+            exit 1
+          fi
+          export LD_PRELOAD="$LIBASAN"
+          export ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0
+          export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+          bundle exec rake test

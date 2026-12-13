@@ -133,12 +133,74 @@ VALUE rb_gsl_obj_read_only(int argc, VALUE *argv, VALUE obj)
 
 int str_tail_grep(const char *s0, const char *s1)
 {
-  int len0, len1;
-  char *p = NULL;
+  size_t len0, len1;
   len0 = strlen(s0);
   len1 = strlen(s1);
-  p = (char *) s0 + len0 - len1;
-  return strcmp(p, s1);
+  /* A shorter string cannot end with s1. Without this check the pointer
+     below would start before s0. */
+  if (len0 < len1) return 1;
+  return strcmp(s0 + len0 - len1, s1);
+}
+
+/* Copy a Ruby string into a fixed-size C buffer. Raises ArgumentError when
+   the string (plus its terminating NUL) does not fit, or holds a NUL byte. */
+void rb_gsl_copy_cstr(VALUE str, char *buf, size_t size, const char *what)
+{
+  const char *src;
+  long len;
+  src = StringValueCStr(str);
+  len = RSTRING_LEN(str);
+  if (size == 0 || (size_t) len >= size)
+    rb_raise(rb_eArgError, "%s is too long (%ld bytes, at most %lu)",
+             what, len, (unsigned long) (size == 0 ? 0 : size - 1));
+  memcpy(buf, src, (size_t) len);
+  buf[len] = '\0';
+}
+
+/* Count newline-terminated lines in a file, as "wc -l" does. With
+   skip_comments, lines that start with '#' are not counted. Raises IOError
+   when the file cannot be opened. */
+size_t rb_gsl_count_file_lines(const char *filename, int skip_comments)
+{
+  FILE *fp;
+  int c, at_start = 1, comment = 0;
+  size_t n = 0;
+  fp = fopen(filename, "r");
+  if (fp == NULL) rb_raise(rb_eIOError, "cannot open file %s.", filename);
+  while ((c = getc(fp)) != EOF) {
+    if (at_start) {
+      comment = skip_comments && c == '#';
+      at_start = 0;
+    }
+    if (c != '\n') continue;
+    if (!comment) n++;
+    at_start = 1;
+  }
+  fclose(fp);
+  return n;
+}
+
+/* Read one whole line, newline included, into *buf, growing it with
+   ruby_xrealloc as needed. Returns 0 at end of file. */
+int rb_gsl_read_line(FILE *fp, char **buf, size_t *cap)
+{
+  size_t len = 0;
+  int c;
+  if (*buf == NULL) {
+    *cap = 256;
+    *buf = ruby_xmalloc(*cap);
+  }
+  while ((c = getc(fp)) != EOF) {
+    if (c == '\0') return -1;
+    if (len + 2 > *cap) {
+      *cap *= 2;
+      *buf = ruby_xrealloc(*buf, *cap);
+    }
+    (*buf)[len++] = (char) c;
+    if (c == '\n') break;
+  }
+  (*buf)[len] = '\0';
+  return len > 0;
 }
 
 int str_head_grep(const char *s0, const char *s1)

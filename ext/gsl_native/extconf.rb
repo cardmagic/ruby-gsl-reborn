@@ -260,15 +260,26 @@ have_func('gsl_linalg_complex_householder_left', 'gsl/gsl_linalg.h')
 # Opt-in address and undefined-behavior instrumentation. Ruby's normal
 # optimization flags stay in place; only sanitizer flags are appended.
 # Applied after feature tests so those probes are not instrumented.
+#
+# _FORTIFY_SOURCE is turned off so ASan, not glibc's checked string
+# functions, reports an overflow with its location.
+#
+# Stack instrumentation is off by default, because most Ruby builds use
+# __builtin_setjmp, which ASan cannot track, and the stale stack poison it
+# leaves causes false reports. Set GSL_SANITIZE_STACK=1 to keep it on when
+# Ruby was configured with --with-setjmp-type=_setjmp.
 if ENV['GSL_SANITIZE'] == '1'
   $CFLAGS += ' -g -fno-omit-frame-pointer -fsanitize=address,undefined'
-  cc = RbConfig::CONFIG['CC'].to_s
-  cc_bin = cc.shellsplit.first
-  cc_version = cc_bin ? command_output([cc_bin, '--version']).to_s : ''
-  if cc.match?(/clang/i) || cc_version.match?(/clang/i)
-    $CFLAGS += ' -mllvm -asan-stack=0'
-  else
-    $CFLAGS += ' --param asan-stack=0'
+  $CFLAGS += ' -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0'
+  unless ENV['GSL_SANITIZE_STACK'] == '1'
+    cc = RbConfig::CONFIG['CC'].to_s
+    cc_bin = cc.shellsplit.first
+    cc_version = cc_bin ? command_output([cc_bin, '--version']).to_s : ''
+    if cc.match?(/clang/i) || cc_version.match?(/clang/i)
+      $CFLAGS += ' -mllvm -asan-stack=0'
+    else
+      $CFLAGS += ' --param asan-stack=0'
+    end
   end
   $LDFLAGS += ' -fsanitize=address,undefined'
 end

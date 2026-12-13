@@ -371,6 +371,10 @@ FILE* rb_gsl_open_readfile(VALUE io, int *flag);
 VALUE rb_gsl_obj_read_only(int argc, VALUE *argv, VALUE obj);
 
 int str_tail_grep(const char *s0, const char *s1);
+void rb_gsl_copy_cstr(VALUE str, char *buf, size_t size, const char *what);
+size_t rb_gsl_count_file_lines(const char *filename, int skip_comments);
+int rb_gsl_read_line(FILE *fp, char **buf, size_t *cap);
+#define RB_GSL_COPY_CSTR(buf, str, what) rb_gsl_copy_cstr((str), (buf), sizeof(buf), (what))
 int str_head_grep(const char *s0, const char *s1);
 
 #ifndef STR2CSTR

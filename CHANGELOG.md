@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Type names, fit types, file names, and `GSL::Complex#printf` formats are length-checked before they are copied into fixed-size buffers. A string that does not fit raises `ArgumentError`.
+- Solver type names shorter than a candidate name no longer read before the start of the string while matching.
+- `GSL::Complex#printf` accepts only a format with one floating-point conversion and raises `ArgumentError` for any other format.
+- `GSL::Histogram.alloc(filename)` and `GSL::Vector.filescan` count lines in C instead of passing the file name to a shell command. `GSL::Vector.filescan` no longer loops forever on a comment line after the first data line, and raises `ArgumentError` for a file that contains a NUL byte.
+- `GSL::MultiFit::Function_fdf` marks its procs and data for the garbage collector, and `GSL::MultiFit::FdfSolver#set` keeps its function, so a fit no longer fails with `ArgumentError` after a GC.
+- `GSL_SANITIZE=1` builds turn off `_FORTIFY_SOURCE`, and `GSL_SANITIZE_STACK=1` keeps ASan stack checks on. CI adds a Ruby 3.4 job built with `_setjmp` that runs the suite with stack checks.
 - Views keep the object they borrow memory from alive. Subvectors, rows, columns, diagonals, submatrices, `matrix_view`, complex `real`/`imag`, histogram `range`/`bin`, `block`, and solver and workspace accessors (such as `x`, `f`, `dx`, `J`) store a reference to their parent, so the garbage collector no longer frees the parent's data while a view still points at it.
 - `GSL::Ntuple` keeps the vector or matrix it reads and writes alive, `GSL::Ntuple#data` returns one entry per value instead of one per byte, and an explicit size larger than the buffer raises `ArgumentError`. `GSL::CQP::Data` keeps the matrices and vectors passed to its setters alive.
 - Add GSL 2.8 `GSL::BSpline` methods (`alloc_ncontrol`, knot initializers, basis and derivative evaluation, least squares, Gram matrices, and Hermite interpolation), guarded by `GSL_2_8_LATER`. Existing `alloc`, `knots`, `knots_uniform`, `eval`, and `ncoeffs` behavior is unchanged.

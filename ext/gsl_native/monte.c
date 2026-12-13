@@ -453,7 +453,7 @@ static int get_monte_type(VALUE vt)
   }
   switch(TYPE(vt)) {
   case T_STRING:
-    strcpy(name, STR2CSTR(vt));
+    RB_GSL_COPY_CSTR(name, vt, "type name");
     if (str_tail_grep(name, "plain") == 0) {
       return GSL_MONTE_PLAIN_STATE + 100;
     } else if (str_tail_grep(name, "miser") == 0) {
