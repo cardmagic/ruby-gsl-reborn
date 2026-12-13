@@ -6,12 +6,14 @@
  */
 
 #include <math.h>
-#include <time.h>
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_blas.h> /* for multiplication */
+#include <gsl/gsl_errno.h>
+#include <gsl/gsl_rng.h>
 
 #define THRESH 0.000001
 #define MAXITER 1000
+#define NMF_SEED 0
 
 #undef DEBUG
 
@@ -59,24 +61,51 @@ double difcost(const gsl_matrix *a, const gsl_matrix *b)
   return dif;
 }
 
-static void initmatrix(gsl_matrix *m, double min, double max)
+/*
+ * Fills m with values drawn uniformly from (min, min + range). The values are
+ * continuous and never zero: an entry that starts at zero stays zero under
+ * the multiplicative updates, and integer or repeated starting values can
+ * make two columns of W (and the matching rows of H) equal, which the
+ * updates never separate again, so the factorization gets stuck at a
+ * lower rank.
+ */
+static void initmatrix(gsl_matrix *m, double min, double range, gsl_rng *r)
 {
-  int i,j;
-  double val;
+  size_t i, j;
 
-  srand(time(NULL));
-
-  for(i = 0; i < (int) m->size1; i++)
+  for (i = 0; i < m->size1; i++)
   {
-    for(j = 0; j < (int) m->size2; j++)
+    for (j = 0; j < m->size2; j++)
     {
-      val = min + (int) (max * (rand() / (RAND_MAX + min)));
-      gsl_matrix_set(m, i, j, val);
+      gsl_matrix_set(m, i, j, min + range * gsl_rng_uniform_pos(r));
     }
   }
 }
 
-static double update(gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
+/*
+ * x = x .* num ./ den, leaving x unchanged where den is zero. For these
+ * updates a zero den means x is already zero or has no effect on W*H, so
+ * skipping it only avoids the NaN that 0/0 or 0*inf would give.
+ */
+static void mul_div_elements(gsl_matrix *x, const gsl_matrix *num, const gsl_matrix *den)
+{
+  size_t i, j;
+  double d;
+
+  for (i = 0; i < x->size1; i++)
+  {
+    for (j = 0; j < x->size2; j++)
+    {
+      d = gsl_matrix_get(den, i, j);
+      if (d > 0)
+      {
+        gsl_matrix_set(x, i, j, gsl_matrix_get(x, i, j) * gsl_matrix_get(num, i, j) / d);
+      }
+    }
+  }
+}
+
+static double update(const gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
 {
   double dist = 0;
   gsl_matrix *wt = NULL, *ht = NULL, *wh = NULL;
@@ -98,8 +127,7 @@ static double update(gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
   gsl_matrix_free(wt_w);
 
   // h = h.mul_elements(wt * v).div_elements(wt * w * h)
-  gsl_matrix_mul_elements(h, wt_v);
-  gsl_matrix_div_elements(h, wt_w_h);
+  mul_div_elements(h, wt_v, wt_w_h);
   gsl_matrix_free(wt_v);
   gsl_matrix_free(wt_w_h);
 
@@ -112,8 +140,7 @@ static double update(gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
   gsl_matrix_free(w_h);
 
   // w = w.mul_elements(v * ht).div_elements(w * h * ht)
-  gsl_matrix_mul_elements(w, v_ht);
-  gsl_matrix_div_elements(w, w_h_ht);
+  mul_div_elements(w, v_ht, w_h_ht);
   gsl_matrix_free(v_ht);
   gsl_matrix_free(w_h_ht);
 
@@ -128,28 +155,35 @@ static double update(gsl_matrix *v, gsl_matrix *w, gsl_matrix *h)
   return dist;
 }
 
-/* The main thing - compute the nmf */
-int gsl_matrix_nmf(gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h)
+/*
+ * The main thing - compute the nmf. The start is drawn from a fixed seed,
+ * so the same V and cols always give the same W and H. Returns GSL_EDOM,
+ * with *w and *h set to NULL, when V has a negative entry.
+ */
+int gsl_matrix_nmf(const gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h)
 {
   double dist = 1;
   int iter = 1;
   double min, max;
+  gsl_rng *r;
 
-#ifdef DEBUG
-  printf("\nCols: %d\nv:\n", cols);
-  pp(v);
-#endif
+  *w = NULL;
+  *h = NULL;
 
   gsl_matrix_minmax(v, &min, &max);
+  if (min < 0) return GSL_EDOM;
+  if (max <= 0) max = 1; /* V is all zeros: any positive start converges to 0 */
 
-#ifdef DEBUG
-  printf("Min: %f, Max: %f\n", min, max);
-#endif
+  r = gsl_rng_alloc(gsl_rng_mt19937);
+  gsl_rng_set(r, NMF_SEED);
+
   *w = gsl_matrix_alloc(v->size1, cols);
-  initmatrix(*w, min, max/2); // the multiplicative rules tend to increase w
+  initmatrix(*w, min, max/2, r); // the multiplicative rules tend to increase w
 
   *h = gsl_matrix_alloc(cols, v->size2);
-  initmatrix(*h, min, max);
+  initmatrix(*h, min, max, r);
+
+  gsl_rng_free(r);
 
   while(dist >= THRESH && iter < MAXITER)
   {
@@ -164,8 +198,5 @@ int gsl_matrix_nmf(gsl_matrix *v, int cols, gsl_matrix **w, gsl_matrix **h)
 #endif
     iter++;
   }
-#ifdef DEBUG
-  printf("Ended\n");
-#endif
   return GSL_SUCCESS;
 }

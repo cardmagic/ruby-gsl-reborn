@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `GSL::Matrix::NMF.nmf` and `Matrix#nmf` start from a fixed-seed random start instead of reseeding the C `rand()` from the clock, so the same matrix and column count always give the same result and the global `rand()` state is left alone. Start values are no longer whole numbers that could leave two columns equal and stuck there. A zero row or column no longer turns the result into NaN, and a matrix with a negative entry or a negative column count raises `ArgumentError`.
 - Type names, fit types, file names, and `GSL::Complex#printf` formats are length-checked before they are copied into fixed-size buffers. A string that does not fit raises `ArgumentError`.
 - Solver type names shorter than a candidate name no longer read before the start of the string while matching.
 - `GSL::Complex#printf` accepts only a format with one floating-point conversion and raises `ArgumentError` for any other format.
