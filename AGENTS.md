@@ -1,10 +1,24 @@
-# AGENTS.md
+# Agent instructions
 
-This file provides guidance to coding agents when working with code in this repository.
+This file provides guidance to coding agents when working with code in this repository. Keep `AGENTS.md` and `CLAUDE.md` identical.
 
 ## What this is
 
-`ruby-gsl-reborn` is a drop-in fork of SciRuby/rb-gsl, a Ruby C extension for the GNU Scientific Library (GSL). Only the gem name differs from upstream. Keep `require "gsl"`, the `lib/` layout, and the `GSL` module compatible with upstream.
+`ruby-gsl-reborn` is a drop-in fork of SciRuby/rb-gsl, a Ruby C extension for the GNU Scientific Library (GSL). Only the gem name differs from upstream. Keep `require "gsl"`, `lib/gsl.rb`, the `lib/` layout, and the `GSL` module unchanged.
+
+## Coding rules
+
+1. **Think before coding.** Surface assumptions and simpler options before writing code.
+2. **Simplicity first.** Minimum code that solves the task. No speculative features.
+3. **Surgical changes.** Every changed line traces to the task. No drive-by refactors.
+4. **Goal-driven execution.** Plan as `[Step] -> verify: [check]`. Write a reproducing test first.
+
+## Multi-agent harness
+
+5. **One writer per file area.** Each task states a BOUNDARY.
+6. **Five-field contract.** Every task and bead uses TASK, OUTPUT, TOOLS, BOUNDARY, DONE WHEN.
+7. **Evidence-gated done.** Test or command output is required to call something done.
+8. **Failures become harness rules.** When an agent mistake recurs, add a rule to `AGENTS.md` and `CLAUDE.md` via a pull request.
 
 ## Commands
 
@@ -19,6 +33,7 @@ bundle exec rake test TEST=test/gsl/vector_test.rb TESTOPTS="--name=test_addsub"
 COVERAGE=1 bundle exec rake test
 ./scripts/gcov_coverage.sh
 bundle exec rake build
+GSL_SANITIZE=1 bundle exec rake compile
 ```
 
 - `rake test` does not compile. Run `rake compile` after each change to C code.
@@ -28,6 +43,18 @@ bundle exec rake build
 - `NARRAY=1` or `NMATRIX=1` enables the optional array library at install, compile, and test time. Do not set both.
 - `NMATRIX=1` also adds `test/gsl/nmatrix_tests/` to the test run.
 - `test.sh` runs the suite three times: with no array library, with NMatrix, and with NArray.
+- Sanitizers are opt-in in `ext/gsl_native/extconf.rb`. `GSL_SANITIZE=1 bundle exec rake compile` adds address and undefined-behavior checks. Rakefile has no sanitize task. On Linux, preload libasan before the suite, as the `sanitize` and `sanitize-stack` jobs in `.github/workflows/ci.yml` do. A plain `bundle exec rake test` loads the sanitizer runtime too late and can stop before tests run.
+
+```sh
+LIBASAN=$(gcc -print-file-name=libasan.so)
+LD_PRELOAD="$LIBASAN" \
+  ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0 \
+  UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  bundle exec rake test
+```
+
+- Stack checks stay off unless `GSL_SANITIZE_STACK=1`, and only for a Ruby built with `--with-setjmp-type=_setjmp`. That job uses the same preload and options.
+- The build must stay clean with `-DGSL_DISABLE_DEPRECATED`. Pass `CPPFLAGS="-DGSL_DISABLE_DEPRECATED"`.
 
 ## Architecture
 
@@ -56,11 +83,20 @@ All wrapped structs use the TypedData API. `rb_gsl_types.c` defines each `rb_dat
 
 Use the accessor macros in `include/rb_gsl_common.h`, such as `Data_Get_Vector` and `Data_Get_Matrix`, to read arguments. They check the class, unwrap views, and convert NArray objects.
 
+### C-extension rules
+
+- Use TypedData. `dmark` marks every Ruby `VALUE` held from C, including callbacks and the parent of a view. `dfree` frees only the memory this object owns.
+- Use `RB_GC_GUARD` for a `VALUE` whose C pointer is used after further allocation.
+- Validate a size or index once: a single `to_int` conversion, then a bounds check.
+- Guard a newer GSL API with a `GSL_2_x_LATER` macro. `extconf.rb` defines `GSL_2_0_LATER`, `GSL_2_1_LATER`, and the later 2.x names from the linked GSL version. Guard one function or header with `HAVE_*`.
+- The build must stay clean with `-DGSL_DISABLE_DEPRECATED`.
+- Keep `require "gsl"`, `lib/gsl.rb`, and the `GSL` module unchanged. This gem is a drop-in for rb-gsl.
+
 ### Build configuration
 
 `extconf.rb` detects GSL features and writes `gsl_config.h`, which git ignores. Guard code that needs a GSL feature with one of these macros:
 
-- `GSL_x_y_LATER` for a GSL version.
+- `GSL_2_x_LATER` for a GSL version (`GSL_2_0_LATER` through `GSL_2_9_LATER`, plus the 1.x names `extconf.rb` defines).
 - `HAVE_*` for one function or header, from a `have_func` or `gsl_have_header` call.
 
 C code must compile with GCC 15, which uses C23 by default. Give each prototype an explicit parameter list, because `void fn();` declares a function with no arguments in C23.
@@ -71,10 +107,16 @@ Tests use `test-unit`. Subclass `GSL::TestCase` from `test/test_helper.rb`, whic
 
 Numeric results change between GSL versions and platforms. CI uses the GSL package from Ubuntu and from Homebrew, and these versions differ. When GSL corrects a reference value, select the expected value by the linked GSL version. See `gsl29` in `test/gsl/sf_test.rb`.
 
+## Merge policy
+
+A pull request merges only when all CI checks are green and the Greptile review is 5/5 on the head SHA. It may then be auto-merged. Use `gh pr merge --admin` only to clear the self-approval `REVIEW_REQUIRED` block, never to bypass failing or pending CI or a Greptile score below 5/5. No force-pushes.
+
+Gem publishes, version tags, releases, and external posts require Lucas's explicit approval. Never push to or comment on upstream SciRuby/rb-gsl.
+
 ## Release
 
 1. Change the version in `lib/gsl/version.rb` and add an entry to `CHANGELOG.md`.
 2. Merge to `main`.
 3. Push a `v*` tag that matches the version.
 
-`.github/workflows/release.yml` then publishes the gem with RubyGems Trusted Publishing. There is no API key. The trusted publisher on RubyGems names this workflow file, so do not rename it.
+Publishing the gem or pushing that tag still requires Lucas's explicit approval. `.github/workflows/release.yml` then publishes the gem with RubyGems Trusted Publishing. There is no API key. The trusted publisher on RubyGems names this workflow file, so do not rename it.
