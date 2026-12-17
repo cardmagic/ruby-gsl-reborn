@@ -1087,4 +1087,234 @@ class MultifitTest < GSL::TestCase
     assert_equal n, residuals.size
   end
 
+  def test_fdf_solver_callbacks_under_gc_stress
+    n = 8
+    f_proc = lambda { |x, t, y, f|
+      GC.start
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      GC.start
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+      fdf.set_data(t, y)
+      solver = GSL::MultiFit::FdfSolver.alloc(GSL::MultiFit::FdfSolver::LMSDER, n, 2)
+      solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+      assert_same fdf, solver.fdf
+      fdf = nil
+      GC.start
+      30.times do
+        solver.iterate
+        break if solver.test_delta(1e-8, 1e-8) != GSL::CONTINUE
+      end
+      assert_in_delta 2.0, solver.position[0], 1e-4
+      assert_in_delta 1.0, solver.position[1], 1e-4
+
+      sigma_f = lambda { |x, t, y, s, f|
+        GC.start
+        n.times { |i| f[i] = (x[0] * t[i] + x[1] - y[i]) / s[i] }
+        GSL::SUCCESS
+      }
+      sigma_df = lambda { |x, t, y, s, df|
+        GC.start
+        n.times { |i|
+          df.set(i, 0, t[i] / s[i])
+          df.set(i, 1, 1.0 / s[i])
+        }
+        GSL::SUCCESS
+      }
+      sigma = GSL::Vector.alloc(Array.new(n, 1.0))
+      fdf = GSL::MultiFit::Function_fdf.alloc(sigma_f, sigma_df, 2)
+      fdf.set_data(t, y, sigma)
+      solver = GSL::MultiFit::FdfSolver.alloc(GSL::MultiFit::FdfSolver::LMDER, n, 2)
+      solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+      assert_same fdf, solver.fdf
+      fdf = nil
+      GC.start
+      30.times do
+        solver.iterate
+        break if solver.test_delta(1e-8, 1e-8) != GSL::CONTINUE
+      end
+      assert_in_delta 2.0, solver.position[0], 1e-4
+      assert_in_delta 1.0, solver.position[1], 1e-4
+    ensure
+      GC.stress = previous
+    end
+  end
+
+  def test_failed_set_keeps_previous_function
+    n = 6
+    f_proc = lambda { |x, t, y, f|
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+    fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+    original_id = fdf.object_id
+
+    replacement = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    replacement.set_data(t, y)
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      assert_raise(TypeError) { solver.set(replacement, nil) }
+      assert_equal original_id, solver.fdf.object_id
+      fdf = nil
+      replacement = nil
+      GC.start
+      solver.iterate
+      assert_operator solver.position[0], :>, 0.0
+    ensure
+      GC.stress = previous
+    end
+  end
+
+  def test_callback_error_during_set_keeps_installed_function
+    n = 4
+    ok_f = lambda { |x, t, y, f|
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    ok_df = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+    fdf = GSL::MultiFit::Function_fdf.alloc(ok_f, ok_df, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+
+    boom = lambda { |*| raise 'boom' }
+    replacement = GSL::MultiFit::Function_fdf.alloc(boom, ok_df, 2)
+    replacement.set_data(t, y)
+    replacement_id = replacement.object_id
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      error = assert_raise(RuntimeError) do
+        solver.set(replacement, GSL::Vector.alloc(1.0, 1.0))
+      end
+      assert_equal 'boom', error.message
+      assert_equal replacement_id, solver.fdf.object_id
+      fdf = nil
+      replacement = nil
+      GC.start
+      assert_raise(RuntimeError) { solver.iterate }
+    ensure
+      GC.stress = previous
+    end
+  end
+
+  def test_rejected_solver_set_keeps_previous_function
+    n = 4
+    f_proc = lambda { |x, t, y, f|
+      n.times { |i| f[i] = 0.0 }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, 1.0)
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+    rejected = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 3)
+    rejected.set_data(t, y)
+
+    assert_raise(GSL::ERROR::EBADLEN) do
+      solver.set(rejected, GSL::Vector.alloc(0.0, 0.0, 0.0))
+    end
+    assert_same fdf, solver.fdf
+    solver.iterate
+    assert_equal 0.0, solver.position[0]
+  end
+
+  def test_failed_set_data_keeps_previous_data
+    n = 6
+    f_proc = lambda { |x, t, y, f|
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+    fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      assert_raise(NoMethodError) { fdf.set_data(nil, y) }
+      assert_equal n, fdf.n
+      assert_kind_of Array, fdf.params[3]
+      assert_same t, fdf.params[3][0]
+      assert_same y, fdf.params[3][1]
+      GC.start
+      solver.iterate
+      assert_operator solver.position[0], :>, 0.0
+    ensure
+      GC.stress = previous
+    end
+  end
+
 end
