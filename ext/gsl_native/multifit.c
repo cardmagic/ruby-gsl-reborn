@@ -259,21 +259,50 @@ static VALUE rb_gsl_multifit_fdfsolver_new(int argc, VALUE *argv, VALUE klass)
   return TypedData_Wrap_Struct(klass, &gsl_multifit_fdfsolver_data_type, solver);
 }
 
+struct multifit_fdfsolver_set_args {
+  gsl_multifit_fdfsolver *solver;
+  gsl_multifit_function_fdf *function;
+  gsl_vector *x;
+  int status;
+};
+
+static VALUE rb_gsl_multifit_fdfsolver_set_protected(VALUE data)
+{
+  struct multifit_fdfsolver_set_args *args;
+
+  args = (struct multifit_fdfsolver_set_args *)data;
+  args->status = gsl_multifit_fdfsolver_set(args->solver, args->function, args->x);
+  return Qnil;
+}
+
 static VALUE rb_gsl_multifit_fdfsolver_set(VALUE obj, VALUE ff, VALUE xx)
 {
   gsl_multifit_fdfsolver *solver = NULL;
   gsl_multifit_function_fdf *f = NULL;
   gsl_vector *x = NULL;
-  int status;
+  struct multifit_fdfsolver_set_args args;
+  VALUE previous;
+  int state = 0;
   CHECK_MULTIFIT_FUNCTION_FDF(ff);
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
   TypedData_Get_Struct(ff, gsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, f);
   Data_Get_Vector(xx, x);
-  status = gsl_multifit_fdfsolver_set(solver, f, x);
+  previous = rb_ivar_get(obj, id_multifit_fdf);
   rb_ivar_set(obj, id_multifit_fdf, ff);
+  args.solver = solver;
+  args.function = f;
+  args.x = x;
+  args.status = GSL_SUCCESS;
+  rb_protect(rb_gsl_multifit_fdfsolver_set_protected, (VALUE)&args, &state);
+  if (state) {
+    if (solver->fdf != f)
+      rb_ivar_set(obj, id_multifit_fdf, previous);
+    rb_jump_tag(state);
+  }
   RB_GC_GUARD(ff);
   RB_GC_GUARD(xx);
-  return INT2FIX(status);
+  RB_GC_GUARD(previous);
+  return INT2FIX(args.status);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_name(VALUE obj)
