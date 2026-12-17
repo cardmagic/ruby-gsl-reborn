@@ -1087,4 +1087,75 @@ class MultifitTest < GSL::TestCase
     assert_equal n, residuals.size
   end
 
+  def test_fdf_solver_callbacks_under_gc_stress
+    n = 8
+    f_proc = lambda { |x, t, y, f|
+      GC.start
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      GC.start
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+      fdf.set_data(t, y)
+      solver = GSL::MultiFit::FdfSolver.alloc(GSL::MultiFit::FdfSolver::LMSDER, n, 2)
+      solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+      assert_same fdf, solver.fdf
+      fdf = nil
+      GC.start
+      30.times do
+        solver.iterate
+        break if solver.test_delta(1e-8, 1e-8) != GSL::CONTINUE
+      end
+      assert_in_delta 2.0, solver.position[0], 1e-4
+      assert_in_delta 1.0, solver.position[1], 1e-4
+
+      sigma_f = lambda { |x, t, y, s, f|
+        GC.start
+        n.times { |i| f[i] = (x[0] * t[i] + x[1] - y[i]) / s[i] }
+        GSL::SUCCESS
+      }
+      sigma_df = lambda { |x, t, y, s, df|
+        GC.start
+        n.times { |i|
+          df.set(i, 0, t[i] / s[i])
+          df.set(i, 1, 1.0 / s[i])
+        }
+        GSL::SUCCESS
+      }
+      sigma = GSL::Vector.alloc(Array.new(n, 1.0))
+      fdf = GSL::MultiFit::Function_fdf.alloc(sigma_f, sigma_df, 2)
+      fdf.set_data(t, y, sigma)
+      solver = GSL::MultiFit::FdfSolver.alloc(GSL::MultiFit::FdfSolver::LMDER, n, 2)
+      solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+      assert_same fdf, solver.fdf
+      fdf = nil
+      GC.start
+      30.times do
+        solver.iterate
+        break if solver.test_delta(1e-8, 1e-8) != GSL::CONTINUE
+      end
+      assert_in_delta 2.0, solver.position[0], 1e-4
+      assert_in_delta 1.0, solver.position[1], 1e-4
+    ensure
+      GC.stress = previous
+    end
+  end
+
 end

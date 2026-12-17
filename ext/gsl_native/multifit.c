@@ -35,6 +35,7 @@ void Init_ndlinear(VALUE module);
 
 static VALUE cgsl_multifit_workspace;
 static VALUE cgsl_multifit_function_fdf;
+static ID id_multifit_fdf;
 
 enum MultiFit_Solver_Type {
   GSL_MULTIFIT_FDFSOLVER_LMSDER,
@@ -267,10 +268,11 @@ static VALUE rb_gsl_multifit_fdfsolver_set(VALUE obj, VALUE ff, VALUE xx)
   CHECK_MULTIFIT_FUNCTION_FDF(ff);
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
   TypedData_Get_Struct(ff, gsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, f);
+  rb_ivar_set(obj, id_multifit_fdf, ff);
   Data_Get_Vector(xx, x);
   status = gsl_multifit_fdfsolver_set(solver, f, x);
-  /* The solver calls back into ff on every iterate. */
-  rb_ivar_set(obj, rb_intern("__gsl_fdf__"), ff);
+  RB_GC_GUARD(ff);
+  RB_GC_GUARD(xx);
   return INT2FIX(status);
 }
 
@@ -310,9 +312,7 @@ static VALUE rb_gsl_multifit_fdfsolver_print_state(VALUE obj, VALUE i)
 
 static VALUE rb_gsl_multifit_fdfsolver_fdf(VALUE obj)
 {
-  gsl_multifit_fdfsolver *solver = NULL;
-  TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
-  return TypedData_Wrap_Struct(cgsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, solver->fdf);
+  return rb_ivar_get(obj, id_multifit_fdf);
 }
 
 static VALUE rb_gsl_multifit_fdfsolver_test_delta(VALUE obj, VALUE r, VALUE a)
@@ -570,7 +570,8 @@ static void gsl_multifit_function_fdf_free(gsl_multifit_function_fdf *f)
 
 void gsl_multifit_function_fdf_mark(gsl_multifit_function_fdf *F)
 {
-  rb_gc_mark((VALUE) F->params);
+  if (F->params != NULL)
+    rb_gc_mark((VALUE) F->params);
 }
 
 static int gsl_multifit_function_fdf_f(const gsl_vector *x, void *params,
@@ -643,6 +644,7 @@ static VALUE rb_gsl_multifit_function_fdf_set_procs(int argc, VALUE *argv, VALUE
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 3 or 4)", argc);
     break;
   }
+  RB_GC_GUARD(ary);
   return obj;
 }
 
@@ -669,15 +671,18 @@ static VALUE rb_gsl_multifit_function_fdf_set_data(int argc, VALUE *argv, VALUE 
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
     break;
   }
-  func->n = NUM2INT(rb_funcall(argv[0], rb_intern("size"), 0));
   rb_ary_store(ary, 3, ary2);
+  func->n = NUM2INT(rb_funcall(argv[0], rb_intern("size"), 0));
+  RB_GC_GUARD(ary);
+  RB_GC_GUARD(ary2);
   return obj;
 }
 
 static int gsl_multifit_function_fdf_f(const gsl_vector *x, void *params,
                                        gsl_vector *f)
 {
-  VALUE vt_y_sigma, vt, vy, vsigma, vf, vx, proc, ary;
+  VALUE ary, vt_y_sigma, proc, vx, vf;
+  VALUE vt = Qnil, vy = Qnil, vsigma = Qnil;
   ary = (VALUE) params;
   vt_y_sigma = rb_ary_entry(ary, 3);
   proc = rb_ary_entry(ary, 0);
@@ -699,13 +704,22 @@ static int gsl_multifit_function_fdf_f(const gsl_vector *x, void *params,
     rb_raise(rb_eArgError, "bad argument");
     break;
   }
+  RB_GC_GUARD(ary);
+  RB_GC_GUARD(vt_y_sigma);
+  RB_GC_GUARD(proc);
+  RB_GC_GUARD(vx);
+  RB_GC_GUARD(vf);
+  RB_GC_GUARD(vt);
+  RB_GC_GUARD(vy);
+  RB_GC_GUARD(vsigma);
   return GSL_SUCCESS;
 }
 
 static int gsl_multifit_function_fdf_df(const gsl_vector *x, void *params,
                                         gsl_matrix *J)
 {
-  VALUE vt_y_sigma, vt, vy, vsigma, vJ, vx, proc, ary;
+  VALUE ary, vt_y_sigma, proc, vx, vJ;
+  VALUE vt = Qnil, vy = Qnil, vsigma = Qnil;
   ary = (VALUE) params;
   vt_y_sigma = rb_ary_entry(ary, 3);
   proc = rb_ary_entry(ary, 1);
@@ -727,14 +741,22 @@ static int gsl_multifit_function_fdf_df(const gsl_vector *x, void *params,
     rb_raise(rb_eArgError, "bad argument");
     break;
   }
+  RB_GC_GUARD(ary);
+  RB_GC_GUARD(vt_y_sigma);
+  RB_GC_GUARD(proc);
+  RB_GC_GUARD(vx);
+  RB_GC_GUARD(vJ);
+  RB_GC_GUARD(vt);
+  RB_GC_GUARD(vy);
+  RB_GC_GUARD(vsigma);
   return GSL_SUCCESS;
 }
 
 static int gsl_multifit_function_fdf_fdf(const gsl_vector *x, void *params,
                                          gsl_vector *f, gsl_matrix *J)
 {
-  VALUE vt_y_sigma, vt, vy, vsigma, vf, vJ, vx, proc_f, proc_df, proc_fdf;
-  VALUE ary;
+  VALUE ary, vt_y_sigma, proc_f, proc_df, proc_fdf, vx, vf, vJ;
+  VALUE vt = Qnil, vy = Qnil, vsigma = Qnil;
   ary = (VALUE) params;
   vt_y_sigma = rb_ary_entry(ary, 3);
   proc_f = rb_ary_entry(ary, 0);
@@ -767,6 +789,17 @@ static int gsl_multifit_function_fdf_fdf(const gsl_vector *x, void *params,
     rb_raise(rb_eArgError, "bad argument");
     break;
   }
+  RB_GC_GUARD(ary);
+  RB_GC_GUARD(vt_y_sigma);
+  RB_GC_GUARD(proc_f);
+  RB_GC_GUARD(proc_df);
+  RB_GC_GUARD(proc_fdf);
+  RB_GC_GUARD(vx);
+  RB_GC_GUARD(vf);
+  RB_GC_GUARD(vJ);
+  RB_GC_GUARD(vt);
+  RB_GC_GUARD(vy);
+  RB_GC_GUARD(vsigma);
   return GSL_SUCCESS;
 }
 
@@ -1818,6 +1851,8 @@ void Init_gsl_multifit(VALUE module)
   VALUE mgsl_multifit;
   VALUE cgsl_multifit_fdfsolver;
   VALUE cgsl_multifit_solver;
+
+  id_multifit_fdf = rb_intern("__gsl_fdf__");
 
   mgsl_multifit = rb_define_module_under(module, "MultiFit");
 
