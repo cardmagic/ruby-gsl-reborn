@@ -294,11 +294,10 @@ static VALUE rb_gsl_multifit_fdfsolver_set(VALUE obj, VALUE ff, VALUE xx)
   args.x = x;
   args.status = GSL_SUCCESS;
   rb_protect(rb_gsl_multifit_fdfsolver_set_protected, (VALUE)&args, &state);
-  if (state) {
-    if (solver->fdf != f)
-      rb_ivar_set(obj, id_multifit_fdf, previous);
+  if (state && solver->fdf != f)
+    rb_ivar_set(obj, id_multifit_fdf, previous);
+  if (state)
     rb_jump_tag(state);
-  }
   RB_GC_GUARD(ff);
   RB_GC_GUARD(xx);
   RB_GC_GUARD(previous);
