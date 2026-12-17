@@ -1158,4 +1158,87 @@ class MultifitTest < GSL::TestCase
     end
   end
 
+  def test_failed_set_keeps_previous_function
+    n = 6
+    f_proc = lambda { |x, t, y, f|
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+    fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+    original_id = fdf.object_id
+
+    replacement = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    replacement.set_data(t, y)
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      assert_raise(TypeError) { solver.set(replacement, nil) }
+      assert_equal original_id, solver.fdf.object_id
+      fdf = nil
+      replacement = nil
+      GC.start
+      solver.iterate
+      assert_operator solver.position[0], :>, 0.0
+    ensure
+      GC.stress = previous
+    end
+  end
+
+  def test_failed_set_data_keeps_previous_data
+    n = 6
+    f_proc = lambda { |x, t, y, f|
+      n.times { |i| f[i] = x[0] * t[i] + x[1] - y[i] }
+      GSL::SUCCESS
+    }
+    df_proc = lambda { |x, t, y, df|
+      n.times { |i|
+        df.set(i, 0, t[i])
+        df.set(i, 1, 1.0)
+      }
+      GSL::SUCCESS
+    }
+    t = GSL::Vector.alloc(n)
+    y = GSL::Vector.alloc(n)
+    n.times { |i|
+      t[i] = i.to_f
+      y[i] = 2.0 * t[i] + 1.0
+    }
+    fdf = GSL::MultiFit::Function_fdf.alloc(f_proc, df_proc, 2)
+    fdf.set_data(t, y)
+    solver = GSL::MultiFit::FdfSolver.alloc('lmsder', n, 2)
+    solver.set(fdf, GSL::Vector.alloc(0.0, 0.0))
+
+    previous = GC.stress
+    GC.stress = true
+    begin
+      assert_raise(NoMethodError) { fdf.set_data(nil, y) }
+      assert_equal n, fdf.n
+      assert_kind_of Array, fdf.params[3]
+      assert_same t, fdf.params[3][0]
+      assert_same y, fdf.params[3][1]
+      GC.start
+      solver.iterate
+      assert_operator solver.position[0], :>, 0.0
+    ensure
+      GC.stress = previous
+    end
+  end
+
 end

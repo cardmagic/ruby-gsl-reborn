@@ -268,9 +268,9 @@ static VALUE rb_gsl_multifit_fdfsolver_set(VALUE obj, VALUE ff, VALUE xx)
   CHECK_MULTIFIT_FUNCTION_FDF(ff);
   TypedData_Get_Struct(obj, gsl_multifit_fdfsolver, &gsl_multifit_fdfsolver_data_type, solver);
   TypedData_Get_Struct(ff, gsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, f);
-  rb_ivar_set(obj, id_multifit_fdf, ff);
   Data_Get_Vector(xx, x);
   status = gsl_multifit_fdfsolver_set(solver, f, x);
+  rb_ivar_set(obj, id_multifit_fdf, ff);
   RB_GC_GUARD(ff);
   RB_GC_GUARD(xx);
   return INT2FIX(status);
@@ -651,6 +651,7 @@ static VALUE rb_gsl_multifit_function_fdf_set_procs(int argc, VALUE *argv, VALUE
 static VALUE rb_gsl_multifit_function_fdf_set_data(int argc, VALUE *argv, VALUE obj)
 {
   VALUE ary, ary2;
+  int new_n;
   gsl_multifit_function_fdf *func = NULL;
   TypedData_Get_Struct(obj, gsl_multifit_function_fdf, &gsl_multifit_function_fdf_data_type, func);
   if (func->params == NULL) {
@@ -671,8 +672,9 @@ static VALUE rb_gsl_multifit_function_fdf_set_data(int argc, VALUE *argv, VALUE 
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 2 or 3)", argc);
     break;
   }
+  new_n = NUM2INT(rb_funcall(argv[0], rb_intern("size"), 0));
   rb_ary_store(ary, 3, ary2);
-  func->n = NUM2INT(rb_funcall(argv[0], rb_intern("size"), 0));
+  func->n = new_n;
   RB_GC_GUARD(ary);
   RB_GC_GUARD(ary2);
   return obj;
