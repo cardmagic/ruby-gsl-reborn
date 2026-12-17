@@ -43,7 +43,17 @@ GSL_SANITIZE=1 bundle exec rake compile
 - `NARRAY=1` or `NMATRIX=1` enables the optional array library at install, compile, and test time. Do not set both.
 - `NMATRIX=1` also adds `test/gsl/nmatrix_tests/` to the test run.
 - `test.sh` runs the suite three times: with no array library, with NMatrix, and with NArray.
-- Sanitizers are opt-in in `ext/gsl_native/extconf.rb`. `GSL_SANITIZE=1 bundle exec rake compile` adds address and undefined-behavior checks, then run `bundle exec rake test`. Rakefile has no sanitize task. Stack checks stay off unless `GSL_SANITIZE_STACK=1`, and only for a Ruby built with `--with-setjmp-type=_setjmp`.
+- Sanitizers are opt-in in `ext/gsl_native/extconf.rb`. `GSL_SANITIZE=1 bundle exec rake compile` adds address and undefined-behavior checks. Rakefile has no sanitize task. On Linux, preload libasan before the suite, as the `sanitize` and `sanitize-stack` jobs in `.github/workflows/ci.yml` do. A plain `bundle exec rake test` loads the sanitizer runtime too late and can stop before tests run.
+
+```sh
+LIBASAN=$(gcc -print-file-name=libasan.so)
+LD_PRELOAD="$LIBASAN" \
+  ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0 \
+  UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  bundle exec rake test
+```
+
+- Stack checks stay off unless `GSL_SANITIZE_STACK=1`, and only for a Ruby built with `--with-setjmp-type=_setjmp`. That job uses the same preload and options.
 - The build must stay clean with `-DGSL_DISABLE_DEPRECATED`. Pass `CPPFLAGS="-DGSL_DISABLE_DEPRECATED"`.
 
 ## Architecture
