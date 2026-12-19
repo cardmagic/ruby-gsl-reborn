@@ -776,6 +776,22 @@
 #   factor <tt>x</tt>.
 #
 # ---
+# * GSL::Matrix#scale_rows(v)
+#
+#   Multiplies each row <tt>i</tt> of the matrix in place by the
+#   corresponding element of the vector <tt>v</tt>, which must have
+#   length <tt>size1</tt> (the number of rows). Returns the matrix
+#   itself. Requires GSL 2.7.
+#
+# ---
+# * GSL::Matrix#scale_columns(v)
+#
+#   Multiplies each column <tt>j</tt> of the matrix in place by the
+#   corresponding element of the vector <tt>v</tt>, which must have
+#   length <tt>size2</tt> (the number of columns). Returns the matrix
+#   itself. Requires GSL 2.7.
+#
+# ---
 # * GSL::Matrix#add_constant(x)
 #
 #   This method adds the constant value <tt>x</tt> to the elements of the matrix.
@@ -928,6 +944,12 @@
 # * GSL:Matrix#norm
 #
 #   Returns matrix norm, sqrt(sum_{ij} m_{ij}^2).
+#
+# ---
+# * GSL::Matrix#norm1
+#
+#   Returns the first (or one-) norm of the matrix: the maximum
+#   absolute column sum, max_j sum_i |m_ij|. Requires GSL 2.7.
 #
 # ---
 # * GSL::Matrix#sgn
