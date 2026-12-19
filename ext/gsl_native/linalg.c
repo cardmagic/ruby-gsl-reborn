@@ -2812,6 +2812,10 @@ static VALUE rb_gsl_linalg_SV_lssolve(int argc, VALUE *argv, VALUE obj)
     rb_gsl_error_handler("gsl_linalg_SV_lssolve error", __FILE__, __LINE__, status);
   }
   xv = TypedData_Wrap_Struct(cgsl_vector_col, &gsl_vector_data_type, x);
+  /* protect xv across the allocations in rb_float_new and rb_ary_new3:
+     CRuby does not scan C locals, so without this guard xv could be
+     collected and free the GSL vector while the array still holds it */
+  RB_GC_GUARD(xv);
   result = rb_ary_new3(2, xv, rb_float_new(rnorm));
   RB_GC_GUARD(result);
   return result;
