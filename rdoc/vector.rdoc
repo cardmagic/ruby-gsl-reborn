@@ -450,6 +450,13 @@
 #   Divides the elements of vector <tt>self</tt> by the elements of vector <tt>b</tt>.
 #
 # ---
+# * GSL::Vector#axpby(alpha, b, beta)
+#
+#   Updates the vector <tt>self</tt> in place to
+#   <tt>alpha * b + beta * self</tt>, where <tt>b</tt> is a vector of
+#   the same length. Returns <tt>self</tt>. Requires GSL 2.6.
+#
+# ---
 # * GSL::Vector#scale(x)
 # * GSL::Vector#scale!(x)
 #
