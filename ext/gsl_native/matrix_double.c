@@ -519,6 +519,56 @@ static VALUE rb_gsl_matrix_randx(int argc, VALUE *argv, VALUE klass,
   return TypedData_Wrap_Struct(klass, &gsl_matrix_data_type, m);
 }
 
+#ifdef GSL_2_7_LATER
+/*
+ * GSL 2.7 and later: the dense matrix 1-norm and row/column scaling,
+ * mirroring the GSL::SpMatrix API. The scale vector length is
+ * validated before the GSL call, so the status checks are defensive
+ * only; they route through rb_gsl_error_handler like the rest of the
+ * extension.
+ */
+static VALUE rb_gsl_matrix_norm1(VALUE obj)
+{
+  gsl_matrix *m = NULL;
+  Data_Get_Matrix(obj, m);
+  return rb_float_new(gsl_matrix_norm1(m));
+}
+
+static VALUE rb_gsl_matrix_scale_rows(VALUE obj, VALUE vector)
+{
+  gsl_matrix *m = NULL;
+  gsl_vector *v = NULL;
+  int status;
+
+  Data_Get_Matrix(obj, m);
+  Data_Get_Vector(vector, v);
+  RB_GC_GUARD(vector);
+  if (v->size != m->size1)
+    rb_raise(rb_eArgError, "row scale vector length must equal size1");
+  status = gsl_matrix_scale_rows(m, v);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_matrix_scale_rows error", __FILE__, __LINE__, status);
+  return obj;
+}
+
+static VALUE rb_gsl_matrix_scale_columns(VALUE obj, VALUE vector)
+{
+  gsl_matrix *m = NULL;
+  gsl_vector *v = NULL;
+  int status;
+
+  Data_Get_Matrix(obj, m);
+  Data_Get_Vector(vector, v);
+  RB_GC_GUARD(vector);
+  if (v->size != m->size2)
+    rb_raise(rb_eArgError, "column scale vector length must equal size2");
+  status = gsl_matrix_scale_columns(m, v);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_matrix_scale_columns error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_matrix_init(VALUE module);
 void Init_gsl_matrix(VALUE module)
 {
@@ -562,5 +612,11 @@ void Init_gsl_matrix(VALUE module)
 
   rb_define_singleton_method(cgsl_matrix, "rand", rb_gsl_matrix_rand, -1);
   rb_define_singleton_method(cgsl_matrix, "randn", rb_gsl_matrix_randn, -1);
+
+#ifdef GSL_2_7_LATER
+  rb_define_method(cgsl_matrix, "norm1", rb_gsl_matrix_norm1, 0);
+  rb_define_method(cgsl_matrix, "scale_rows", rb_gsl_matrix_scale_rows, 1);
+  rb_define_method(cgsl_matrix, "scale_columns", rb_gsl_matrix_scale_columns, 1);
+#endif
 
 }
