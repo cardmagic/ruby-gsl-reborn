@@ -2700,6 +2700,128 @@ static VALUE rb_gsl_linalg_SV_solve(int argc, VALUE *argv, VALUE obj)
   return TypedData_Wrap_Struct(cgsl_vector_col, &gsl_vector_data_type, x);
 }
 
+#ifdef GSL_2_8_LATER
+/*
+ * GSL 2.8 and later. Every bad-input case is validated and raised as a
+ * Ruby exception before gsl_linalg_SV_solve2 is called: the global GSL
+ * error handler raises through longjmp, so an error raised inside GSL
+ * would skip the workspace cleanup below. The status is still checked
+ * defensively and routed through the same error handling.
+ */
+static VALUE rb_gsl_linalg_SV_solve2(int argc, VALUE *argv, VALUE obj)
+{
+  gsl_matrix *U = NULL, *V = NULL;
+  gsl_vector *S = NULL, *b = NULL, *x = NULL, *work = NULL;
+  double tol;
+  size_t m, n;
+  int status;
+
+  if (argc != 5)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for 5)", argc);
+
+  if (!rb_obj_is_kind_of(argv[0], rb_cNumeric))
+    rb_raise(rb_eTypeError, "tol must be a numeric value");
+  tol = NUM2DBL(argv[0]);
+  if (tol < 0.0)
+    rb_raise(rb_eArgError, "tol must be non-negative");
+
+  Data_Get_Matrix(argv[1], U);
+  Data_Get_Matrix(argv[2], V);
+  Data_Get_Vector(argv[3], S);
+  Data_Get_Vector(argv[4], b);
+
+  m = U->size1;
+  n = U->size2;
+  if (n == 0)
+    rb_raise(rb_eArgError, "U must have at least one column");
+  if (V->size1 != n || V->size2 != n)
+    rb_raise(rb_eArgError, "V must be a square matrix of size %zu x %zu", n, n);
+  if (S->size != n)
+    rb_raise(rb_eArgError, "S must have length %zu (the number of columns of U)", n);
+  if (b->size != m)
+    rb_raise(rb_eArgError, "b must have length %zu (the number of rows of U)", m);
+
+  /* keep the Ruby objects alive across the allocations below */
+  RB_GC_GUARD(argv[1]);
+  RB_GC_GUARD(argv[2]);
+  RB_GC_GUARD(argv[3]);
+  RB_GC_GUARD(argv[4]);
+
+  x = gsl_vector_alloc(n);
+  work = gsl_vector_alloc(n);
+  status = gsl_linalg_SV_solve2(tol, U, V, S, b, x, work);
+  gsl_vector_free(work);
+  if (status != GSL_SUCCESS) {
+    gsl_vector_free(x);
+    rb_gsl_error_handler("gsl_linalg_SV_solve2 error", __FILE__, __LINE__, status);
+  }
+  return TypedData_Wrap_Struct(cgsl_vector_col, &gsl_vector_data_type, x);
+}
+
+/*
+ * GSL 2.8 and later. Same validation and error-handling scheme as
+ * rb_gsl_linalg_SV_solve2 above. Note that gsl_linalg_SV_lssolve
+ * requires a workspace of size M + N, not N.
+ */
+static VALUE rb_gsl_linalg_SV_lssolve(int argc, VALUE *argv, VALUE obj)
+{
+  gsl_matrix *U = NULL, *V = NULL;
+  gsl_vector *S = NULL, *b = NULL, *x = NULL, *work = NULL;
+  double lambda, rnorm = 0.0;
+  size_t m, n;
+  int status;
+  VALUE xv, result;
+
+  if (argc != 5)
+    rb_raise(rb_eArgError, "wrong number of arguments (%d for 5)", argc);
+
+  if (!rb_obj_is_kind_of(argv[0], rb_cNumeric))
+    rb_raise(rb_eTypeError, "lambda must be a numeric value");
+  lambda = NUM2DBL(argv[0]);
+  if (lambda < 0.0)
+    rb_raise(rb_eArgError, "lambda must be non-negative");
+
+  Data_Get_Matrix(argv[1], U);
+  Data_Get_Matrix(argv[2], V);
+  Data_Get_Vector(argv[3], S);
+  Data_Get_Vector(argv[4], b);
+
+  m = U->size1;
+  n = U->size2;
+  if (n == 0)
+    rb_raise(rb_eArgError, "U must have at least one column");
+  if (V->size1 != n || V->size2 != n)
+    rb_raise(rb_eArgError, "V must be a square matrix of size %zu x %zu", n, n);
+  if (S->size != n)
+    rb_raise(rb_eArgError, "S must have length %zu (the number of columns of U)", n);
+  if (b->size != m)
+    rb_raise(rb_eArgError, "b must have length %zu (the number of rows of U)", m);
+
+  /* keep the Ruby objects alive across the allocations below */
+  RB_GC_GUARD(argv[1]);
+  RB_GC_GUARD(argv[2]);
+  RB_GC_GUARD(argv[3]);
+  RB_GC_GUARD(argv[4]);
+
+  x = gsl_vector_alloc(n);
+  work = gsl_vector_alloc(m + n);
+  status = gsl_linalg_SV_lssolve(lambda, U, V, S, b, x, &rnorm, work);
+  gsl_vector_free(work);
+  if (status != GSL_SUCCESS) {
+    gsl_vector_free(x);
+    rb_gsl_error_handler("gsl_linalg_SV_lssolve error", __FILE__, __LINE__, status);
+  }
+  xv = TypedData_Wrap_Struct(cgsl_vector_col, &gsl_vector_data_type, x);
+  /* protect xv across the allocations in rb_float_new and rb_ary_new3:
+     CRuby does not scan C locals, so without this guard xv could be
+     collected and free the GSL vector while the array still holds it */
+  RB_GC_GUARD(xv);
+  result = rb_ary_new3(2, xv, rb_float_new(rnorm));
+  RB_GC_GUARD(result);
+  return result;
+}
+#endif
+
 /*****/
 
 #ifdef HAVE_NARRAY_H
@@ -4110,6 +4232,11 @@ void Init_gsl_linalg(VALUE module)
   rb_define_method(cgsl_matrix, "SV_decomp_jacobi", rb_gsl_linalg_SV_decomp_jacobi, -1);
 
   rb_define_module_function(mgsl_linalg_SV, "solve", rb_gsl_linalg_SV_solve, -1);
+
+#ifdef GSL_2_8_LATER
+  rb_define_module_function(mgsl_linalg_SV, "solve2", rb_gsl_linalg_SV_solve2, -1);
+  rb_define_module_function(mgsl_linalg_SV, "lssolve", rb_gsl_linalg_SV_lssolve, -1);
+#endif
 
   rb_define_method(cgsl_matrix, "SV_solve", rb_gsl_linalg_SV_solve, -1);
 
