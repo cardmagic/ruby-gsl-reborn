@@ -1344,6 +1344,38 @@ VALUE rb_gsl_vector_pow_bang(VALUE obj, VALUE pp)
   return obj;
 }
 
+#ifdef GSL_2_6_LATER
+/*
+ * GSL 2.6 and later: the BLAS-style vector update
+ * y <- alpha * x + beta * y (gsl_vector_axpby). GSL requires x and
+ * y to have the same length, so the length is validated before the
+ * GSL call and the status check is defensive only; it routes through
+ * rb_gsl_error_handler like the rest of the extension.
+ *
+ * The GC guards come after the GSL call: with NArray support built
+ * in, Data_Get_Vector may rebind x to a freshly allocated view, and
+ * NUM2DBL can run arbitrary Ruby code (to_f) that triggers GC while
+ * gsl_vector_axpby still reads the C pointers taken from obj and x.
+ */
+static VALUE rb_gsl_vector_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_vector *y = NULL;
+  gsl_vector *vx = NULL;
+  int status;
+
+  Data_Get_Vector(obj, y);
+  Data_Get_Vector(x, vx);
+  if (vx->size != y->size)
+    rb_raise(rb_eArgError, "vector lengths must match for axpby");
+  status = gsl_vector_axpby(NUM2DBL(alpha), vx, NUM2DBL(beta), y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_vector_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_vector(VALUE module)
 {
   rb_define_singleton_method(cgsl_vector, "linspace", rb_gsl_vector_linspace, -1);
@@ -1427,6 +1459,10 @@ void Init_gsl_vector(VALUE module)
   rb_define_alias(cgsl_vector, "**", "pow");
 
   rb_define_method(cgsl_vector, "pow!", rb_gsl_vector_pow_bang, 1);
+
+#ifdef GSL_2_6_LATER
+  rb_define_method(cgsl_vector, "axpby", rb_gsl_vector_axpby, 3);
+#endif
 
   Init_gsl_vector_init(module);
 }
