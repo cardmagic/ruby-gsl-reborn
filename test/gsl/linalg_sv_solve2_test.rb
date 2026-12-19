@@ -56,6 +56,54 @@ class LinalgSvSolve2Test < GSL::TestCase
     assert_in_delta 0.0, r.dot(col2), 1e-9
   end
 
+  # solve2's defining feature: singular values at most tol times the
+  # largest are truncated. The singular values of diag(1, 0.1) are 1
+  # and 0.1, so tol = 0.5 truncates the second direction.
+  def test_solve2_truncates_small_singular_values
+    m = GSL::Matrix.alloc([1.0, 0.0], [0.0, 0.1])
+    b = GSL::Vector[1.0, 1.0]
+    u, v, s = GSL::Linalg::SV.decomp(m)
+
+    x_full = GSL::Linalg::SV.solve2(0.0, u, v, s, b)
+    assert_in_delta 1.0, x_full[0], 1e-10
+    assert_in_delta 10.0, x_full[1], 1e-9
+
+    x_trunc = GSL::Linalg::SV.solve2(0.5, u, v, s, b)
+    assert_in_delta 1.0, x_trunc[0], 1e-10
+    assert_in_delta 0.0, x_trunc[1], 1e-10
+  end
+
+  # the factors may be views; Data_Get_Matrix/Data_Get_Vector unwrap them
+  # and RB_GC_GUARD keeps the view objects alive across the GSL call
+  def test_solve2_accepts_views
+    m, b, u, v, s = square_svd
+
+    u_view = u.submatrix(0, 0, 2, 2)
+    v_view = v.submatrix(0, 0, 2, 2)
+    s_view = s.subvector(0, 2)
+    b_view = b.subvector(0, 2)
+
+    x = GSL::Linalg::SV.solve2(0.0, u_view, v_view, s_view, b_view)
+    result = m * x
+    assert_in_delta b[0], result[0], 1e-10
+    assert_in_delta b[1], result[1], 1e-10
+
+    x2, rnorm = GSL::Linalg::SV.lssolve(0.0, u_view, v_view, s_view, b_view)
+    result = m * x2
+    assert_in_delta b[0], result[0], 1e-10
+    assert_in_delta b[1], result[1], 1e-10
+    assert_in_delta 0.0, rnorm, 1e-12
+
+    # repeat with GC pressure between calls to shake out view lifetimes
+    20.times do
+      GC.start
+      xv = GSL::Linalg::SV.solve2(0.0, u.submatrix(0, 0, 2, 2),
+                                  v.submatrix(0, 0, 2, 2),
+                                  s.subvector(0, 2), b.subvector(0, 2))
+      assert_in_delta b[0], (m * xv)[0], 1e-10
+    end
+  end
+
   def test_lssolve_square_system
     m, b, u, v, s = square_svd
     x, rnorm = GSL::Linalg::SV.lssolve(0.0, u, v, s, b)
@@ -158,6 +206,25 @@ class LinalgSvSolve2Test < GSL::TestCase
     end
     assert_raise(ArgumentError) do
       GSL::Linalg::SV.lssolve(0.0, u, v, s, GSL::Vector[5.0, 7.0, 9.0])
+    end
+  end
+
+  # Regression: degenerate empty factors (U 1x0, V 0x0, empty S) must be
+  # rejected before reaching GSL. With N == 0, gsl_linalg_SV_solve2 calls
+  # BLAS with an invalid leading dimension (process abort on macOS) and
+  # gsl_linalg_SV_lssolve raises an internal GSL error that would longjmp
+  # past the workspace cleanup (leak).
+  def test_degenerate_empty_factors_raise
+    u = GSL::Matrix[[]]                            # 1 x 0
+    v = GSL::Matrix.diagonal(GSL::Vector.alloc(0)) # 0 x 0
+    s = GSL::Vector.alloc(0)
+    b = GSL::Vector[1.0]
+
+    assert_raise(ArgumentError) do
+      GSL::Linalg::SV.solve2(0.0, u, v, s, b)
+    end
+    assert_raise(ArgumentError) do
+      GSL::Linalg::SV.lssolve(0.0, u, v, s, b)
     end
   end
 end

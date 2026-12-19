@@ -2732,6 +2732,8 @@ static VALUE rb_gsl_linalg_SV_solve2(int argc, VALUE *argv, VALUE obj)
 
   m = U->size1;
   n = U->size2;
+  if (n == 0)
+    rb_raise(rb_eArgError, "U must have at least one column");
   if (V->size1 != n || V->size2 != n)
     rb_raise(rb_eArgError, "V must be a square matrix of size %zu x %zu", n, n);
   if (S->size != n)
@@ -2786,6 +2788,8 @@ static VALUE rb_gsl_linalg_SV_lssolve(int argc, VALUE *argv, VALUE obj)
 
   m = U->size1;
   n = U->size2;
+  if (n == 0)
+    rb_raise(rb_eArgError, "U must have at least one column");
   if (V->size1 != n || V->size2 != n)
     rb_raise(rb_eArgError, "V must be a square matrix of size %zu x %zu", n, n);
   if (S->size != n)
@@ -2812,7 +2816,7 @@ static VALUE rb_gsl_linalg_SV_lssolve(int argc, VALUE *argv, VALUE obj)
   RB_GC_GUARD(result);
   return result;
 }
-#endif /* GSL_2_8_LATER */
+#endif
 
 /*****/
 
