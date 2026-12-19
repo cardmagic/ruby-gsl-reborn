@@ -1,5 +1,19 @@
 require 'test_helper'
 
+# A scalar whose to_f runs GC.start: stands in for any object whose
+# numeric conversion can trigger a collection while axpby holds C
+# pointers into Ruby-owned memory.
+class GCTriggeringScalar
+  def initialize(value)
+    @value = value
+  end
+
+  def to_f
+    GC.start
+    @value
+  end
+end
+
 # GSL 2.6 added gsl_vector_axpby, the BLAS-style update
 # y <- alpha * x + beta * y for double vectors. The binding is
 # registered only when the linked GSL is 2.6 or newer, so this
@@ -13,11 +27,9 @@ class VectorAxpbyTest < GSL::TestCase
     y = GSL::Vector[1.0, -2.0, 3.5]
     x = GSL::Vector[2.0, 0.5, -1.0]
     assert_same y, y.axpby(2.0, x, -0.5)
-    # y[i] == 2.0 * x[i] + (-0.5) * y[i]
     assert_in_delta 3.5,   y[0], 1e-12
     assert_in_delta 2.0,   y[1], 1e-12
     assert_in_delta(-3.75, y[2], 1e-12)
-    # x is left unchanged
     assert_in_delta 2.0,  x[0], 1e-12
     assert_in_delta 0.5,  x[1], 1e-12
     assert_in_delta(-1.0, x[2], 1e-12)
@@ -50,7 +62,6 @@ class VectorAxpbyTest < GSL::TestCase
     assert_in_delta 21.0,  full_y[1], 1e-12 # 2 * 10 + 1
     assert_in_delta 62.0,  full_y[2], 1e-12 # 2 * 30 + 2
     assert_in_delta 103.0, full_y[3], 1e-12 # 2 * 50 + 3
-    # elements outside the views are untouched
     assert_in_delta 0.0, full_y[0], 1e-12
     assert_in_delta 4.0, full_y[4], 1e-12
   end
@@ -81,5 +92,20 @@ class VectorAxpbyTest < GSL::TestCase
     x = GSL::Vector[1.0, 2.0]
     assert_raise(ArgumentError) { y.axpby(1.0, x) }
     assert_raise(ArgumentError) { y.axpby(1.0, x, 1.0, 1.0) }
+  end
+
+  # With NArray support built in, Data_Get_Vector allocates a
+  # temporary view for an NArray argument, and the scalar conversion
+  # runs Ruby code that can collect it before gsl_vector_axpby reads
+  # the view. The RB_GC_GUARD calls must therefore sit after the GSL
+  # call, not before the conversions.
+  def test_narray_argument_survives_gc_during_scalar_conversion
+    omit 'NArray support not compiled in' unless GSL.have_narray?
+    na_x = NArray.float(3).indgen!
+    y = GSL::Vector[1.0, 2.0, 3.0]
+    assert_same y, y.axpby(GCTriggeringScalar.new(2.0), na_x, -0.5)
+    assert_in_delta(-0.5, y[0], 1e-12)
+    assert_in_delta 1.0,  y[1], 1e-12
+    assert_in_delta 2.5,  y[2], 1e-12
   end
 end

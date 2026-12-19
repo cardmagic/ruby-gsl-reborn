@@ -1351,6 +1351,11 @@ VALUE rb_gsl_vector_pow_bang(VALUE obj, VALUE pp)
  * y to have the same length, so the length is validated before the
  * GSL call and the status check is defensive only; it routes through
  * rb_gsl_error_handler like the rest of the extension.
+ *
+ * The GC guards come after the GSL call: with NArray support built
+ * in, Data_Get_Vector may rebind x to a freshly allocated view, and
+ * NUM2DBL can run arbitrary Ruby code (to_f) that triggers GC while
+ * gsl_vector_axpby still reads the C pointers taken from obj and x.
  */
 static VALUE rb_gsl_vector_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
 {
@@ -1360,11 +1365,11 @@ static VALUE rb_gsl_vector_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
 
   Data_Get_Vector(obj, y);
   Data_Get_Vector(x, vx);
-  RB_GC_GUARD(obj);
-  RB_GC_GUARD(x);
   if (vx->size != y->size)
     rb_raise(rb_eArgError, "vector lengths must match for axpby");
   status = gsl_vector_axpby(NUM2DBL(alpha), vx, NUM2DBL(beta), y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
   if (status != GSL_SUCCESS)
     rb_gsl_error_handler("gsl_vector_axpby error", __FILE__, __LINE__, status);
   return obj;
