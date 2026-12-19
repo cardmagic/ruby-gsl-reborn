@@ -134,7 +134,16 @@ class LinalgSvSolve2Test < GSL::TestCase
   def test_lssolve_positive_lambda_regulates
     m, b, u, v, s = square_svd
     x0, = GSL::Linalg::SV.lssolve(0.0, u, v, s, b)
-    x1, rnorm1 = GSL::Linalg::SV.lssolve(1.0, u, v, s, b)
+    # With lambda = 2.0, lssolve minimizes ||m x - b||^2 + lambda^2 ||x||^2,
+    # i.e. x = (m^T m + 4 I)^-1 m^T b. For this example that is exactly
+    # [108/101, 149/101]; the residual b - m x is [140/101, 152/101] with
+    # norm sqrt(42704)/101. A non-unit lambda also catches any confusion
+    # between lambda and its square (lambda = 1.0 would not).
+    x1, rnorm1 = GSL::Linalg::SV.lssolve(2.0, u, v, s, b)
+
+    assert_in_delta 108.0 / 101.0, x1[0], 1e-10
+    assert_in_delta 149.0 / 101.0, x1[1], 1e-10
+    assert_in_delta Math.sqrt(42704.0) / 101.0, rnorm1, 1e-10
 
     # Tikhonov regularization shrinks x toward zero ...
     assert_operator x1.norm, :<, x0.norm
