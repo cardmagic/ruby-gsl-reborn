@@ -322,6 +322,33 @@
 #   * Ex3:
 #       x = m.SV_solve(b)
 #
+# ---
+# * GSL::Linalg::SV.solve2(tol, U, V, S, b)
+#
+#   This method solves the system <tt>A x = b</tt> using the singular value
+#   decomposition <tt>U, S, V</tt> of <tt>A</tt> (GSL 2.8 and later).
+#   Singular values at most <tt>tol</tt> times the largest singular value
+#   are truncated, so a positive <tt>tol</tt> ignores the corresponding
+#   directions. For an overdetermined system this returns the
+#   least-squares solution.
+#
+#   * Ex:
+#       u, v, s = GSL::Linalg::SV.decomp(m)
+#       x = GSL::Linalg::SV.solve2(0.0, u, v, s, b)
+#
+# ---
+# * GSL::Linalg::SV.lssolve(lambda, U, V, S, b)
+#
+#   This method solves the Tikhonov-regularized least-squares problem
+#   minimize <tt>|| b - A x ||^2 + lambda^2 || x ||^2</tt> using the
+#   singular value decomposition <tt>U, S, V</tt> of <tt>A</tt>
+#   (GSL 2.8 and later), and returns <tt>[x, rnorm]</tt> where
+#   <tt>rnorm</tt> is the residual norm <tt>|| b - A x ||</tt>.
+#
+#   * Ex:
+#       u, v, s = GSL::Linalg::SV.decomp(m)
+#       x, rnorm = GSL::Linalg::SV.lssolve(1e-3, u, v, s, b)
+#
 # == Cholesky Decomposition
 # A symmetric, positive definite square matrix <tt>A</tt> has a Cholesky decomposition
 # into a product of a lower triangular matrix L and its transpose L^T,
