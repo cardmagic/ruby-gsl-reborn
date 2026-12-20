@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- NArray-enabled builds (`NARRAY=1`) compile and link again. The integer-vector view type behind `NArray#to_gv_int_view` and `GSL::Vector::Int.to_gv_view` was never defined, the NMatrix dispatch branches in `Dht` and `Spline` were guarded by the NArray feature macro instead of the NMatrix one, and `narray.h` is now found at the narray gem root as well as under `ext/`. An integer NArray can be wrapped as a `GSL::Vector::Int::View` that reads and writes the NArray's data in place, and the NArray stays alive while a view borrows it.
+
 ## 2.3.0
 
 - `info` and `inspect` build their text as Ruby strings instead of printing the class name into a small stack buffer, so a subclass with a long name no longer writes past the buffer. `GSL::Sf::Result#to_s` and `Result_e10#to_s` no longer overflow for values with three-digit exponents. Plot commands for `Vector.plot`, `Vector.graph`, `Histogram#graph`, and `GSL::Graph` are built with a length check and raise `ArgumentError` when an option does not fit, and `Vector.plot` starts gnuplot only after its arguments are checked.

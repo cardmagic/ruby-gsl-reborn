@@ -100,7 +100,7 @@ static struct NARRAY* rb_gsl_na_view_alloc(int rank, int total, int type)
   return na;
 }
 
-static void rb_gsl_na_view_free(struct NARRAY *na)
+void rb_gsl_na_view_free(struct NARRAY *na)
 {
   free((int *) na->shape);
   free((struct NARRAY *) na);
@@ -345,12 +345,12 @@ static VALUE rb_gsl_matrix_to_narray(VALUE obj, VALUE klass)
   return nary;
 }
 
-static VALUE rb_gsl_matrix_to_na(VALUE obj, VALUE klass)
+static VALUE rb_gsl_matrix_to_na(VALUE obj)
 {
   return rb_gsl_matrix_to_narray(obj, cNArray);
 }
 
-static VALUE rb_gsl_matrix_to_nmatrix(VALUE obj, VALUE klass)
+static VALUE rb_gsl_matrix_to_nmatrix(VALUE obj)
 {
   return rb_gsl_matrix_to_narray(obj, cNMatrix);
 }
