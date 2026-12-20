@@ -188,6 +188,9 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
       NM_DENSE_STORAGE *nm;
       int *ptr;
       double *ptr2;
+      if (NM_DTYPE(n) != INT32) {
+        rb_raise(rb_eTypeError, "only accept :int32 dtype NMatrix");
+      }
       nm = NM_STORAGE_DENSE(n);
       ptr = (int*) nm->elements;
       size = NM_DENSE_COUNT(n);
