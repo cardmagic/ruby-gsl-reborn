@@ -185,6 +185,24 @@
 #   parameter may be a scalar, <tt>{GSL::Vector}[link:rdoc/vector_rdoc.html]</tt>, or
 #   <tt>GSL::Vector::Complex</tt>.
 #
+# ---
+# * GSL::Vector::Complex#axpby(alpha, x, beta)
+#
+#   Updates the vector <tt>self</tt> in place to
+#   <tt>alpha * x + beta * self</tt>, where <tt>x</tt> is a complex
+#   vector of the same length.  <tt>alpha</tt> and <tt>beta</tt> may be
+#   real numbers, Ruby <tt>Complex</tt> values, <tt>GSL::Complex</tt>
+#   objects, or two-element Arrays.  Returns <tt>self</tt>.  Requires
+#   GSL 2.6.
+#
+# ---
+# * GSL::Vector::Complex#div_real(b)
+#
+#   Divides each element of <tt>self</tt> by the corresponding element
+#   of the real vector <tt>b</tt>, in place.  <tt>b</tt> must be a
+#   <tt>{GSL::Vector}[link:rdoc/vector_rdoc.html]</tt> of the same
+#   length.  Returns <tt>self</tt>.  Requires GSL 2.8.
+#
 # === Reading and writing vectors
 # ---
 # * GSL::Vector::Complex#fwite(io)
