@@ -137,11 +137,9 @@ def gsl_gem_config(target, dir = 'ext')
     if target == 'narray'
       gem 'narray'
       spec = Gem::Specification.find_by_path("#{target}")
-      if spec
-        ext_dir = File.join(spec.full_gem_path, dir)
-        # narray 0.6.1.2 ships narray.h at the gem root, not under ext/
-        File.file?(File.join(ext_dir, "#{target}.h")) ? ext_dir : spec.full_gem_path
-      end
+      ext_dir = spec && File.join(spec.full_gem_path, dir)
+      # narray 0.6.1.2 ships narray.h at the gem root, not under ext/
+      ext_dir && File.file?(File.join(ext_dir, "#{target}.h")) ? ext_dir : spec&.full_gem_path
     else
       gem 'nmatrix'
       spec = Gem::Specification.find_all_by_name("#{target}").compact
