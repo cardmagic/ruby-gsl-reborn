@@ -2038,6 +2038,74 @@ static VALUE rb_gsl_vector_complex_not_equal(int argc, VALUE *argv, VALUE obj)
   else return Qtrue;
 }
 
+#ifdef GSL_2_6_LATER
+/*
+ * GSL 2.6 and later: the BLAS-style complex vector update
+ * y <- alpha * x + beta * y (gsl_vector_complex_axpby). GSL requires
+ * x and y to have the same length, so the length is validated before
+ * the GSL call and the status check is defensive only; it routes
+ * through rb_gsl_error_handler like the rest of the extension.
+ *
+ * The GC guards come after the GSL call, mirroring the real vector
+ * axpby binding: rb_gsl_obj_to_gsl_complex can run arbitrary Ruby
+ * code (to_f, real, imag) that triggers GC while the GSL call still
+ * reads the C pointers taken from obj and x.
+ */
+static VALUE rb_gsl_vector_complex_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_vector_complex *y = NULL;
+  gsl_vector_complex *vx = NULL;
+  gsl_complex za, zb;
+  int status;
+
+  Data_Get_Vector_Complex(obj, y);
+  Data_Get_Vector_Complex(x, vx);
+  if (vx->size != y->size)
+    rb_raise(rb_eArgError, "vector lengths must match for axpby");
+  za = rb_gsl_obj_to_gsl_complex(alpha, NULL);
+  zb = rb_gsl_obj_to_gsl_complex(beta, NULL);
+  status = gsl_vector_complex_axpby(za, vx, zb, y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_vector_complex_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
+#ifdef GSL_2_8_LATER
+/*
+ * GSL 2.8 and later: divide each element of a complex vector by the
+ * matching element of a real vector (gsl_vector_complex_div_real).
+ * GSL requires a and b to have the same length, so the length is
+ * validated before the GSL call and the status check is defensive
+ * only; it routes through rb_gsl_error_handler like the rest of the
+ * extension.
+ *
+ * The GC guards come after the GSL call: with NArray support built
+ * in, Data_Get_Vector may rebind b to a freshly allocated view, and
+ * the collector must not free it while gsl_vector_complex_div_real
+ * still reads the C pointers taken from obj and b.
+ */
+static VALUE rb_gsl_vector_complex_div_real(VALUE obj, VALUE b)
+{
+  gsl_vector_complex *a = NULL;
+  gsl_vector *vb = NULL;
+  int status;
+
+  Data_Get_Vector_Complex(obj, a);
+  Data_Get_Vector(b, vb);
+  if (vb->size != a->size)
+    rb_raise(rb_eArgError, "vector lengths must match for div_real");
+  status = gsl_vector_complex_div_real(a, vb);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(b);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_vector_complex_div_real error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_vector_complex(VALUE module)
 {
   rb_define_singleton_method(cgsl_vector_complex, "new", rb_gsl_vector_complex_new, -1);
@@ -2245,5 +2313,11 @@ void Init_gsl_vector_complex(VALUE module)
   rb_define_alias(cgsl_vector_complex, "==", "equal?");
   rb_define_method(cgsl_vector_complex, "not_equal?", rb_gsl_vector_complex_not_equal, -1);
   rb_define_alias(cgsl_vector_complex, "!=", "not_equal?");
+#ifdef GSL_2_6_LATER
+  rb_define_method(cgsl_vector_complex, "axpby", rb_gsl_vector_complex_axpby, 3);
+#endif
+#ifdef GSL_2_8_LATER
+  rb_define_method(cgsl_vector_complex, "div_real", rb_gsl_vector_complex_div_real, 1);
+#endif
 }
 
