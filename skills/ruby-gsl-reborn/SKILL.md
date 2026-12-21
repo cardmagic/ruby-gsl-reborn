@@ -3,7 +3,7 @@ name: ruby-gsl-reborn
 description: >
   Use for Ruby numerical and scientific computing with ruby-gsl-reborn:
   migrating from the unmaintained gem "gsl" (rb-gsl) on Ruby 3.2–3.4 and
-  GSL 2.8–2.9, and for linear algebra and SVD, FFTs, cubic splines,
+  GSL 2.7–2.9, and for linear algebra and SVD, FFTs, cubic splines,
   special functions, numerical integration, ODEs, and statistics.
 ---
 
