@@ -23,7 +23,7 @@ gem "ruby-gsl-reborn"
 
 Leave every `require "gsl"` and every `GSL::` call as they are. The require path, `lib/gsl.rb`, and the module name are unchanged. Only the gem name changes.
 
-`Gem::Specification.find_all_by_name("gsl")` looks up the gem name. This gem is published as `ruby-gsl-reborn`, so that lookup is empty after a successful `require "gsl"`. Search for `"ruby-gsl-reborn"` when the code needs the installed specification.
+`Gem::Specification.find_all_by_name("gsl")` looks up the gem name, so it will not find `ruby-gsl-reborn`. The lookup is empty when only `ruby-gsl-reborn` is installed. If both gems are installed, it still matches the legacy `gsl` gem rather than `ruby-gsl-reborn`. Search for `"ruby-gsl-reborn"` when the code needs the installed specification.
 
 ```ruby
 require "gsl"
