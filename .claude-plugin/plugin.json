@@ -1,0 +1,12 @@
+{
+  "name": "ruby-gsl-reborn",
+  "description": "Ruby bindings to the GNU Scientific Library for Ruby 3.2–3.4 and GSL 2.7–2.9, a drop-in replacement for rb-gsl.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Lucas Carlson",
+    "url": "https://github.com/cardmagic"
+  },
+  "repository": "https://github.com/cardmagic/ruby-gsl-reborn",
+  "license": "GPL-2.0",
+  "keywords": ["ruby", "gsl", "gnu-scientific-library", "numerical-computing", "scientific-computing", "linear-algebra", "fft", "statistics"]
+}
