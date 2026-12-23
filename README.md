@@ -72,6 +72,8 @@ puts GSL::RUBY_GSL_VERSION # gem version
 `require "gsl"`, `lib/gsl.rb`, and the `GSL` module are the same as in SciRuby/rb-gsl.
 Only the gem name changes.
 
+Note: code that detects GSL by gem name, for example `Gem::Specification.find_all_by_name('gsl')`, does not see `ruby-gsl-reborn`. Change that check to look for `ruby-gsl-reborn`, or just `require "gsl"`.
+
 It is recommended to install the [GNU plotutils](https://www.gnu.org/software/plotutils/plotutils.html)
 package. Some of the example scripts in the `examples/` directory use the
 `graph` utility included in the package to plot the results. Windows Cygwin
