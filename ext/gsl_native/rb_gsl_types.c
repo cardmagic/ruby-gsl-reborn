@@ -107,6 +107,21 @@ const rb_data_type_t gsl_vector_int_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
+/* Heap-allocated gsl_vector_int_view. The vector is the first field, so
+ * int vector methods accept it via parent, but GC must free only the view
+ * struct (the data is owned elsewhere, e.g. by the NArray it wraps).
+ */
+const rb_data_type_t gsl_vector_int_view_data_type = {
+    .wrap_struct_name = "GSL::Vector::Int::View",
+    .function = {
+        .dmark = NULL,
+        .dfree = RUBY_DEFAULT_FREE,
+        .dsize = NULL,
+    },
+    .parent = &gsl_vector_int_data_type,
+    .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 const rb_data_type_t gsl_vector_complex_data_type = {
     .wrap_struct_name = "GSL::Vector::Complex",
     .function = {
