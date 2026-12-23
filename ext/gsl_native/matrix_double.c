@@ -569,6 +569,38 @@ static VALUE rb_gsl_matrix_scale_columns(VALUE obj, VALUE vector)
 }
 #endif
 
+#ifdef GSL_2_9_LATER
+/*
+ * GSL 2.9 and later: BLAS-style matrix update
+ * y <- alpha * x + beta * y (gsl_matrix_axpby). GSL requires x and
+ * y to have matching dimensions, so the dimensions are checked here
+ * and a mismatch raises a clean ArgumentError like the rest of the
+ * binding; the status check is defensive only and routes through
+ * rb_gsl_error_handler.
+ *
+ * The GC guards come after the GSL call: NUM2DBL can run arbitrary
+ * Ruby code (to_f) that triggers GC while gsl_matrix_axpby still
+ * reads the C pointers taken from obj and x.
+ */
+static VALUE rb_gsl_matrix_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_matrix *y = NULL;
+  gsl_matrix *vx = NULL;
+  int status;
+
+  Data_Get_Matrix(obj, y);
+  Data_Get_Matrix(x, vx);
+  if (vx->size1 != y->size1 || vx->size2 != y->size2)
+    rb_raise(rb_eArgError, "matrix dimensions must match for axpby");
+  status = gsl_matrix_axpby(NUM2DBL(alpha), vx, NUM2DBL(beta), y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_matrix_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_matrix_init(VALUE module);
 void Init_gsl_matrix(VALUE module)
 {
@@ -617,6 +649,10 @@ void Init_gsl_matrix(VALUE module)
   rb_define_method(cgsl_matrix, "norm1", rb_gsl_matrix_norm1, 0);
   rb_define_method(cgsl_matrix, "scale_rows", rb_gsl_matrix_scale_rows, 1);
   rb_define_method(cgsl_matrix, "scale_columns", rb_gsl_matrix_scale_columns, 1);
+#endif
+
+#ifdef GSL_2_9_LATER
+  rb_define_method(cgsl_matrix, "axpby", rb_gsl_matrix_axpby, 3);
 #endif
 
 }

@@ -792,6 +792,13 @@
 #   itself. Requires GSL 2.7.
 #
 # ---
+# * GSL::Matrix#axpby(alpha, b, beta)
+#
+#   Updates the matrix <tt>self</tt> in place to
+#   <tt>alpha * b + beta * self</tt>, where <tt>b</tt> is a matrix of
+#   the same dimensions. Returns <tt>self</tt>. Requires GSL 2.9.
+#
+# ---
 # * GSL::Matrix#add_constant(x)
 #
 #   This method adds the constant value <tt>x</tt> to the elements of the matrix.
