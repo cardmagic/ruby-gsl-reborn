@@ -1527,6 +1527,12 @@
 #
 #   sinc(x) = sin(pi x) / (pi x)
 #
+# ---
+# * GSL::Sf::sin_pi(x)
+# * GSL::Sf::cos_pi(x)
+#
+#   sin(pi x) and cos(pi x) (GSL 2.5 and later).
+#
 # === Trigonometric Functions for Complex Arguments
 # ---
 # * GSL::Sf::complex_sin_e(zr, zi)
