@@ -35,6 +35,28 @@ static VALUE rb_gsl_sf_cos_e(VALUE obj, VALUE x)
   return rb_gsl_sf_eval_e(gsl_sf_cos_e, x);
 }
 
+#ifdef GSL_2_5_LATER
+static VALUE rb_gsl_sf_sin_pi(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_sin_pi, x);
+}
+
+static VALUE rb_gsl_sf_sin_pi_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_sin_pi_e, x);
+}
+
+static VALUE rb_gsl_sf_cos_pi(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_cos_pi, x);
+}
+
+static VALUE rb_gsl_sf_cos_pi_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_cos_pi_e, x);
+}
+#endif
+
 static VALUE rb_gsl_sf_hypot(VALUE obj, VALUE x, VALUE y)
 {
   Need_Float(x); Need_Float(y);
@@ -188,6 +210,12 @@ void Init_gsl_sf_trigonometric(VALUE module)
   rb_define_module_function(module, "sin_e",  rb_gsl_sf_sin_e, 1);
   rb_define_module_function(module, "cos",  rb_gsl_sf_cos, 1);
   rb_define_module_function(module, "cos_e",  rb_gsl_sf_cos_e, 1);
+#ifdef GSL_2_5_LATER
+  rb_define_module_function(module, "sin_pi",  rb_gsl_sf_sin_pi, 1);
+  rb_define_module_function(module, "sin_pi_e",  rb_gsl_sf_sin_pi_e, 1);
+  rb_define_module_function(module, "cos_pi",  rb_gsl_sf_cos_pi, 1);
+  rb_define_module_function(module, "cos_pi_e",  rb_gsl_sf_cos_pi_e, 1);
+#endif
   rb_define_module_function(module, "hypot",  rb_gsl_sf_hypot, 2);
   rb_define_module_function(module, "hypot_e",  rb_gsl_sf_hypot_e, 2);
   rb_define_module_function(module, "sinc",  rb_gsl_sf_sinc, 1);
