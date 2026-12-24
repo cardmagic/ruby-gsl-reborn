@@ -71,6 +71,18 @@ static VALUE rb_gsl_sf_expm1_e(VALUE obj, VALUE x)
   return rb_gsl_sf_eval_e(gsl_sf_expm1_e, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_exp2(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_exp2, x);
+}
+
+static VALUE rb_gsl_sf_exp2_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_exp2_e, x);
+}
+#endif
+
 static VALUE rb_gsl_sf_exprel(VALUE obj, VALUE x)
 {
   return rb_gsl_sf_eval1(gsl_sf_exprel, x);
@@ -156,6 +168,10 @@ void Init_gsl_sf_exp(VALUE module)
   rb_define_module_function(module, "exp_mult_e10_e",  rb_gsl_sf_exp_mult_e10_e, 2);
   rb_define_module_function(module, "expm1",  rb_gsl_sf_expm1, 1);
   rb_define_module_function(module, "expm1_e",  rb_gsl_sf_expm1_e, 1);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "exp2",  rb_gsl_sf_exp2, 1);
+  rb_define_module_function(module, "exp2_e",  rb_gsl_sf_exp2_e, 1);
+#endif
   rb_define_module_function(module, "exprel",  rb_gsl_sf_exprel, 1);
   rb_define_module_function(module, "exprel_e",  rb_gsl_sf_exprel_e, 1);
   rb_define_module_function(module, "exprel_2",  rb_gsl_sf_exprel_2, 1);
