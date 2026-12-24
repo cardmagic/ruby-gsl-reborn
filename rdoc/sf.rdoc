@@ -762,6 +762,13 @@
 #
 #   Computes the complementary error function.
 # ---
+# * GSL::Sf::erfcx(x)
+# * GSL::Sf::erfcx_e(x)
+#
+#   Computes the scaled complementary error function
+#   erfcx(x) = exp(x^2) * erfc(x), which avoids the underflow of
+#   erfc(x) for large positive x (GSL 2.9 and later).
+# ---
 # * GSL::Sf::log_erfc(x)
 #
 #   Computes the logarithm of the complementary error function log(erfc(x)).
