@@ -807,6 +807,12 @@
 #   This may be useful if the value of exp(x) would overflow the numeric
 #   range of <tt>double</tt>.
 # ---
+# * GSL::Sf::exp2(x)
+# * GSL::Sf::exp2_e(x)
+#
+#   Computes 2 raised to the power <tt>x</tt>, the base-2
+#   exponential, with GSL error semantics (GSL 2.9 and later).
+# ---
 # * GSL::Sf::exp_mult(x, y)
 # * GSL::Sf::exp_mult_e(x, y)
 # * GSL::Sf::exp_mult_e10_e(x, y)
