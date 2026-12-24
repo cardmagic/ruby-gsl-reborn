@@ -31,6 +31,18 @@ static VALUE rb_gsl_sf_lngamma_e(VALUE obj, VALUE x)
   return rb_gsl_sf_eval_e(gsl_sf_lngamma_e, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_lngamma1p(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_lngamma1p, x);
+}
+
+static VALUE rb_gsl_sf_lngamma1p_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_lngamma1p_e, x);
+}
+#endif
+
 static VALUE rb_gsl_sf_lngamma_sgn_e(VALUE obj, VALUE x)
 {
   gsl_sf_result *rslt = NULL;
@@ -279,6 +291,18 @@ static VALUE rb_gsl_sf_beta_inc_e(VALUE obj, VALUE a, VALUE b, VALUE x)
   return rb_gsl_sf_eval_e_double3(gsl_sf_beta_inc_e, a, b, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_beta_inc_Q(VALUE obj, VALUE a, VALUE b, VALUE x)
+{
+  return rb_gsl_sf_eval_double3(gsl_sf_beta_inc_Q, a, b, x);
+}
+
+static VALUE rb_gsl_sf_beta_inc_Q_e(VALUE obj, VALUE a, VALUE b, VALUE x)
+{
+  return rb_gsl_sf_eval_e_double3(gsl_sf_beta_inc_Q_e, a, b, x);
+}
+#endif
+
 double mygsl_binomial_coef(unsigned int n, unsigned int k);
 double mygsl_binomial_coef(unsigned int n, unsigned int k)
 {
@@ -298,6 +322,10 @@ void Init_gsl_sf_gamma(VALUE module)
   rb_define_module_function(module, "gamma_e",  rb_gsl_sf_gamma_e, 1);
   rb_define_module_function(module, "lngamma",  rb_gsl_sf_lngamma, 1);
   rb_define_module_function(module, "lngamma_e",  rb_gsl_sf_lngamma_e, 1);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "lngamma1p",  rb_gsl_sf_lngamma1p, 1);
+  rb_define_module_function(module, "lngamma1p_e",  rb_gsl_sf_lngamma1p_e, 1);
+#endif
   rb_define_module_function(module, "lngamma_sgn_e",  rb_gsl_sf_lngamma_sgn_e, 1);
   rb_define_module_function(module, "gammastar",  rb_gsl_sf_gammastar, 1);
   rb_define_module_function(module, "gammastar_e",  rb_gsl_sf_gammastar_e, 1);
@@ -338,6 +366,10 @@ void Init_gsl_sf_gamma(VALUE module)
   rb_define_module_function(module, "lnbeta_e",  rb_gsl_sf_lnbeta_e, 2);
   rb_define_module_function(module, "beta_inc",  rb_gsl_sf_beta_inc, 3);
   rb_define_module_function(module, "beta_inc_e",  rb_gsl_sf_beta_inc_e, 3);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "beta_inc_Q",  rb_gsl_sf_beta_inc_Q, 3);
+  rb_define_module_function(module, "beta_inc_Q_e",  rb_gsl_sf_beta_inc_Q_e, 3);
+#endif
 
   rb_define_module_function(module, "bincoef",  rb_gsl_sf_bincoef, 2);
 }

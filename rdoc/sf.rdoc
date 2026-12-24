@@ -1001,6 +1001,13 @@
 #   which is equivalent to log(|Gamma(x)|).
 #   The function is computed using the real Lanczos method.
 # ---
+# * GSL::Sf::lngamma1p(x)
+# * GSL::Sf::lngamma1p_e(x)
+#
+#   Computes log(Gamma(1+x)), keeping full precision for small
+#   <tt>x</tt> where evaluating <tt>lngamma(1+x)</tt> directly
+#   would lose it (GSL 2.9 and later).
+# ---
 # * GSL::Sf::lngamma_sgn_e(x)
 #
 #   Computes the sign of the gamma function and the logarithm its magnitude,
@@ -1117,6 +1124,13 @@
 #
 #   Computes the normalize incomplete Beta function
 #   B_x(a,b)/B(a,b) for a > 0, b > 0, and 0 <= x <= 1.
+# ---
+# * GSL::Sf::beta_inc_Q(a, b, x)
+# * GSL::Sf::beta_inc_Q_e(a, b, x)
+#
+#   Computes the complement of the normalized incomplete Beta
+#   function, 1 - B_x(a,b)/B(a,b), for a > 0, b > 0, and
+#   0 <= x <= 1 (GSL 2.9 and later).
 #
 # == Gegenbauer Functions
 # ---
