@@ -72,6 +72,18 @@ static VALUE rb_gsl_sf_hazard_e(VALUE obj, VALUE x)
   return rb_gsl_sf_eval_e(gsl_sf_hazard_e, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_erfcx(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_erfcx, x);
+}
+
+static VALUE rb_gsl_sf_erfcx_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_erfcx_e, x);
+}
+#endif
+
 void Init_gsl_sf_erfc(VALUE module)
 {
   rb_define_module_function(module, "erf",  rb_gsl_sf_erf, 1);
@@ -86,4 +98,8 @@ void Init_gsl_sf_erfc(VALUE module)
   rb_define_module_function(module, "erf_Q_e",  rb_gsl_sf_erf_Q_e, 1);
   rb_define_module_function(module, "hazard",  rb_gsl_sf_hazard, 1);
   rb_define_module_function(module, "hazard_e",  rb_gsl_sf_hazard_e, 1);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "erfcx",  rb_gsl_sf_erfcx, 1);
+  rb_define_module_function(module, "erfcx_e",  rb_gsl_sf_erfcx_e, 1);
+#endif
 }
