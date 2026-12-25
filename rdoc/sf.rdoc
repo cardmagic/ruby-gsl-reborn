@@ -1410,6 +1410,18 @@
 # * GSL::Sf::log_1plusx_mx(x)
 #
 #   Computes log(1 + x) - x for x > -1 using an algorithm that is accurate for small x.
+# ---
+# * GSL::Sf::log1p(x)
+# * GSL::Sf::log1p_e(x)
+#
+#   Computes log(1 + x) for x > -1 with GSL error semantics, the
+#   GSL 2.9 replacement for log_1plusx (GSL 2.9 and later).
+# ---
+# * GSL::Sf::log1pmx(x)
+# * GSL::Sf::log1pmx_e(x)
+#
+#   Computes log(1 + x) - x for x > -1 with GSL error semantics, the
+#   GSL 2.9 replacement for log_1plusx_mx (GSL 2.9 and later).
 #
 # == Mathieu functions
 # The methods described in this section compute the angular and radial Mathieu functions, and their characteristic values. Mathieu functions are the solutions of the following two differential equations: The angular Mathieu functions ce_r(x,q), se_r(x,q) are the even and odd periodic solutions of the first equation, which is known as Mathieu's equation. These exist only for the discrete sequence of characteristic values a=a_r(q) (even-periodic) and a=b_r(q) (odd-periodic).
