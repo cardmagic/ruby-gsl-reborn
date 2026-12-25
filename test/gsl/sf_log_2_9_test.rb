@@ -25,6 +25,10 @@ class SfLog29Test < GSL::TestCase
   end
 
   def test_log1p_matches_log_1plusx
+    # On GSL >= 2.9 the log_1plusx wrapper routes to gsl_sf_log1p
+    # (HAVE_GSL_SF_LOG1P), so this guards the binding and
+    # registration wiring; numeric references live in
+    # test_log1p_values.
     [1e-12, 1e-6, 0.5, 2.0, -0.5].each do |x|
       assert_rel GSL::Sf.log1p(x), GSL::Sf.log_1plusx(x), 1e-15,
                  "log1p(#{x}) vs log_1plusx(#{x})"
@@ -46,12 +50,18 @@ class SfLog29Test < GSL::TestCase
 
   def test_log1pmx_small_x_keeps_precision
     # log1pmx(x) = -x^2/2 + x^3/3 - ... keeps the leading term for
-    # small x, where log(1 + x) - x would cancel to zero.
-    x = 1e-6
-    assert_rel GSL::Sf.log1pmx(x), -x * x / 2.0, 1e-3, 'log1pmx(1e-6) leading term'
+    # small x, where log(1 + x) - x would cancel to zero. 1e-8 is
+    # small enough that the rounding of 1 + x alone dominates a naive
+    # implementation, so the check still discriminates.
+    x = 1e-8
+    assert_rel GSL::Sf.log1pmx(x), -x * x / 2.0, 1e-3, 'log1pmx(1e-8) leading term'
   end
 
   def test_log1pmx_matches_log_1plusx_mx
+    # On GSL >= 2.9 the log_1plusx_mx wrapper routes to
+    # gsl_sf_log1pmx (HAVE_GSL_SF_LOG1PMX), so this guards the
+    # binding and registration wiring; numeric references live in
+    # test_log1pmx_values.
     [1e-6, 0.5, 2.0, -0.5].each do |x|
       assert_rel GSL::Sf.log1pmx(x), GSL::Sf.log_1plusx_mx(x), 1e-15,
                  "log1pmx(#{x}) vs log_1plusx_mx(#{x})"
