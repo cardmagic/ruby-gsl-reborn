@@ -126,6 +126,28 @@ static VALUE rb_gsl_sf_log_1plusx_mx_e(VALUE obj, VALUE x)
   return rb_gsl_sf_eval_e(rb_gsl_log_1plusx_mx_e, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_log1p(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_log1p, x);
+}
+
+static VALUE rb_gsl_sf_log1p_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_log1p_e, x);
+}
+
+static VALUE rb_gsl_sf_log1pmx(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval1(gsl_sf_log1pmx, x);
+}
+
+static VALUE rb_gsl_sf_log1pmx_e(VALUE obj, VALUE x)
+{
+  return rb_gsl_sf_eval_e(gsl_sf_log1pmx_e, x);
+}
+#endif
+
 void Init_gsl_sf_log(VALUE module)
 {
   rb_define_module_function(module, "log",  rb_gsl_sf_log, 1);
@@ -138,4 +160,10 @@ void Init_gsl_sf_log(VALUE module)
   rb_define_module_function(module, "log_1plusx_e",  rb_gsl_sf_log_1plusx_e, 1);
   rb_define_module_function(module, "log_1plusx_mx",  rb_gsl_sf_log_1plusx_mx, 1);
   rb_define_module_function(module, "log_1plusx_mx_e",  rb_gsl_sf_log_1plusx_mx_e, 1);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "log1p",  rb_gsl_sf_log1p, 1);
+  rb_define_module_function(module, "log1p_e",  rb_gsl_sf_log1p_e, 1);
+  rb_define_module_function(module, "log1pmx",  rb_gsl_sf_log1pmx, 1);
+  rb_define_module_function(module, "log1pmx_e",  rb_gsl_sf_log1pmx_e, 1);
+#endif
 }
