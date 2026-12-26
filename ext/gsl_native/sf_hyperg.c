@@ -49,6 +49,18 @@ static VALUE rb_gsl_sf_hyperg_1F1_e(VALUE obj, VALUE a, VALUE b, VALUE x)
   return rb_gsl_sf_eval_e_double3(gsl_sf_hyperg_1F1_e, a, b, x);
 }
 
+#ifdef GSL_2_9_LATER
+static VALUE rb_gsl_sf_hyperg_1F1_renorm(VALUE obj, VALUE a, VALUE b, VALUE x)
+{
+  return rb_gsl_sf_eval_double3(gsl_sf_hyperg_1F1_renorm, a, b, x);
+}
+
+static VALUE rb_gsl_sf_hyperg_1F1_renorm_e(VALUE obj, VALUE a, VALUE b, VALUE x)
+{
+  return rb_gsl_sf_eval_e_double3(gsl_sf_hyperg_1F1_renorm_e, a, b, x);
+}
+#endif
+
 static VALUE rb_gsl_sf_hyperg_U_int(VALUE obj, VALUE m, VALUE n, VALUE x)
 {
   return rb_gsl_sf_eval_int_int_double(gsl_sf_hyperg_U_int, m, n, x);
@@ -184,6 +196,10 @@ void Init_gsl_sf_hyperg(VALUE module)
   rb_define_module_function(module, "hyperg_1F1_int_e",  rb_gsl_sf_hyperg_1F1_int_e, 3);
   rb_define_module_function(module, "hyperg_1F1",  rb_gsl_sf_hyperg_1F1, 3);
   rb_define_module_function(module, "hyperg_1F1_e",  rb_gsl_sf_hyperg_1F1_e, 3);
+#ifdef GSL_2_9_LATER
+  rb_define_module_function(module, "hyperg_1F1_renorm",  rb_gsl_sf_hyperg_1F1_renorm, 3);
+  rb_define_module_function(module, "hyperg_1F1_renorm_e",  rb_gsl_sf_hyperg_1F1_renorm_e, 3);
+#endif
   rb_define_module_function(module, "hyperg_U_int",  rb_gsl_sf_hyperg_U_int, 3);
   rb_define_module_function(module, "hyperg_U_int_e",  rb_gsl_sf_hyperg_U_int_e, 3);
   rb_define_module_function(module, "hyperg_U_int_e10_e",  rb_gsl_sf_hyperg_U_int_e10_e, 3);
