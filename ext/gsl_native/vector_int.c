@@ -178,6 +178,35 @@ static VALUE rb_gsl_vector_int_div(VALUE obj, VALUE b)
   return rb_gsl_vector_div(rb_gsl_vector_int_to_f(obj), b);
 }
 
+#ifdef GSL_2_6_LATER
+/* y <- alpha * x + beta * y in place. NUM2INT can run Ruby code (to_int)
+ * that triggers GC, so the pointers are extracted first and RB_GC_GUARD
+ * keeps obj and x alive across the GSL call. Views work because subvector
+ * views wrap gsl_vector_int_data_type directly and NArray-backed views
+ * wrap its view child, whose first field is the vector.
+ */
+static VALUE rb_gsl_vector_int_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_vector_int *y = NULL;
+  gsl_vector_int *vx = NULL;
+  int status;
+
+  TypedData_Get_Struct(obj, gsl_vector_int, &gsl_vector_int_data_type, y);
+  if (!VECTOR_INT_P(x))
+    rb_raise(rb_eTypeError, "wrong argument type %s (GSL::Vector::Int expected)",
+             rb_class2name(CLASS_OF(x)));
+  TypedData_Get_Struct(x, gsl_vector_int, &gsl_vector_int_data_type, vx);
+  if (vx->size != y->size)
+    rb_raise(rb_eArgError, "vector lengths must match for axpby");
+  status = gsl_vector_int_axpby(NUM2INT(alpha), vx, NUM2INT(beta), y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_vector_int_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_vector_int(VALUE module)
 {
   rb_define_method(cgsl_vector_int, "to_f", rb_gsl_vector_int_to_f, 0);
@@ -196,6 +225,10 @@ void Init_gsl_vector_int(VALUE module)
   rb_define_alias(cgsl_vector_int, "-", "sub");
   rb_define_alias(cgsl_vector_int, "*", "mul");
   rb_define_alias(cgsl_vector_int, "/", "div");
+
+#ifdef GSL_2_6_LATER
+  rb_define_method(cgsl_vector_int, "axpby", rb_gsl_vector_int_axpby, 3);
+#endif
 
   Init_gsl_vector_int_init(module);
 }
