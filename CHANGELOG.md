@@ -2,7 +2,25 @@
 
 ## Unreleased
 
+## 2.4.0
+
+- New version-guarded bindings for functions added in GSL 2.5 through 2.9. Each is compiled in only when the linked GSL is new enough, so builds against older GSL versions are unchanged.
+  - `GSL::Linalg::SV.solve2` solves `A x = b` from SVD factors, truncating singular values at most a tolerance times the largest, and `GSL::Linalg::SV.lssolve` solves the Tikhonov-regularized least-squares problem and returns `[x, rnorm]` (GSL 2.8).
+  - `GSL::Matrix#norm1` returns the one-norm (the maximum absolute column sum), and `GSL::Matrix#scale_rows(v)` and `#scale_columns(v)` scale each row or column in place (GSL 2.7).
+  - `GSL::Vector#axpby(alpha, x, beta)` updates the vector in place to `alpha * x + beta * y` (GSL 2.6).
+  - `GSL::Vector::Complex#axpby(alpha, x, beta)` does the same for complex vectors (GSL 2.6), and `GSL::Vector::Complex#div_real(b)` divides each element in place by the matching element of a real vector (GSL 2.8).
+  - `GSL::Sf.sin_pi`, `sin_pi_e`, `cos_pi`, and `cos_pi_e` compute `sin(pi*x)` and `cos(pi*x)` (GSL 2.5).
+  - `GSL::Matrix#axpby(alpha, x, beta)` updates a matrix in place to `alpha * x + beta * y` (GSL 2.9).
+  - `GSL::Matrix::Int#axpby(alpha, x, beta)` does the same for integer matrices (GSL 2.9).
+  - `GSL::Sf.erfcx` and `erfcx_e` compute the scaled complementary error function (GSL 2.9).
+  - `GSL::Sf.exp2` and `exp2_e` compute `2**x` (GSL 2.9).
+  - `GSL::Sf.beta_inc_Q` and `beta_inc_Q_e` compute the complement of the normalized incomplete beta function, and `GSL::Sf.lngamma1p` and `lngamma1p_e` compute `log(Gamma(1+x))` accurately for small `x` (GSL 2.9).
+  - `GSL::Sf.log1p`, `log1p_e`, `log1pmx`, and `log1pmx_e` expose the GSL 2.9 replacements for `log_1plusx` and `log_1plusx_mx` (GSL 2.9).
+  - `GSL::Sf.hyperg_1F1_renorm` and `hyperg_1F1_renorm_e` compute the renormalized confluent hypergeometric function (GSL 2.9).
 - NArray-enabled builds (`NARRAY=1`) compile and link again. The integer-vector view type behind `NArray#to_gv_int_view` and `GSL::Vector::Int.to_gv_view` was never defined, the NMatrix dispatch branches in `Dht` and `Spline` were guarded by the NArray feature macro instead of the NMatrix one, and `narray.h` is now found at the narray gem root as well as under `ext/`. An integer NArray can be wrapped as a `GSL::Vector::Int::View` that reads and writes the NArray's data in place, and the NArray stays alive while a view borrows it.
+- Adds an installable Agent Skill (`skills/ruby-gsl-reborn/SKILL.md` with the plugin manifest `.claude-plugin/plugin.json`) covering the Gemfile swap from `gsl`, system GSL packages, and working examples.
+- The README notes that code which detects GSL by gem name does not see `ruby-gsl-reborn`, and that such checks should look for `ruby-gsl-reborn` or simply `require "gsl"`.
+- Continuous integration runs the macOS tests on `macos-15-intel` instead of `macos-latest`.
 
 ## 2.3.0
 
