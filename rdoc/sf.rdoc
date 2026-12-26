@@ -1169,6 +1169,13 @@
 #   Computes the confluent hypergeometric function 1F1(a,b,x) = M(a,b,x)
 #   for general parameters <tt>a, b</tt>.
 # ---
+# * GSL::Sf::hyperg_1F1_renorm(a, b, x)
+# * GSL::Sf::hyperg_1F1_renorm_e(a, b, x)
+#
+#   Computes the regularized confluent hypergeometric function
+#   1F1(a,b,x) / Gamma(b), which stays finite where 1F1 itself has
+#   poles at nonpositive integer <tt>b</tt> (GSL 2.9 and later).
+# ---
 # * GSL::Sf::hyperg_U_int(m, n, x)
 #
 #   Computes the confluent hypergeometric function U(m,n,x) for integer parameters
