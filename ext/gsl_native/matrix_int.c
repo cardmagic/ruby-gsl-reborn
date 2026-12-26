@@ -237,6 +237,40 @@ int gsl_linalg_matmult_int(const gsl_matrix_int *A,
   }
 }
 
+#ifdef GSL_2_9_LATER
+/*
+ * GSL 2.9 and later: BLAS-style integer matrix update
+ * y <- alpha * x + beta * y (gsl_matrix_int_axpby). GSL requires x and
+ * y to have matching dimensions, so the dimensions are checked here
+ * and a mismatch raises a clean ArgumentError like the rest of the
+ * binding; the status check is defensive only and routes through
+ * rb_gsl_error_handler.
+ *
+ * The GC guards come after the GSL call: NUM2INT can run arbitrary
+ * Ruby code (to_int) that triggers GC while gsl_matrix_int_axpby
+ * still reads the C pointers taken from obj and x.
+ */
+static VALUE rb_gsl_matrix_int_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_matrix_int *y = NULL;
+  gsl_matrix_int *vx = NULL;
+  int status;
+
+  TypedData_Get_Struct(obj, gsl_matrix_int, &gsl_matrix_int_data_type, y);
+  if (!MATRIX_INT_P(x))
+    rb_raise(rb_eTypeError, "wrong argument type (GSL::Matrix::Int expected)");
+  TypedData_Get_Struct(x, gsl_matrix_int, &gsl_matrix_int_data_type, vx);
+  if (vx->size1 != y->size1 || vx->size2 != y->size2)
+    rb_raise(rb_eArgError, "matrix dimensions must match for axpby");
+  status = gsl_matrix_int_axpby(NUM2INT(alpha), vx, NUM2INT(beta), y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_matrix_int_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_matrix_int_init(VALUE module);
 void Init_gsl_matrix_int(VALUE module)
 {
@@ -262,5 +296,9 @@ void Init_gsl_matrix_int(VALUE module)
   rb_define_method(cgsl_matrix_int, "matrix_mul", rb_gsl_matrix_int_matrix_mul, 1);
   rb_define_alias(cgsl_matrix_int, "*", "matrix_mul");
   /*****/
+
+#ifdef GSL_2_9_LATER
+  rb_define_method(cgsl_matrix_int, "axpby", rb_gsl_matrix_int_axpby, 3);
+#endif
 
 }
