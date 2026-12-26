@@ -247,8 +247,8 @@ int gsl_linalg_matmult_int(const gsl_matrix_int *A,
  * rb_gsl_error_handler.
  *
  * The GC guards come after the GSL call: NUM2INT can run arbitrary
- * Ruby code (to_int) that triggers GC while gsl_matrix_int_axpby
- * still reads the C pointers taken from obj and x.
+ * Ruby code (to_int) that triggers GC before gsl_matrix_int_axpby
+ * consumes the C pointers taken from obj and x.
  */
 static VALUE rb_gsl_matrix_int_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
 {
@@ -258,7 +258,8 @@ static VALUE rb_gsl_matrix_int_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta
 
   TypedData_Get_Struct(obj, gsl_matrix_int, &gsl_matrix_int_data_type, y);
   if (!MATRIX_INT_P(x))
-    rb_raise(rb_eTypeError, "wrong argument type (GSL::Matrix::Int expected)");
+    rb_raise(rb_eTypeError, "wrong argument type %s (GSL::Matrix::Int expected)",
+             rb_class2name(CLASS_OF(x)));
   TypedData_Get_Struct(x, gsl_matrix_int, &gsl_matrix_int_data_type, vx);
   if (vx->size1 != y->size1 || vx->size2 != y->size2)
     rb_raise(rb_eArgError, "matrix dimensions must match for axpby");

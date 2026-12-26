@@ -48,6 +48,29 @@ class MatrixIntAxpbyTest < GSL::TestCase
     assert_equal(-11, y[1, 1]) # -2*5 - 1*1
   end
 
+  def test_float_scalars_are_accepted_and_truncated
+    y = GSL::Matrix::Int.alloc([1, 2, 3, 4], 2, 2)
+    x = GSL::Matrix::Int.alloc([1, 2, 3, 4], 2, 2)
+    assert_same y, y.axpby(2.0, x, 1.0)
+    # NUM2INT converts the scalars with to_int, which truncates, so
+    # 2.0 acts as 2 and 1.0 acts as 1.
+    assert_equal 3,  y[0, 0] # 2*1 + 1*1
+    assert_equal 6,  y[0, 1] # 2*2 + 1*2
+    assert_equal 9,  y[1, 0] # 2*3 + 1*3
+    assert_equal 12, y[1, 1] # 2*4 + 1*4
+
+    # Fractional scalars truncate toward zero: 2.9 acts as 2 and
+    # -1.5 acts as -1.
+    z = GSL::Matrix::Int.alloc([0, 0, 0, 0], 2, 2)
+    ones = GSL::Matrix::Int.alloc([1, 1, 1, 1], 2, 2)
+    assert_same z, z.axpby(2.9, ones, 0)
+    assert_equal 2, z[0, 0] # 2.9 -> 2
+    assert_equal 2, z[0, 1]
+    assert_same z, z.axpby(-1.5, ones, 0)
+    assert_equal(-1, z[0, 0]) # -1.5 -> -1, toward zero
+    assert_equal(-1, z[0, 1])
+  end
+
   def test_beta_zero_ignores_previous_y
     y = GSL::Matrix::Int.alloc([99, 99, 99, 99], 2, 2)
     x = GSL::Matrix::Int.alloc([1, 2, 3, 4], 2, 2)
@@ -79,6 +102,24 @@ class MatrixIntAxpbyTest < GSL::TestCase
     assert_equal(-10, y[0, 1])
     assert_equal 15,  y[1, 0]
     assert_equal 0,   y[1, 1]
+  end
+
+  def test_submatrix_views_update_the_underlying_matrix
+    full_y = GSL::Matrix::Int.alloc([0, 0, 0, 0, 1, 2, 0, 3, 4], 3, 3)
+    full_x = GSL::Matrix::Int.alloc([10, 20, 30, 40, 50, 60, 70, 80, 90], 3, 3)
+    y = full_y.submatrix(1, 1, 2, 2) # offset view [[1, 2], [3, 4]]
+    x = full_x.submatrix(0, 0, 2, 2) # offset view [[10, 20], [40, 50]]
+    assert_same y, y.axpby(2, x, 1)
+    assert_equal 21,  full_y[1, 1] # 2*10 + 1
+    assert_equal 42,  full_y[1, 2] # 2*20 + 2
+    assert_equal 83,  full_y[2, 1] # 2*40 + 3
+    assert_equal 104, full_y[2, 2] # 2*50 + 4
+    # rows and columns outside the views keep their values
+    assert_equal 0, full_y[0, 0]
+    assert_equal 0, full_y[0, 1]
+    assert_equal 0, full_y[0, 2]
+    assert_equal 0, full_y[1, 0]
+    assert_equal 0, full_y[2, 0]
   end
 
   def test_dimension_mismatch_raises_argument_error
