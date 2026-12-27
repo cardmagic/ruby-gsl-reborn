@@ -4,6 +4,8 @@
 # empty unless an environment is added to this job.
 # A v* tag push and a GitHub Release for that same tag both start this
 # workflow. The second run skips the push when the version is already live.
+# After the gem is available, the workflow attests it and, when a GitHub
+# Release already exists for the tag, attaches the .intoto.jsonl bundle.
 
 name: Release
 
@@ -27,6 +29,7 @@ jobs:
     permissions:
       id-token: write
       contents: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,3 +66,54 @@ jobs:
         uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
         with:
           owner: "1138"
+
+      # rake release leaves the published gem in pkg/. When publish is
+      # skipped, fetch that published gem so the attestation covers the
+      # artifact already on RubyGems rather than a rebuild with a new timestamp.
+      - name: Fetch published gem
+        if: steps.rubygems.outputs.exists == 'true'
+        env:
+          VERSION: ${{ steps.rubygems.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          cd pkg
+          gem fetch ruby-gsl-reborn -v "$VERSION"
+
+      - name: Attest gem provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: pkg/ruby-gsl-reborn-*.gem
+
+      - name: Prepare provenance asset
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          gems=(pkg/ruby-gsl-reborn-*.gem)
+          if [ "${#gems[@]}" -ne 1 ]; then
+            echo "expected exactly one ruby-gsl-reborn gem in pkg/, found ${#gems[@]}" >&2
+            ls -la pkg || true
+            exit 1
+          fi
+          cp "$BUNDLE" "${gems[0]}.intoto.jsonl"
+
+      - name: Upload provenance to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "No GitHub Release for ${TAG}; skipping provenance upload."
+            exit 0
+          fi
+          shopt -s nullglob
+          assets=(pkg/ruby-gsl-reborn-*.gem.intoto.jsonl)
+          if [ "${#assets[@]}" -ne 1 ]; then
+            echo "expected exactly one provenance file in pkg/, found ${#assets[@]}" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${assets[0]}" --clobber
