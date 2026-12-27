@@ -1,13 +1,40 @@
 # ruby-gsl-reborn
 
-## Why ruby-gsl-reborn?
+You typed `gem install gsl` on a modern Ruby, and the build died:
 
-**Upstream status.** The official `gsl` gem has not had a RubyGems release since April 2017 (`2.1.0.3`, about 632,000 downloads). [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) has not been pushed to since June 2024. Applications and gems on Ruby 3.3 and 3.4 have been stuck on that unmaintained release.
+```text
+./include/rb_gsl_common.h:29:1: error: unknown type name 'EXTERN'
+EXTERN ID rb_gsl_id_beg, rb_gsl_id_end, rb_gsl_id_excl, rb_gsl_id_to_a;
+```
+
+That is the stale `gsl` gem: its last RubyGems release was `2.1.0.3` in
+April 2017, and [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) has not
+been pushed to since June 2024. It predates GNU GSL 2.x, and its sources do
+not build with current Ruby toolchains.
+
+`ruby-gsl-reborn` is the maintained drop-in fork: a Ruby interface to the
+[GNU Scientific Library](https://www.gnu.org/software/gsl/) (GSL) for
+numerical computing with [Ruby](https://www.ruby-lang.org/). Install it,
+keep `require "gsl"`, and your existing code runs unchanged against GNU GSL
+2.x (tested through 2.9) on Ruby 3.2–3.4. Only the gem name changes.
+
+## Errors from the stale `gsl` gem, and their fixes
+
+Every error below is quoted from a reproduction or a cited upstream report.
+The fix for all of them is the same one Gemfile line.
+
+| Error | Where it is reported | Fix |
+| --- | --- | --- |
+| `error: unknown type name 'EXTERN'` while the native extension builds (`rb_gsl_common.h:29`, `rb_gsl_array.h:39`) | Reproduced 2026-12-26 with `gem install gsl` on Ruby 3.3.6, Apple clang 21, GSL 2.9 (macOS arm64); also [SciRuby/rb-gsl#69](https://github.com/SciRuby/rb-gsl/issues/69) on Ruby 3.3 with GSL 2.7.1 | `gem "ruby-gsl-reborn", "~> 2.4"` — the fork declares those globals with standard `extern`, and the extension compiles cleanly on the same stack |
+| `error: incompatible function pointer types ... [-Wincompatible-function-pointer-types]` | Clang 16 makes this warning an error by default; [SciRuby/rb-gsl#68](https://github.com/SciRuby/rb-gsl/issues/68) | Same Gemfile line |
+| `error: use of undeclared identifier 'rb_cFixnum'` | Ruby 2.4 unified `Fixnum` and `Bignum` into `Integer`; [SciRuby/rb-gsl#44](https://github.com/SciRuby/rb-gsl/issues/44) | Same Gemfile line |
+
+## Why ruby-gsl-reborn?
 
 **Drop-in compatibility.** This fork keeps `require "gsl"` and the `GSL` module unchanged. Existing codebases and gems upgrade with one Gemfile line:
 
 ```ruby
-gem "ruby-gsl-reborn"
+gem "ruby-gsl-reborn", "~> 2.4"
 ```
 
 **What you get.** Calls stay in-process, at GSL's C speed: linear algebra, sparse matrices, SVD, statistics, moving-window statistics, digital filters, FFTs, optimization, and numerical integration, with no Python sidecar. The extension uses the TypedData API and builds on Ruby 3.4.
@@ -17,44 +44,73 @@ gem "ruby-gsl-reborn"
 Permission is granted to copy, distribute and/or modify this document under
 the terms of the GNU Free Documentation License.
 
-`ruby-gsl-reborn` is a maintained drop-in fork of [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl).
-It is a Ruby interface to the [GNU Scientific Library](https://www.gnu.org/software/gsl/)
-(GSL), for numerical computing with [Ruby](https://www.ruby-lang.org/).
+## When to use ruby-gsl-reborn
 
-The fork includes the TypedData API migration, builds on Ruby 3.4, and is tested with GNU GSL 2.x through 2.9.
-The require path, library layout, and module name are unchanged from rb-gsl:
-install this gem, then `require "gsl"` and use `GSL` exactly as before.
+Use it when:
+
+* You have an existing codebase or gem that does `require "gsl"` and uses the `GSL` module: switch one Gemfile line and change no code.
+* You need the GSL API or specific GSL routines in-process, at C speed, with no Python sidecar.
+
+Skip it when:
+
+* Your needs are pure Ruby: this gem is a C extension and needs a system GSL library at install time.
+* [Numo](https://github.com/pythonicrubyist/numo-narray) (Numo::NArray, Numo::Linalg) already covers your numerical work and you do not need the GSL API or the specific GSL routines you call.
+
+## Quickstart
+
+One pass from zero to a running GSL script:
+
+1. Install the GSL library. The gem compiles its C extension against it:
+
+   * Debian/Ubuntu: `sudo apt-get install libgsl-dev`
+   * Fedora/SUSE: `gsl-devel`
+   * macOS: `brew install gsl`
+
+2. Add the gem to your Gemfile, then install:
+
+   ```ruby
+   gem "ruby-gsl-reborn", "~> 2.4"
+   ```
+
+   ```sh
+   bundle install
+   ```
+
+   Or install it directly with `gem install ruby-gsl-reborn`.
+
+3. Save the following as `demo.rb`, then run `bundle exec ruby demo.rb`:
+
+   ```ruby
+   require "gsl"
+
+   puts "GNU GSL #{GSL::VERSION}, ruby-gsl-reborn #{GSL::RUBY_GSL_VERSION}"
+
+   # Vectors: create, do arithmetic, read results.
+   v = GSL::Vector[1.0, 2.0, 3.0]
+   w = GSL::Vector[4.0, 5.0, 6.0]
+   puts "v + w   = #{(v + w).to_a.inspect}"
+   puts "norm(v) = #{v.norm}"
+
+   # Matrices: solve a 2x2 system with an LU decomposition.
+   m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+   b = GSL::Vector[3.0, 4.0]
+   x = m.LU_solve(b)
+   puts "x       = #{x.to_a.inspect}"
+   puts "m * x   = #{(m * x.col).to_a.inspect}"
+
+   # Special functions.
+   puts "J0(1.0) = #{GSL::Sf.bessel_J0(1.0)}"
+   ```
 
 ## Installation
 
-The GSL library must be installed before this gem can compile its C extension.
-
-Debian/Ubuntu:
-
-```sh
-sudo apt-get install libgsl-dev
-```
-
-Fedora/SUSE: `gsl-devel`
-
-Gentoo: `sci-libs/gsl`
-
-macOS:
-
-```sh
-brew install gsl
-```
+The Quickstart above covers the system packages for Debian/Ubuntu,
+Fedora/SUSE, and macOS. Gentoo: `sci-libs/gsl`.
 
 If you built GSL from source, make sure the linker can see it, for example
 `export LD_LIBRARY_PATH=/usr/local/lib`.
 
-Add the gem to your Gemfile:
-
-```ruby
-gem "ruby-gsl-reborn"
-```
-
-Or install it directly:
+To install the gem directly, without a Gemfile:
 
 ```sh
 gem install ruby-gsl-reborn
