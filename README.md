@@ -9,8 +9,8 @@ EXTERN ID rb_gsl_id_beg, rb_gsl_id_end, rb_gsl_id_excl, rb_gsl_id_to_a;
 
 That is the stale `gsl` gem: its last RubyGems release was `2.1.0.3` in
 April 2017, and [SciRuby/rb-gsl](https://github.com/SciRuby/rb-gsl) has not
-been pushed to since June 2024. It predates GNU GSL 2.x, and its sources do
-not build with current Ruby toolchains.
+been pushed to since June 2024. It supports GNU GSL only through 2.1, and
+its sources do not build with current Ruby toolchains.
 
 `ruby-gsl-reborn` is the maintained drop-in fork: a Ruby interface to the
 [GNU Scientific Library](https://www.gnu.org/software/gsl/) (GSL) for
@@ -54,7 +54,7 @@ Use it when:
 Skip it when:
 
 * Your needs are pure Ruby: this gem is a C extension and needs a system GSL library at install time.
-* [Numo](https://github.com/pythonicrubyist/numo-narray) (Numo::NArray, Numo::Linalg) already covers your numerical work and you do not need the GSL API or the specific GSL routines you call.
+* [Numo](https://github.com/ruby-numo/numo-narray) (Numo::NArray, Numo::Linalg) already covers your numerical work and you do not need the GSL API or the specific GSL routines you call.
 
 ## Quickstart
 
@@ -78,7 +78,7 @@ One pass from zero to a running GSL script:
 
    Or install it directly with `gem install ruby-gsl-reborn`.
 
-3. Save the following as `demo.rb`, then run `bundle exec ruby demo.rb`:
+3. Save the following as `demo.rb`, then run `bundle exec ruby demo.rb` if you installed through Bundler, or `ruby demo.rb` if you installed the gem directly:
 
    ```ruby
    require "gsl"
