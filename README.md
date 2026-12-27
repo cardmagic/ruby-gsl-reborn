@@ -1,5 +1,7 @@
 # ruby-gsl-reborn
 
+[![CI](https://img.shields.io/github/actions/workflow/status/cardmagic/ruby-gsl-reborn/ci.yml?branch=main&label=CI)](https://github.com/cardmagic/ruby-gsl-reborn/actions/workflows/ci.yml) [![Gem Version](https://img.shields.io/gem/v/ruby-gsl-reborn)](https://rubygems.org/gems/ruby-gsl-reborn) [![Gem Downloads](https://img.shields.io/gem/dt/ruby-gsl-reborn)](https://rubygems.org/gems/ruby-gsl-reborn) [![License](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Frubygems.org%2Fapi%2Fv1%2Fgems%2Fruby-gsl-reborn.json&query=%24.licenses%5B0%5D&label=license)](https://github.com/cardmagic/ruby-gsl-reborn/blob/main/COPYING) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/cardmagic/ruby-gsl-reborn/badge)](https://scorecard.dev/viewer/?uri=github.com/cardmagic/ruby-gsl-reborn)
+
 You typed `gem install gsl` on a modern Ruby, and the build died:
 
 ```text
