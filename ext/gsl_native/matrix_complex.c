@@ -1615,6 +1615,42 @@ static VALUE rb_gsl_matrix_complex_not_equal(int argc, VALUE *argv, VALUE obj)
   else return Qtrue;
 }
 
+#ifdef GSL_2_9_LATER
+/*
+ * GSL 2.9 and later: BLAS-style complex matrix update
+ * y <- alpha * x + beta * y (gsl_matrix_complex_axpby). GSL itself
+ * reports EBADLEN on mismatched dimensions; the check below turns that
+ * into a clean ArgumentError before the call.
+ *
+ * alpha and beta convert before any pointer is taken: rb_gsl_obj_to_gsl_complex
+ * can run Ruby code (to_f, real, imag) that triggers GC, and converting
+ * first keeps no raw C pointer live during that window. The guards after
+ * the GSL call keep obj and x alive while gsl_matrix_complex_axpby reads
+ * through the pointers Data_Get_Matrix_Complex unwrapped (views included).
+ */
+static VALUE rb_gsl_matrix_complex_axpby(VALUE obj, VALUE alpha, VALUE x, VALUE beta)
+{
+  gsl_matrix_complex *y = NULL;
+  gsl_matrix_complex *vx = NULL;
+  gsl_complex za, zb;
+  int status;
+
+  za = rb_gsl_obj_to_gsl_complex(alpha, NULL);
+  zb = rb_gsl_obj_to_gsl_complex(beta, NULL);
+
+  Data_Get_Matrix_Complex(obj, y);
+  Data_Get_Matrix_Complex(x, vx);
+  if (vx->size1 != y->size1 || vx->size2 != y->size2)
+    rb_raise(rb_eArgError, "matrix dimensions must match for axpby");
+  status = gsl_matrix_complex_axpby(za, vx, zb, y);
+  RB_GC_GUARD(obj);
+  RB_GC_GUARD(x);
+  if (status != GSL_SUCCESS)
+    rb_gsl_error_handler("gsl_matrix_complex_axpby error", __FILE__, __LINE__, status);
+  return obj;
+}
+#endif
+
 void Init_gsl_matrix_complex(VALUE module)
 {
   //  rb_define_singleton_method(cgsl_matrix_complex, "new", rb_gsl_matrix_complex_new, 2);
@@ -1776,4 +1812,8 @@ void Init_gsl_matrix_complex(VALUE module)
   rb_define_alias(cgsl_matrix_complex, "==", "equal?");
   rb_define_method(cgsl_matrix_complex, "not_equal?", rb_gsl_matrix_complex_not_equal, -1);
   rb_define_alias(cgsl_matrix_complex, "!=", "not_equal?");
+
+#ifdef GSL_2_9_LATER
+  rb_define_method(cgsl_matrix_complex, "axpby", rb_gsl_matrix_complex_axpby, 3);
+#endif
 }
