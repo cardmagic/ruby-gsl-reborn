@@ -4,6 +4,8 @@
 # empty unless an environment is added to this job.
 # A v* tag push and a GitHub Release for that same tag both start this
 # workflow. The second run skips the push when the version is already live.
+# After the gem is built, SLSA provenance is generated for that .gem and
+# uploaded to the GitHub Release for the tag.
 
 name: Release
 
@@ -27,6 +29,8 @@ jobs:
     permissions:
       id-token: write
       contents: write
+    outputs:
+      hashes: ${{ steps.hash.outputs.hashes }}
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -63,3 +67,49 @@ jobs:
         uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
         with:
           owner: "1138"
+
+      # rake release leaves the published gem in pkg/. When publish is
+      # skipped, fetch that published gem so provenance covers the artifact
+      # already on RubyGems rather than a rebuild with a new timestamp.
+      - name: Fetch published gem
+        if: steps.rubygems.outputs.exists == 'true'
+        env:
+          VERSION: ${{ steps.rubygems.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          cd pkg
+          gem fetch ruby-gsl-reborn -v "$VERSION"
+
+      - name: Compute gem subject
+        id: hash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          gems=(pkg/ruby-gsl-reborn-*.gem)
+          if [ "${#gems[@]}" -ne 1 ]; then
+            echo "expected exactly one ruby-gsl-reborn gem in pkg/, found ${#gems[@]}" >&2
+            ls -la pkg || true
+            exit 1
+          fi
+          gem_name="$(basename "${gems[0]}")"
+          echo "hashes=$(cd pkg && sha256sum "$gem_name" | base64 -w0)" >> "$GITHUB_OUTPUT"
+
+  provenance:
+    needs: [publish]
+    # Attach provenance when a GitHub Release exists for the tag. A tag push
+    # still publishes the gem; the later release event uploads the asset.
+    if: github.event_name == 'release'
+    permissions:
+      actions: read # Needed to read the workflow path.
+      id-token: write # Needed to sign the provenance.
+      contents: write # Needed to upload the provenance to the GitHub Release.
+    # SLSA requires this reusable workflow to be referenced by a version tag
+    # (@vX.Y.Z). The generator verifies its own ref at runtime and rejects a
+    # commit SHA, so it cannot be SHA-pinned.
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    with:
+      base64-subjects: "${{ needs.publish.outputs.hashes }}"
+      upload-assets: true
+      upload-tag-name: ${{ github.ref_name }}
+
