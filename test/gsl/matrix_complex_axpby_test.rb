@@ -108,6 +108,37 @@ class MatrixComplexAxpbyTest < GSL::TestCase
     assert_in_delta 1.0, y[1, 1].imag, 1e-12
   end
 
+  def test_nil_and_array_scalars
+    # rb_gsl_obj_to_gsl_complex converts nil to 0+0i and an Array to
+    # [real, imag], which diverges from the real-matrix axpby binding
+    # where nil raises TypeError. Pin the complex-family behavior.
+    y = complex_matrix([[1+1i, 2+0i], [3+0i, 4-1i]])
+    x = complex_matrix([[100+0i, 100+0i], [100+0i, 100+0i]])
+    assert_same y, y.axpby(nil, x, 2.5)
+    # nil alpha = 0+0i, so y = 0*x + 2.5*y
+    assert_in_delta 2.5,   y[0, 0].real, 1e-12
+    assert_in_delta 2.5,   y[0, 0].imag, 1e-12
+    assert_in_delta 5.0,   y[0, 1].real, 1e-12
+    assert_in_delta 0.0,   y[0, 1].imag, 1e-12
+    assert_in_delta 7.5,   y[1, 0].real, 1e-12
+    assert_in_delta 0.0,   y[1, 0].imag, 1e-12
+    assert_in_delta 10.0,  y[1, 1].real, 1e-12
+    assert_in_delta(-2.5,  y[1, 1].imag, 1e-12)
+
+    y = complex_matrix([[1+0i, 2+0i], [0+0i, 1+0i]])
+    x = complex_matrix([[0+0i, 0+0i], [1+0i, 0+0i]])
+    assert_same y, y.axpby([2.0, 1.0], x, [3.0, 0.0])
+    # alpha = 2+1i, beta = 3+0i
+    assert_in_delta 3.0, y[0, 0].real, 1e-12
+    assert_in_delta 0.0, y[0, 0].imag, 1e-12
+    assert_in_delta 6.0, y[0, 1].real, 1e-12
+    assert_in_delta 0.0, y[0, 1].imag, 1e-12
+    assert_in_delta 2.0, y[1, 0].real, 1e-12
+    assert_in_delta 1.0, y[1, 0].imag, 1e-12
+    assert_in_delta 3.0, y[1, 1].real, 1e-12
+    assert_in_delta 0.0, y[1, 1].imag, 1e-12
+  end
+
   def test_beta_zero_ignores_previous_y
     y = complex_matrix([[Complex(Float::NAN, 0.0), 2+0i], [3+0i, 4+0i]])
     x = complex_matrix([[1.5+0i, 0+0i], [0+0i, 0+0i]])
