@@ -4,8 +4,8 @@
 # empty unless an environment is added to this job.
 # A v* tag push and a GitHub Release for that same tag both start this
 # workflow. The second run skips the push when the version is already live.
-# After the gem is built, SLSA provenance is generated for that .gem and
-# uploaded to the GitHub Release for the tag.
+# After the gem is available, the workflow attests it and, when a GitHub
+# Release already exists for the tag, attaches the .intoto.jsonl bundle.
 
 name: Release
 
@@ -29,8 +29,7 @@ jobs:
     permissions:
       id-token: write
       contents: write
-    outputs:
-      hashes: ${{ steps.hash.outputs.hashes }}
+      attestations: write
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -69,8 +68,8 @@ jobs:
           owner: "1138"
 
       # rake release leaves the published gem in pkg/. When publish is
-      # skipped, fetch that published gem so provenance covers the artifact
-      # already on RubyGems rather than a rebuild with a new timestamp.
+      # skipped, fetch that published gem so the attestation covers the
+      # artifact already on RubyGems rather than a rebuild with a new timestamp.
       - name: Fetch published gem
         if: steps.rubygems.outputs.exists == 'true'
         env:
@@ -81,8 +80,15 @@ jobs:
           cd pkg
           gem fetch ruby-gsl-reborn -v "$VERSION"
 
-      - name: Compute gem subject
-        id: hash
+      - name: Attest gem provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: pkg/ruby-gsl-reborn-*.gem
+
+      - name: Prepare provenance asset
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -92,24 +98,22 @@ jobs:
             ls -la pkg || true
             exit 1
           fi
-          gem_name="$(basename "${gems[0]}")"
-          echo "hashes=$(cd pkg && sha256sum "$gem_name" | base64 -w0)" >> "$GITHUB_OUTPUT"
+          cp "$BUNDLE" "${gems[0]}.intoto.jsonl"
 
-  provenance:
-    needs: [publish]
-    # Attach provenance when a GitHub Release exists for the tag. A tag push
-    # still publishes the gem; the later release event uploads the asset.
-    if: github.event_name == 'release'
-    permissions:
-      actions: read # Needed to read the workflow path.
-      id-token: write # Needed to sign the provenance.
-      contents: write # Needed to upload the provenance to the GitHub Release.
-    # SLSA requires this reusable workflow to be referenced by a version tag
-    # (@vX.Y.Z). The generator verifies its own ref at runtime and rejects a
-    # commit SHA, so it cannot be SHA-pinned.
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
-    with:
-      base64-subjects: "${{ needs.publish.outputs.hashes }}"
-      upload-assets: true
-      upload-tag-name: ${{ github.ref_name }}
-
+      - name: Upload provenance to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "No GitHub Release for ${TAG}; skipping provenance upload."
+            exit 0
+          fi
+          shopt -s nullglob
+          assets=(pkg/ruby-gsl-reborn-*.gem.intoto.jsonl)
+          if [ "${#assets[@]}" -ne 1 ]; then
+            echo "expected exactly one provenance file in pkg/, found ${#assets[@]}" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${assets[0]}" --clobber
