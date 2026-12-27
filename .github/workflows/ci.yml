@@ -21,7 +21,7 @@ jobs:
             ruby: '3.4'
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install GSL (Ubuntu)
         if: runner.os == 'Linux'
@@ -48,7 +48,7 @@ jobs:
   test-with-coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install GSL
         run: |
@@ -77,7 +77,7 @@ jobs:
     name: Gem build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
@@ -102,7 +102,7 @@ jobs:
     env:
       GSL_PREFIX: ${{ github.workspace }}/.gsl-2.9
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Cache GSL 2.9 prefix
         id: cache-gsl
@@ -153,7 +153,7 @@ jobs:
     name: Ruby 3.4 ASan/UBSan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install GSL and libasan
         run: |
@@ -206,7 +206,7 @@ jobs:
     env:
       RUBY_PREFIX: ${{ github.workspace }}/.ruby-setjmp
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install GSL, libasan and Ruby build dependencies
         run: |
