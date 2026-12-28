@@ -22,14 +22,14 @@ jobs:
           fetch-depth: 0
 
       - name: Build fuzzers
-        uses: google/clusterfuzzlite/actions/build_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c # v1
+        uses: google/clusterfuzzlite/actions/build_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c # post-v1 main
         with:
           language: c++
           github-token: ${{ secrets.GITHUB_TOKEN }}
           sanitizer: address
 
       - name: Run fuzzers
-        uses: google/clusterfuzzlite/actions/run_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c # v1
+        uses: google/clusterfuzzlite/actions/run_fuzzers@52ecc61cb587ee99c26825a112a21abf19c7448c # post-v1 main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           fuzz-seconds: 360
