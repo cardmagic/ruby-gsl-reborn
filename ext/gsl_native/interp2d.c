@@ -115,8 +115,8 @@ static VALUE rb_gsl_interp_evaluate(
 
   zptr = get_vector_ptr(zarr, &stridez, &zsize);
   if (zsize != xsize*ysize ) {
-    rb_raise(rb_eTypeError, "size mismatch (za:%d != %d)", (int) zsize, 
-      (int) xsize*ysize);
+    rb_raise(rb_eTypeError, "size mismatch (za:%zu != %zu)", zsize,
+      xsize*ysize);
   }
 
   if (CLASS_OF(xx) == rb_cRange) xx = rb_gsl_range2ary(xx);
