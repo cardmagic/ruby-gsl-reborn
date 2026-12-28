@@ -1,0 +1,131 @@
+#!/bin/bash -eu
+set -eu
+
+# Build ClusterFuzzLite targets for the gsl_native C extension.
+# The parse and numeric entry points go through the Ruby C API, so each
+# target embeds Ruby, links the extension objects, and ships the shared
+# libraries the ClusterFuzzLite run image does not provide.
+
+cd "$SRC/ruby-gsl-reborn"
+
+EXT="$SRC/ruby-gsl-reborn/ext/gsl_native"
+FUZZ="$SRC/ruby-gsl-reborn/fuzz"
+
+# Feature detection writes gsl_config.h. Compile the objects ourselves so
+# ClusterFuzzLite's clang, CFLAGS, and sanitizer flags are used.
+(
+  cd "$EXT"
+  ruby extconf.rb
+)
+
+RUBY_HDR="$(ruby -rrbconfig -e 'print RbConfig::CONFIG["rubyhdrdir"]')"
+RUBY_ARCHHDR="$(ruby -rrbconfig -e 'print RbConfig::CONFIG["rubyarchhdrdir"]')"
+RUBY_LIB="$(ruby -rrbconfig -e 'print RbConfig::CONFIG["libdir"]')"
+GSL_CFLAGS="$(pkg-config --cflags gsl 2>/dev/null || true)"
+# mkmf puts feature macros on the compile line. Several sources, including
+# interp2d.c, test GSL_2_0_LATER before they include gsl_config.h.
+GSL_DEFS="$(sed -n 's/^#define \([A-Za-z0-9_][A-Za-z0-9_]*\) 1$/-D\1/p' "$EXT/gsl_config.h" | tr '\n' ' ')"
+
+OBJS=()
+for src in "$EXT"/*.c; do
+  obj="$WORK/$(basename "$src" .c).o"
+  # shellcheck disable=SC2086
+  $CC $CFLAGS -fPIC -I"$EXT" -I"$EXT/include" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+    $GSL_CFLAGS $GSL_DEFS -c "$src" -o "$obj"
+  OBJS+=("$obj")
+done
+
+$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+  -c "$FUZZ/gsl_embed.c" -o "$WORK/gsl_embed.o"
+$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+  -c "$FUZZ/io_fuzzer.c" -o "$WORK/io_fuzzer.o"
+$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+  -c "$FUZZ/numeric_fuzzer.c" -o "$WORK/numeric_fuzzer.o"
+
+RUBY_LINK=(-lm)
+RUBY_LIB_FILE=""
+for dir in \
+  "$RUBY_LIB" \
+  "$(ruby -rrbconfig -e 'print RbConfig::CONFIG["archlibdir"]')" \
+  /usr/lib /usr/lib64 /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu; do
+  [ -n "$dir" ] || continue
+  for candidate in "$dir"/libruby.so "$dir"/libruby.so.* "$dir"/libruby-*.so "$dir"/libruby-*.so.*; do
+    if [ -e "$candidate" ]; then
+      RUBY_LIB_FILE="$candidate"
+      break 2
+    fi
+  done
+done
+
+if [ -n "$RUBY_LIB_FILE" ]; then
+  RUBY_LINK+=("$RUBY_LIB_FILE" -Wl,-rpath,'$ORIGIN')
+elif [ -f "$RUBY_LIB/libruby-static.a" ]; then
+  RUBY_LINK+=("$RUBY_LIB/libruby-static.a" -lz -lrt -lgmp -ldl -lcrypt -lpthread)
+else
+  echo "Could not find a Ruby library to link the fuzz targets" >&2
+  ruby -rrbconfig -e 'pp RbConfig::CONFIG.slice("libdir","archlibdir","LIBRUBY_SO","LIBRUBYARG_SHARED")' >&2 || true
+  exit 1
+fi
+
+GSL_LIBS=(-lgsl -lgslcblas)
+if pkg-config --exists gsl; then
+  # shellcheck disable=SC2207
+  GSL_LIBS=($(pkg-config --libs gsl))
+fi
+
+# Some clang installs do not search the GCC directory that holds the
+# unversioned libstdc++.so symlink. Add it when the driver cannot find it.
+if ! $CXX -print-file-name=libstdc++.so | grep -q /; then
+  for d in /usr/lib/gcc/x86_64-linux-gnu/* /usr/lib/gcc/aarch64-linux-gnu/*; do
+    if [ -e "$d/libstdc++.so" ]; then
+      CXXFLAGS="$CXXFLAGS -L$d"
+      break
+    fi
+  done
+fi
+
+link_target() {
+  local harness_obj="$1"
+  local output="$2"
+  $CXX $CXXFLAGS "$harness_obj" "$WORK/gsl_embed.o" "${OBJS[@]}" \
+    "${GSL_LIBS[@]}" "${RUBY_LINK[@]}" -o "$output" $LIB_FUZZING_ENGINE
+}
+
+link_target "$WORK/io_fuzzer.o" "$OUT/io_fuzzer"
+link_target "$WORK/numeric_fuzzer.o" "$OUT/numeric_fuzzer"
+
+# Copy shared libraries the run image will not have, except the C library.
+copy_libs() {
+  local binary="$1"
+  ldd "$binary" | awk '/=> \// { print $3 }' | while read -r lib; do
+    case "$lib" in
+      */libc.so*|*/libm.so*|*/libdl.so*|*/libpthread.so*|*/librt.so*|*/ld-linux*.so*|*/libgcc_s.so*|*/libstdc++.so*)
+        ;;
+      *)
+        dest="$OUT/$(basename "$lib")"
+        if [ "$lib" != "$dest" ] && [ ! -e "$dest" ]; then
+          cp -L "$lib" "$dest"
+        fi
+        ;;
+    esac
+  done
+}
+
+copy_libs "$OUT/io_fuzzer"
+copy_libs "$OUT/numeric_fuzzer"
+for lib in "$OUT"/*.so*; do
+  [ -e "$lib" ] || continue
+  patchelf --set-rpath '$ORIGIN' "$lib" || true
+  copy_libs "$lib"
+done
+
+# Ruby keeps VM allocations until process shutdown. Disable leak reports
+# and the stack-use-after-return checks that conflict with Ruby's setjmp.
+for target in io_fuzzer numeric_fuzzer; do
+  cat > "$OUT/${target}.options" <<'EOF'
+[asan]
+detect_leaks=0
+detect_stack_use_after_return=0
+use_sigaltstack=0
+EOF
+done
