@@ -310,6 +310,11 @@ char* str_scan_double(const char *str, double *val)
         break;
       }
     } else {
+      /* The token comes from file content and can be arbitrarily long.
+         Raise rather than overflow buf or parse a truncated number. */
+      if ((size_t) (q - buf) >= sizeof(buf) - 1)
+        rb_raise(rb_eArgError, "numeric token too long (at most %lu bytes)",
+                 (unsigned long) (sizeof(buf) - 1));
       *q++ = *p;
       flag = 1;
     }
@@ -346,6 +351,11 @@ char* str_scan_int(const char *str, int *val)
         break;
       }
     } else {
+      /* The token comes from file content and can be arbitrarily long.
+         Raise rather than overflow buf or parse a truncated number. */
+      if ((size_t) (q - buf) >= sizeof(buf) - 1)
+        rb_raise(rb_eArgError, "numeric token too long (at most %lu bytes)",
+                 (unsigned long) (sizeof(buf) - 1));
       *q++ = *p;
       flag = 1;
     }
