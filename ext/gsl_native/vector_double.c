@@ -897,48 +897,79 @@ static VALUE rb_gsl_vector_normalize_bang(int argc, VALUE *argv, VALUE obj)
 }
 
 #ifdef HAVE_NARRAY_H
-static VALUE rb_gsl_vector_filescan_na(VALUE klass, VALUE file)
-{
-  FILE *fp = NULL;
-  char buf[1024], filename[1024], *p;
-  size_t n, lines, i, j;
+struct filescan_na_ctx {
+  FILE *fp;
   double **ptr;
+  size_t lines;
+};
+
+static VALUE rb_gsl_filescan_na_close(VALUE arg)
+{
+  struct filescan_na_ctx *ctx = (struct filescan_na_ctx *)arg;
+
+  if (ctx->fp != NULL) fclose(ctx->fp);
+  ctx->fp = NULL;
+  if (ctx->ptr != NULL) free(ctx->ptr);
+  ctx->ptr = NULL;
+  return Qnil;
+}
+
+/* A raise from inside the row loop (str_scan_double on an overlong token,
+   or rb_sys_fail on a read error) longjmps past the normal-path fclose and
+   free, so rb_ensure releases the FILE handle and the column-pointer array
+   on every exit path. */
+static VALUE rb_gsl_vector_filescan_na_body(VALUE arg)
+{
+  struct filescan_na_ctx *ctx = (struct filescan_na_ctx *)arg;
+  char buf[1024], *p;
+  size_t n, i, j;
   double val;
   int shape[1];
   VALUE ary, na;
-  Check_Type(file, T_STRING);
-  RB_GSL_COPY_CSTR(filename, file, "file name");
-  lines = rb_gsl_count_file_lines(filename, 0);      /* vector length */
-  shape[0] = lines;
-  fp = fopen(filename, "r");
-  if (fp == NULL) rb_raise(rb_eIOError, "cannot open file %s.", filename);
-  if (fgets(buf, 1024, fp) == NULL)
+
+  shape[0] = ctx->lines;
+  if (fgets(buf, 1024, ctx->fp) == NULL)
     rb_sys_fail(0);
   n = count_columns(buf);   /* number of vectors created */
-  ptr = (double**) ruby_xmalloc2(n, sizeof(double *));
+  ctx->ptr = (double**) ruby_xmalloc2(n, sizeof(double *));
   ary = rb_ary_new2(n);
+  RB_GC_GUARD(ary);
   p = buf;
   for (j = 0; j < n; j++) {
     na = na_make_object(NA_DFLOAT, 1, shape, cNArray);
     rb_ary_store(ary, j, na);
-    ptr[j] = NA_PTR_TYPE(na, double*);
+    ctx->ptr[j] = NA_PTR_TYPE(na, double*);
     p = str_scan_double(p, &val);
-    if (p) ptr[j][0] = val;
+    if (p) ctx->ptr[j][0] = val;
     else break;
   }
-  for (i = 1; i < lines; i++) {
-    if (fgets(buf, 1024, fp) == NULL)
+  for (i = 1; i < ctx->lines; i++) {
+    if (fgets(buf, 1024, ctx->fp) == NULL)
       rb_sys_fail(0);
     p = buf;
     for (j = 0; j < n; j++) {
       p = str_scan_double(p, &val);
-      if (p) ptr[j][i] = val;
+      if (p) ctx->ptr[j][i] = val;
       else break;
     }
   }
-  fclose(fp);
-  free(ptr);
   return ary;
+}
+
+static VALUE rb_gsl_vector_filescan_na(VALUE klass, VALUE file)
+{
+  struct filescan_na_ctx ctx;
+  char filename[1024];
+
+  Check_Type(file, T_STRING);
+  RB_GSL_COPY_CSTR(filename, file, "file name");
+  ctx.fp = NULL;
+  ctx.ptr = NULL;
+  ctx.lines = rb_gsl_count_file_lines(filename, 0);  /* vector length */
+  ctx.fp = fopen(filename, "r");
+  if (ctx.fp == NULL) rb_raise(rb_eIOError, "cannot open file %s.", filename);
+  return rb_ensure(rb_gsl_vector_filescan_na_body, (VALUE)&ctx,
+                   rb_gsl_filescan_na_close, (VALUE)&ctx);
 }
 #endif
 
