@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The next tagged GitHub release will attach a matching SLSA provenance file
+  named `ruby-gsl-reborn-X.Y.Z.gem.intoto.jsonl`. You can download that asset
+  from the release and check the gem with
+  `gh attestation verify ruby-gsl-reborn-X.Y.Z.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-X.Y.Z.gem.intoto.jsonl`.
+  RubyGems publishing is unchanged.
+
 ## 2.4.0
 
 - New version-guarded bindings for functions added in GSL 2.5 through 2.9. Each is compiled in only when the linked GSL is new enough, so builds against older GSL versions are unchanged.

@@ -7,8 +7,8 @@ Gem::Specification.new do |s|
 
   s.require_paths = %w(lib)
   s.authors = ['Yoshiki Tsunesada', 'David MacMahon', 'Jens Wille', 'Daniel Mendler']
-  s.summary = 'Ruby interface to the GNU Scientific Library'
-  s.description = 'ruby-gsl-reborn is a maintained drop-in fork of SciRuby/rb-gsl, a Ruby interface to the GNU Scientific Library. Install this gem, require "gsl", and use the GSL module unchanged.'
+  s.summary = 'Ruby interface to the GNU Scientific Library - maintained drop-in fork of the gsl gem, builds on modern Ruby'
+  s.description = 'The gsl gem has not been updated since 2017. ruby-gsl-reborn is a maintained drop-in fork of SciRuby/rb-gsl, a Ruby interface to the GNU Scientific Library, that builds and is tested on modern Ruby (3.2-3.4) against GNU GSL. Install this gem, require "gsl", and use the GSL module unchanged.'
   s.email = 'mail@daniel-mendler.de'
   s.extensions = Dir['ext/**/extconf.rb']
   s.extra_rdoc_files = Dir['**/*.rdoc'].reject { |path|
@@ -27,6 +27,7 @@ Gem::Specification.new do |s|
     'source_code_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn',
     'bug_tracker_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn/issues',
     'changelog_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn/blob/main/CHANGELOG.md',
+    'documentation_uri' => 'https://www.rubydoc.info/gems/ruby-gsl-reborn',
     'allowed_push_host' => 'https://rubygems.org',
     'rubygems_mfa_required' => 'true'
   }
