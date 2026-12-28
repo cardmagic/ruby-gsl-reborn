@@ -196,7 +196,7 @@ g.to_nm
 
 `to_nm` can be used on `GSL::Vector` and `GSL::Matrix` objects to convert them to NMatrix.
 
-Upstream notes on NMatrix-compatible methods are in the [SciRuby/rb-gsl docs](https://sciruby.github.com/rb-gsl).
+Upstream notes on NMatrix-compatible methods are in the [SciRuby/rb-gsl docs](https://github.com/SciRuby/rb-gsl).
 
 ## Reference
 
