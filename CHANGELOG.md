@@ -2,11 +2,20 @@
 
 ## Unreleased
 
-- The next tagged GitHub release will attach a matching SLSA provenance file
-  named `ruby-gsl-reborn-X.Y.Z.gem.intoto.jsonl`. You can download that asset
+## 2.4.1
+
+- The 2.4.1 GitHub release attaches a matching SLSA provenance file
+  named `ruby-gsl-reborn-2.4.1.gem.intoto.jsonl`. You can download that asset
   from the release and check the gem with
-  `gh attestation verify ruby-gsl-reborn-X.Y.Z.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-X.Y.Z.gem.intoto.jsonl`.
+  `gh attestation verify ruby-gsl-reborn-2.4.1.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-2.4.1.gem.intoto.jsonl`.
   RubyGems publishing is unchanged.
+- `GSL::Vector.filescan_na` and `NArray.filescan` raise `ArgumentError` for a numeric token longer than 255 bytes instead of writing past a stack buffer.
+- On that error path the file is closed and the buffer is freed, so repeated failures no longer leak a file descriptor or memory.
+- The interp2d z-size mismatch error message uses `%zu`, so the reported sizes are correct on 64-bit builds.
+- `GSL::Vector::Int#axpby(alpha, x, beta)` updates an integer vector in place to `alpha * x + beta * y` (GSL 2.6).
+- `GSL::Matrix::Complex#axpby(alpha, x, beta)` updates a complex matrix in place to `alpha * x + beta * y` (GSL 2.9).
+- The gemspec summary and description identify the maintained drop-in fork and modern Ruby support, and add a `documentation_uri`. The README opens with the stale `gsl` gem build errors and their Gemfile fix, and the NMatrix notes link now points at SciRuby/rb-gsl on GitHub.
+- Continuous integration runs CodeQL code scanning and ClusterFuzzLite fuzzing.
 
 ## 2.4.0
 
