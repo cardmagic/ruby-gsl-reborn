@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-## 2.4.1
+## 2.5.0
 
-- The 2.4.1 GitHub release attaches a matching SLSA provenance file
-  named `ruby-gsl-reborn-2.4.1.gem.intoto.jsonl`. You can download that asset
+- The 2.5.0 GitHub release attaches a matching SLSA provenance file
+  named `ruby-gsl-reborn-2.5.0.gem.intoto.jsonl`. You can download that asset
   from the release and check the gem with
-  `gh attestation verify ruby-gsl-reborn-2.4.1.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-2.4.1.gem.intoto.jsonl`.
+  `gh attestation verify ruby-gsl-reborn-2.5.0.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-2.5.0.gem.intoto.jsonl`.
   RubyGems publishing is unchanged.
 - `GSL::Vector.filescan_na` and `NArray.filescan` raise `ArgumentError` for a numeric token longer than 255 bytes instead of writing past a stack buffer.
 - On that error path the file is closed and the buffer is freed, so repeated failures no longer leak a file descriptor or memory.
