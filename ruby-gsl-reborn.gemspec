@@ -27,7 +27,7 @@ Gem::Specification.new do |s|
     'source_code_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn',
     'bug_tracker_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn/issues',
     'changelog_uri' => 'https://github.com/cardmagic/ruby-gsl-reborn/blob/main/CHANGELOG.md',
-    'documentation_uri' => 'https://www.rubydoc.info/gems/ruby-gsl-reborn',
+    'documentation_uri' => 'https://ruby-gsl-reborn.lucascarlson.net',
     'allowed_push_host' => 'https://rubygems.org',
     'rubygems_mfa_required' => 'true'
   }
