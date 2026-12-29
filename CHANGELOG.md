@@ -7,6 +7,7 @@
   from the release and check the gem with
   `gh attestation verify ruby-gsl-reborn-X.Y.Z.gem --repo cardmagic/ruby-gsl-reborn --bundle ruby-gsl-reborn-X.Y.Z.gem.intoto.jsonl`.
   RubyGems publishing is unchanged.
+- File I/O methods for `Vector`, `Matrix`, `Block`, `Histogram`, `Histogram2d`, `Histogram3d`, and the complex `Vector` and `Matrix` types no longer leak the `FILE` handle when a GSL error raises partway through the call. This covers `fscanf`, `fread`, `fwrite`, `fprintf`, and the `fread2`/`fwrite2` block variants where a type defines them. Each runs its GSL call under an `rb_ensure` guard that closes the handle it opened on every exit path, and a `File` object passed in by the caller is left open.
 
 ## 2.4.0
 

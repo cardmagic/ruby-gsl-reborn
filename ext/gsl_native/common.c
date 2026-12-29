@@ -166,6 +166,21 @@ FILE* rb_gsl_open_readfile(VALUE io, int *flag)
   return fp;
 }
 
+/* rb_ensure ensure function for the Vector/Matrix/Block/Histogram file I/O
+   family. The GSL error handler raises from inside the GSL I/O call, so the
+   FILE* returned by rb_gsl_open_readfile/writefile must be closed on every
+   exit path, not by code after the call. fp is closed only when this code
+   opened it (owned == 1); a Ruby File object's stdio stream stays open. */
+VALUE rb_gsl_io_close(VALUE ctx)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *) ctx;
+  if (c->fp != NULL && c->owned == 1) {
+    fclose(c->fp);
+    c->fp = NULL;
+  }
+  return Qnil;
+}
+
 VALUE rb_gsl_obj_read_only(int argc, VALUE *argv, VALUE obj)
 {
   rb_raise(rb_eRuntimeError, "Read only object.");

@@ -645,28 +645,46 @@ static VALUE rb_gsl_histogram3d_zmin(VALUE obj)
   return rb_float_new(mygsl_histogram3d_zmin(h));
 }
 
+static VALUE rb_gsl_histogram3d_fwrite_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = mygsl_histogram3d_fwrite(c->fp, (mygsl_histogram3d *)c->data);
+  return Qnil;
+}
+
 static VALUE rb_gsl_histogram3d_fwrite(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   mygsl_histogram3d *h = NULL;
-  FILE *f;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = mygsl_histogram3d_fwrite(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram3d_fwrite_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_histogram3d_fread_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = mygsl_histogram3d_fread(c->fp, (mygsl_histogram3d *)c->data);
+  return Qnil;
 }
 
 static VALUE rb_gsl_histogram3d_fread(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   mygsl_histogram3d *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, mygsl_histogram3d, &gsl_histogram3d_data_type, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = mygsl_histogram3d_fread(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram3d_fread_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE rb_gsl_histogram3d_max_val(VALUE obj)
