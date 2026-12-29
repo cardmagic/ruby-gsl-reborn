@@ -663,60 +663,103 @@ static VALUE rb_gsl_matrix_complex_inspect(int argc, VALUE *argv, VALUE obj)
   return rb_str_concat(str, rb_gsl_matrix_complex_to_s(argc, argv, obj));
 }
 
+static VALUE rb_gsl_matrix_complex_fwrite_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_matrix_complex_fwrite(c->fp,
+                                        (gsl_matrix_complex *)c->data);
+  return Qnil;
+}
+
 static VALUE rb_gsl_matrix_complex_fwrite(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_matrix_complex *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, h);
-  fp = rb_gsl_open_writefile(io, &flag);
-  status = gsl_matrix_complex_fwrite(fp, h);
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_matrix_complex_fwrite_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_matrix_complex_fread_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_matrix_complex_fread(c->fp,
+                                       (gsl_matrix_complex *)c->data);
+  return Qnil;
 }
 
 static VALUE rb_gsl_matrix_complex_fread(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_matrix_complex *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = gsl_matrix_complex_fread(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_matrix_complex_fread_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_matrix_complex_fprintf_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  if (c->argc == 2) {
+    Check_Type(c->argv[1], T_STRING);
+    c->status = gsl_matrix_complex_fprintf(c->fp,
+                       (gsl_matrix_complex *)c->data, STR2CSTR(c->argv[1]));
+  } else {
+    c->status = gsl_matrix_complex_fprintf(c->fp,
+                       (gsl_matrix_complex *)c->data, "%g");
+  }
+  return Qnil;
 }
 
 static VALUE rb_gsl_matrix_complex_fprintf(int argc, VALUE *argv, VALUE obj)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_matrix_complex *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   if (argc != 1 && argc != 2) {
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
   }
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, h);
-  fp = rb_gsl_open_writefile(argv[0], &flag);
-  if (argc == 2) {
-    Check_Type(argv[1], T_STRING);
-    status = gsl_matrix_complex_fprintf(fp, h, STR2CSTR(argv[1]));
-  } else {
-    status = gsl_matrix_complex_fprintf(fp, h, "%g");
-  }
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(argv[0], &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  ctx.argv = argv;
+  ctx.argc = argc;
+  rb_ensure(rb_gsl_matrix_complex_fprintf_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_matrix_complex_fscanf_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_matrix_complex_fscanf(c->fp,
+                                        (gsl_matrix_complex *)c->data);
+  return Qnil;
 }
 
 static VALUE rb_gsl_matrix_complex_fscanf(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_matrix_complex *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = gsl_matrix_complex_fscanf(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_matrix_complex_fscanf_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 gsl_matrix_complex_view* gsl_matrix_complex_view_alloc(void)

@@ -961,24 +961,38 @@ static VALUE FUNCTION(rb_gsl_matrix,inspect)(VALUE obj)
 #elif defined(BASE_INT)
 #define PRINTF_FORMAT2 "%d"
 #endif
+static VALUE FUNCTION(rb_gsl_matrix,fprintf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  if (c->argc == 2) {
+    Check_Type(c->argv[1], T_STRING);
+    c->status = FUNCTION(gsl_matrix,fprintf)(c->fp,
+                        (GSL_TYPE(gsl_matrix) *)c->data,
+                        STR2CSTR(c->argv[1]));
+  } else {
+    c->status = FUNCTION(gsl_matrix,fprintf)(c->fp,
+                        (GSL_TYPE(gsl_matrix) *)c->data, PRINTF_FORMAT2);
+  }
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_matrix,fprintf)(int argc, VALUE *argv, VALUE obj)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_matrix) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   if (argc != 1 && argc != 2) {
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
   }
   Data_Get_Mat(obj, h);
-  fp = rb_gsl_open_writefile(argv[0], &flag);
-  if (argc == 2) {
-    Check_Type(argv[1], T_STRING);
-    status = FUNCTION(gsl_matrix,fprintf)(fp, h, STR2CSTR(argv[1]));
-  } else {
-    status = FUNCTION(gsl_matrix,fprintf)(fp, h, PRINTF_FORMAT2);
-  }
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(argv[0], &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  ctx.argv = argv;
+  ctx.argc = argc;
+  rb_ensure(FUNCTION(rb_gsl_matrix,fprintf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,printf)(int argc, VALUE *argv, VALUE obj)
@@ -996,16 +1010,26 @@ static VALUE FUNCTION(rb_gsl_matrix,printf)(int argc, VALUE *argv, VALUE obj)
 }
 
 #undef PRINTF_FORMAT2
+static VALUE FUNCTION(rb_gsl_matrix,fscanf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_matrix,fscanf)(c->fp,
+                                          (GSL_TYPE(gsl_matrix) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_matrix,fscanf)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_matrix) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Mat(obj, h);
-  fp = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_matrix,fscanf)(fp, h);
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_matrix,fscanf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,set_diagonal)(VALUE obj, VALUE diag)
@@ -1287,28 +1311,48 @@ static VALUE FUNCTION(rb_gsl_matrix,minmax_index)(VALUE obj)
                      rb_ary_new3(2, INT2FIX(imax), INT2FIX(jmax)));
 }
 
+static VALUE FUNCTION(rb_gsl_matrix,fwrite_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_matrix,fwrite)(c->fp,
+                                          (GSL_TYPE(gsl_matrix) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_matrix,fwrite)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_matrix) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Mat(obj, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = FUNCTION(gsl_matrix,fwrite)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_matrix,fwrite_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE FUNCTION(rb_gsl_matrix,fread_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_matrix,fread)(c->fp,
+                                         (GSL_TYPE(gsl_matrix) *)c->data);
+  return Qnil;
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,fread)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_matrix) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Mat(obj, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_matrix,fread)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_matrix,fread_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE FUNCTION(rb_gsl_matrix,trace)(VALUE obj)

@@ -860,50 +860,81 @@ static VALUE rb_gsl_histogram_shift2(VALUE obj, VALUE shift)
   return TypedData_Wrap_Struct(CLASS_OF(obj), &gsl_histogram_data_type, hnew);
 }
 
+static VALUE rb_gsl_histogram_fwrite_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_histogram_fwrite(c->fp, (gsl_histogram *)c->data);
+  return Qnil;
+}
+
 static VALUE rb_gsl_histogram_fwrite(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *f;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = gsl_histogram_fwrite(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram_fwrite_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_histogram_fread_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_histogram_fread(c->fp, (gsl_histogram *)c->data);
+  return Qnil;
 }
 
 static VALUE rb_gsl_histogram_fread(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *f;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = gsl_histogram_fread(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram_fread_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_histogram_fprintf_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  if (c->argc == 3) {
+    Check_Type(c->argv[1], T_STRING);
+    Check_Type(c->argv[2], T_STRING);
+    c->status = gsl_histogram_fprintf(c->fp, (gsl_histogram *)c->data,
+                                      STR2CSTR(c->argv[1]), STR2CSTR(c->argv[2]));
+  } else {
+    c->status = gsl_histogram_fprintf(c->fp, (gsl_histogram *)c->data,
+                                      "%g", "%g");
+  }
+  return Qnil;
 }
 
 static VALUE rb_gsl_histogram_fprintf(int argc, VALUE *argv, VALUE obj)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *fp;
-  int status, flag = 0;
+  int flag = 0;
 
   if (argc != 1 && argc != 3) {
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 3)", argc);
   }
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  fp = rb_gsl_open_writefile(argv[0], &flag);
-  if (argc == 3) {
-    Check_Type(argv[1], T_STRING);
-    Check_Type(argv[2], T_STRING);
-    status = gsl_histogram_fprintf(fp, h, STR2CSTR(argv[1]), STR2CSTR(argv[2]));
-  } else {
-    status = gsl_histogram_fprintf(fp, h, "%g", "%g");
-  }
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(argv[0], &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  ctx.argv = argv;
+  ctx.argc = argc;
+  rb_ensure(rb_gsl_histogram_fprintf_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE rb_gsl_histogram_printf(int argc, VALUE *argv, VALUE obj)
@@ -921,16 +952,25 @@ static VALUE rb_gsl_histogram_printf(int argc, VALUE *argv, VALUE obj)
   return INT2FIX(status);
 }
 
+static VALUE rb_gsl_histogram_fscanf_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = gsl_histogram_fscanf(c->fp, (gsl_histogram *)c->data);
+  return Qnil;
+}
+
 static VALUE rb_gsl_histogram_fscanf(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *fp;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  fp = rb_gsl_open_readfile(io, &flag);
-  status = gsl_histogram_fscanf(fp, h);
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram_fscanf_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE rb_gsl_histogram_print(VALUE obj)
@@ -1744,28 +1784,46 @@ static int mygsl_histogram_fwrite2(FILE * stream, const gsl_histogram * h)
   return status;
 }
 
+static VALUE rb_gsl_histogram_fwrite2_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = mygsl_histogram_fwrite2(c->fp, (gsl_histogram *)c->data);
+  return Qnil;
+}
+
 static VALUE rb_gsl_histogram_fwrite2(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *f;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = mygsl_histogram_fwrite2(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram_fwrite2_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE rb_gsl_histogram_fread2_body(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = mygsl_histogram_fread2(c->fp, (gsl_histogram *)c->data);
+  return Qnil;
 }
 
 static VALUE rb_gsl_histogram_fread2(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   gsl_histogram *h = NULL;
-  FILE *f;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, gsl_histogram, &gsl_histogram_data_type, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = mygsl_histogram_fread2(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(rb_gsl_histogram_fread2_body, (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static gsl_histogram* mygsl_histogram_calloc_reverse(const gsl_histogram *h)

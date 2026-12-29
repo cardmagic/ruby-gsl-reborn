@@ -49,28 +49,48 @@ static VALUE FUNCTION(rb_gsl_block,size)(VALUE obj)
   return INT2FIX(block->size);
 }
 
+static VALUE FUNCTION(rb_gsl_block,fwrite_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_block,fwrite)(c->fp,
+                                         (GSL_TYPE(gsl_block) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_block,fwrite)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_block) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = FUNCTION(gsl_block,fwrite)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_block,fwrite_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE FUNCTION(rb_gsl_block,fread_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_block,fread)(c->fp,
+                                        (GSL_TYPE(gsl_block) *)c->data);
+  return Qnil;
 }
 
 static VALUE FUNCTION(rb_gsl_block,fread)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_block) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_block,fread)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_block,fread_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 #ifdef BASE_DOUBLE
@@ -79,24 +99,38 @@ static VALUE FUNCTION(rb_gsl_block,fread)(VALUE obj, VALUE io)
 #define FORMAT_DEFAULT "%d"
 #endif
 
+static VALUE FUNCTION(rb_gsl_block,fprintf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  if (c->argc == 2) {
+    Check_Type(c->argv[1], T_STRING);
+    c->status = FUNCTION(gsl_block,fprintf)(c->fp,
+                       (GSL_TYPE(gsl_block) *)c->data,
+                       STR2CSTR(c->argv[1]));
+  } else {
+    c->status = FUNCTION(gsl_block,fprintf)(c->fp,
+                       (GSL_TYPE(gsl_block) *)c->data, FORMAT_DEFAULT);
+  }
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_block,fprintf)(int argc, VALUE *argv, VALUE obj)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_block) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   if (argc != 1 && argc != 2)
     rb_raise(rb_eArgError,
              "wrong number of arguments (%d for 1 or 2)", argc);
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, h);
-  fp = rb_gsl_open_writefile(argv[0], &flag);
-  if (argc == 2) {
-    Check_Type(argv[1], T_STRING);
-    status = FUNCTION(gsl_block,fprintf)(fp, h, STR2CSTR(argv[1]));
-  } else {
-    status = FUNCTION(gsl_block,fprintf)(fp, h, FORMAT_DEFAULT);
-  }
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(argv[0], &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  ctx.argv = argv;
+  ctx.argc = argc;
+  rb_ensure(FUNCTION(rb_gsl_block,fprintf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE FUNCTION(rb_gsl_block,printf)(int argc, VALUE *argv, VALUE obj)
@@ -115,16 +149,26 @@ static VALUE FUNCTION(rb_gsl_block,printf)(int argc, VALUE *argv, VALUE obj)
 
 #undef FORMAT_DEFAULT
 
+static VALUE FUNCTION(rb_gsl_block,fscanf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_block,fscanf)(c->fp,
+                                         (GSL_TYPE(gsl_block) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_block,fscanf)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_block) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   TypedData_Get_Struct(obj, GSL_TYPE(gsl_block), &BLOCK_DATA_TYPE, h);
-  fp = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_block,fscanf)(fp, h);
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_block,fscanf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 #ifdef BASE_DOUBLE

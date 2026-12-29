@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- File I/O methods for `Vector`, `Matrix`, `Block`, `Histogram`, `Histogram2d`, `Histogram3d`, and the complex `Vector` and `Matrix` types no longer leak the `FILE` handle when a GSL error raises partway through the call. This covers `fscanf`, `fread`, `fwrite`, `fprintf`, and the `fread2`/`fwrite2` block variants where a type defines them. Each runs its GSL call under an `rb_ensure` guard that closes the handle it opened on every exit path, and a `File` object passed in by the caller is left open.
+
 ## 2.5.0
 
 - The 2.5.0 GitHub release attaches a matching SLSA provenance file

@@ -987,49 +987,83 @@ static VALUE FUNCTION(rb_gsl_vector,swap_elements)(VALUE obj, VALUE i, VALUE j)
   return obj;
 }
 
+static VALUE FUNCTION(rb_gsl_vector,fwrite_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_vector,fwrite)(c->fp,
+                                          (GSL_TYPE(gsl_vector) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_vector,fwrite)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_vector) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Vec(obj, h);
-  f = rb_gsl_open_writefile(io, &flag);
-  status = FUNCTION(gsl_vector,fwrite)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_vector,fwrite_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE FUNCTION(rb_gsl_vector,fread_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_vector,fread)(c->fp,
+                                         (GSL_TYPE(gsl_vector) *)c->data);
+  return Qnil;
 }
 
 static VALUE FUNCTION(rb_gsl_vector,fread)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_vector) *h = NULL;
-  FILE *f = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Vec(obj, h);
-  f = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_vector,fread)(f, h);
-  if (flag == 1) fclose(f);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_vector,fread_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
+}
+
+static VALUE FUNCTION(rb_gsl_vector,fprintf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  if (c->argc == 2) {
+    if (TYPE(c->argv[1]) == T_STRING)
+      c->status = FUNCTION(gsl_vector,fprintf)(c->fp,
+                          (GSL_TYPE(gsl_vector) *)c->data,
+                          STR2CSTR(c->argv[1]));
+    else
+      rb_raise(rb_eTypeError, "argv 2 String expected");
+  } else {
+    c->status = FUNCTION(gsl_vector,fprintf)(c->fp,
+                        (GSL_TYPE(gsl_vector) *)c->data, "%g");
+  }
+  return Qnil;
 }
 
 static VALUE FUNCTION(rb_gsl_vector,fprintf)(int argc, VALUE *argv, VALUE obj)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_vector) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   if (argc != 1 && argc != 2)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
   Data_Get_Vec(obj, h);
-  fp = rb_gsl_open_writefile(argv[0], &flag);
-  if (argc == 2) {
-    if (TYPE(argv[1]) == T_STRING)
-      status = FUNCTION(gsl_vector,fprintf)(fp, h, STR2CSTR(argv[1]));
-    else
-      rb_raise(rb_eTypeError, "argv 2 String expected");
-  } else {
-    status = FUNCTION(gsl_vector,fprintf)(fp, h, "%g");
-  }
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_writefile(argv[0], &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  ctx.argv = argv;
+  ctx.argc = argc;
+  rb_ensure(FUNCTION(rb_gsl_vector,fprintf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 static VALUE FUNCTION(rb_gsl_vector,printf)(int argc, VALUE *argv, VALUE obj)
@@ -1048,16 +1082,26 @@ static VALUE FUNCTION(rb_gsl_vector,printf)(int argc, VALUE *argv, VALUE obj)
   return INT2FIX(status);
 }
 
+static VALUE FUNCTION(rb_gsl_vector,fscanf_body)(VALUE arg)
+{
+  rb_gsl_io_ctx *c = (rb_gsl_io_ctx *)arg;
+  c->status = FUNCTION(gsl_vector,fscanf)(c->fp,
+                                          (GSL_TYPE(gsl_vector) *)c->data);
+  return Qnil;
+}
+
 static VALUE FUNCTION(rb_gsl_vector,fscanf)(VALUE obj, VALUE io)
 {
+  rb_gsl_io_ctx ctx = {0};
   GSL_TYPE(gsl_vector) *h = NULL;
-  FILE *fp = NULL;
-  int status, flag = 0;
+  int flag = 0;
   Data_Get_Vec(obj, h);
-  fp = rb_gsl_open_readfile(io, &flag);
-  status = FUNCTION(gsl_vector,fscanf)(fp, h);
-  if (flag == 1) fclose(fp);
-  return INT2FIX(status);
+  ctx.fp = rb_gsl_open_readfile(io, &flag);
+  ctx.owned = flag;
+  ctx.data = h;
+  rb_ensure(FUNCTION(rb_gsl_vector,fscanf_body), (VALUE)&ctx,
+            rb_gsl_io_close, (VALUE)&ctx);
+  return INT2FIX(ctx.status);
 }
 
 /* 2.Aug.2004 */

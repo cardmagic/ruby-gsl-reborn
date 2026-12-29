@@ -368,6 +368,23 @@ void rb_gsl_error_handler(const char *reason, const char *file,
 FILE* rb_gsl_open_writefile(VALUE io, int *flag);
 FILE* rb_gsl_open_readfile(VALUE io, int *flag);
 
+/* Shared context for the file I/O family (Vector/Matrix/Block/Histogram
+   fscanf/fread/fprintf/fwrite). data carries the typed GSL object; the
+   fprintf variants also set argv/argc because they validate the format
+   argument after opening the file. rb_gsl_io_close runs as the rb_ensure
+   ensure function so the FILE* is closed even when the GSL error handler
+   raises from inside the I/O call. */
+typedef struct {
+  FILE *fp;
+  int owned;   /* 1 when fp came from fopen here and must be closed */
+  int status;  /* GSL status captured by the body function */
+  void *data;  /* typed GSL object (vector, matrix, block, histogram) */
+  VALUE *argv; /* fprintf variants: method argv; NULL otherwise */
+  int argc;    /* fprintf variants: argument count; 0 otherwise */
+} rb_gsl_io_ctx;
+
+VALUE rb_gsl_io_close(VALUE ctx);
+
 VALUE rb_gsl_obj_read_only(int argc, VALUE *argv, VALUE obj);
 
 int str_tail_grep(const char *s0, const char *s1);
