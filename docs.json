@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/docs7.json",
+  "name": "Ruby GSL Reborn",
+  "colors": {
+    "primary": "#CC342D"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Guide",
+        "pages": ["README", "CHANGELOG"]
+      }
+    ]
+  }
+}
