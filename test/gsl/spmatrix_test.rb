@@ -282,7 +282,7 @@ class SpMatrixTest < GSL::TestCase
 
     with_temp('.txt') do |bad|
       File.write(bad, "this is not a matrix\n")
-      assert_raise(GSL::ERROR::EFAILED) { GSL::SpMatrix.fscanf(bad) }
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(bad) }
     end
 
     with_temp('.bin') do |path|
@@ -301,6 +301,44 @@ class SpMatrixTest < GSL::TestCase
       source.fwrite(path)
       assert_raise(GSL::ERROR::EBADLEN) { too_small.fread(path) }
       assert_raise(GSL::ERROR::EBADLEN) { GSL::SpMatrix.alloc(2, 2).fread(path) }
+    end
+  end
+
+  def test_fscanf_rejects_invalid_text_headers
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      File.write(path, "1 1 -4\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "2 2 999999999999\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "rows cols nnz\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+    end
+  end
+
+  def test_fscanf_reads_header_after_percent_comments
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      File.write(path, "% MatrixMarket matrix coordinate real general\n% comment\n2 2 1\n1 2 3.5\n")
+      loaded = GSL::SpMatrix.fscanf(path)
+      assert_equal [2, 2], loaded.size
+      assert_equal 1, loaded.nnz
+      assert_abs loaded.get(0, 1), 3.5, 1e-12, 'commented header still loads'
+    end
+  end
+
+  def test_fscanf_round_trips_fprintf
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    source = build_sample
+    with_temp('.mtx') do |path|
+      source.fprintf(path, '%.17g')
+      loaded = GSL::SpMatrix.fscanf(path)
+      assert loaded.equal(source)
     end
   end
 

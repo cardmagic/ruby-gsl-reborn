@@ -16,6 +16,7 @@
 #include "include/rb_gsl_array.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <gsl/gsl_spmatrix.h>
@@ -576,10 +577,74 @@ static VALUE rb_sp_fread_body(VALUE arg)
   return Qnil;
 }
 
+/* gsl_spmatrix_fscanf skips lines whose first character is '%' and then
+   reads size1, size2, nz with sscanf("%u"). A negative field wraps, and
+   the wrapped nz is passed to gsl_spmatrix_alloc_nzmax. Parse the same
+   header with signed integers, reject impossible sizes, then restore the
+   stream so GSL still sees the original bytes. */
+static int rb_sp_parse_ll(const char **pp, long long *out)
+{
+  char *end = NULL;
+  const char *p = *pp;
+
+  errno = 0;
+  *out = strtoll(p, &end, 10);
+  if (end == p || errno == ERANGE)
+    return 0;
+  *pp = end;
+  return 1;
+}
+
+static void rb_sp_fscanf_check_header(FILE *fp)
+{
+  char buf[1024];
+  long start = ftell(fp);
+
+  if (start < 0)
+    rb_raise(rb_eIOError, "Cannot read sparse matrix header");
+
+  while (fgets(buf, (int)sizeof(buf), fp) != NULL) {
+    const char *p = buf;
+    long long size1, size2, nz;
+    unsigned long long cells;
+
+    if (buf[0] == '%')
+      continue;
+
+    if (!rb_sp_parse_ll(&p, &size1) ||
+        !rb_sp_parse_ll(&p, &size2) ||
+        !rb_sp_parse_ll(&p, &nz))
+      rb_raise(rb_eArgError, "invalid sparse matrix header");
+
+    if (size1 <= 0 || size2 <= 0 ||
+        size1 > (long long)UINT_MAX || size2 > (long long)UINT_MAX)
+      rb_raise(rb_eArgError, "invalid sparse matrix dimensions");
+
+    if (nz < 0 || nz > (long long)UINT_MAX)
+      rb_raise(rb_eArgError, "invalid sparse matrix nonzero count");
+
+    if ((unsigned long long)size1 > ULLONG_MAX / (unsigned long long)size2)
+      cells = ULLONG_MAX;
+    else
+      cells = (unsigned long long)size1 * (unsigned long long)size2;
+
+    if ((unsigned long long)nz > cells)
+      rb_raise(rb_eArgError, "sparse matrix nonzero count exceeds dimensions");
+
+    break;
+  }
+
+  if (fseek(fp, start, SEEK_SET) != 0)
+    rb_raise(rb_eIOError, "Cannot rewind sparse matrix stream");
+}
+
 static VALUE rb_sp_fscanf_body(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
-  gsl_spmatrix *created = gsl_spmatrix_fscanf(io->fp);
+  gsl_spmatrix *created;
+
+  rb_sp_fscanf_check_header(io->fp);
+  created = gsl_spmatrix_fscanf(io->fp);
 
   if (created == NULL)
     rb_raise(rb_eNoMemError, "gsl_spmatrix_fscanf failed");
