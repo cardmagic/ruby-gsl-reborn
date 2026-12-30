@@ -322,6 +322,36 @@ class SpMatrixTest < GSL::TestCase
 
       File.write(path, "rows cols nnz\n")
       assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "1 1 999999999999999999999999999999\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "% comment only\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+    end
+  end
+
+  def test_fscanf_skips_blank_lines_before_header
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      File.write(path, "\n\n2 2 1\n1 2 3.5\n")
+      loaded = GSL::SpMatrix.fscanf(path)
+      assert_equal [2, 2], loaded.size
+      assert_equal 1, loaded.nnz
+      assert_abs loaded.get(0, 1), 3.5, 1e-12, 'blank lines before the header still load'
+    end
+  end
+
+  def test_fscanf_reads_header_after_long_percent_comment
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      File.write(path, "%#{'x' * 1100}\n2 2 1\n1 2 3.5\n")
+      loaded = GSL::SpMatrix.fscanf(path)
+      assert_equal [2, 2], loaded.size
+      assert_equal 1, loaded.nnz
+      assert_abs loaded.get(0, 1), 3.5, 1e-12, 'comment longer than 1023 bytes still loads'
     end
   end
 

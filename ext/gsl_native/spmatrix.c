@@ -582,10 +582,11 @@ static VALUE rb_sp_fread_body(VALUE arg)
   return Qnil;
 }
 
-/* gsl_spmatrix_fscanf skips lines whose first character is '%' and then
-   reads size1, size2, nz with sscanf("%u"). A negative field wraps, and
-   the wrapped nz is passed to gsl_spmatrix_alloc_nzmax. Parse the same
-   header with signed integers, reject impossible sizes, then restore the
+/* gsl_spmatrix_fscanf skips lines whose first character is '%' and keeps
+   reading until sscanf("%u %u %u") matches. A negative field wraps, and
+   the wrapped nz is passed to gsl_spmatrix_alloc_nzmax. Scan the same
+   way with signed integers: skip a line that is not a header triple,
+   reject a triple that overflows or is out of range, then restore the
    stream so GSL still sees the original bytes. */
 static int rb_sp_parse_ll(const char **pp, long long *out)
 {
@@ -594,9 +595,39 @@ static int rb_sp_parse_ll(const char **pp, long long *out)
 
   errno = 0;
   *out = strtoll(p, &end, 10);
-  if (end == p || errno == ERANGE)
+  if (end == p)
     return 0;
+  if (errno == ERANGE)
+    return -1;
   *pp = end;
+  return 1;
+}
+
+/* Read one whole line, including a line longer than the old 1023-byte
+   fgets chunk. A '%' comment longer than that must be consumed through
+   its newline so the continuation is not judged as a header. */
+static int rb_sp_read_full_line(FILE *fp, char **line, size_t *cap)
+{
+  size_t len = 0;
+  int c;
+
+  if (*line == NULL) {
+    *cap = 256;
+    *line = ruby_xmalloc(*cap);
+  }
+
+  while ((c = getc(fp)) != EOF) {
+    if (len + 2 > *cap) {
+      *cap *= 2;
+      *line = ruby_xrealloc(*line, *cap);
+    }
+    (*line)[len++] = (char)c;
+    if (c == '\n')
+      break;
+  }
+  if (len == 0)
+    return 0;
+  (*line)[len] = '\0';
   return 1;
 }
 
@@ -630,33 +661,55 @@ static FILE *rb_sp_spill_stream(FILE *src)
   return tmp;
 }
 
+static void rb_sp_fscanf_reject(char *line, const char *message)
+{
+  ruby_xfree(line);
+  rb_raise(rb_eArgError, "%s", message);
+}
+
 static void rb_sp_fscanf_check_header(FILE *fp)
 {
-  char buf[1024];
+  char *line = NULL;
+  size_t cap = 0;
   long start = ftell(fp);
+  int found = 0;
 
   if (start < 0)
     rb_raise(rb_eIOError, "Cannot read sparse matrix header");
 
-  while (fgets(buf, (int)sizeof(buf), fp) != NULL) {
-    const char *p = buf;
+  while (rb_sp_read_full_line(fp, &line, &cap)) {
+    const char *p = line;
     long long size1, size2, nz;
     unsigned long long cells;
+    int parsed1, parsed2, parsed3;
 
-    if (buf[0] == '%')
+    if (line[0] == '%')
       continue;
 
-    if (!rb_sp_parse_ll(&p, &size1) ||
-        !rb_sp_parse_ll(&p, &size2) ||
-        !rb_sp_parse_ll(&p, &nz))
-      rb_raise(rb_eArgError, "invalid sparse matrix header");
+    parsed1 = rb_sp_parse_ll(&p, &size1);
+    if (parsed1 == 0)
+      continue;
+    if (parsed1 < 0)
+      rb_sp_fscanf_reject(line, "invalid sparse matrix header");
+
+    parsed2 = rb_sp_parse_ll(&p, &size2);
+    if (parsed2 == 0)
+      continue;
+    if (parsed2 < 0)
+      rb_sp_fscanf_reject(line, "invalid sparse matrix header");
+
+    parsed3 = rb_sp_parse_ll(&p, &nz);
+    if (parsed3 == 0)
+      continue;
+    if (parsed3 < 0)
+      rb_sp_fscanf_reject(line, "invalid sparse matrix header");
 
     if (size1 <= 0 || size2 <= 0 ||
         size1 > (long long)UINT_MAX || size2 > (long long)UINT_MAX)
-      rb_raise(rb_eArgError, "invalid sparse matrix dimensions");
+      rb_sp_fscanf_reject(line, "invalid sparse matrix dimensions");
 
     if (nz < 0 || nz > (long long)UINT_MAX)
-      rb_raise(rb_eArgError, "invalid sparse matrix nonzero count");
+      rb_sp_fscanf_reject(line, "invalid sparse matrix nonzero count");
 
     if ((unsigned long long)size1 > ULLONG_MAX / (unsigned long long)size2)
       cells = ULLONG_MAX;
@@ -664,10 +717,16 @@ static void rb_sp_fscanf_check_header(FILE *fp)
       cells = (unsigned long long)size1 * (unsigned long long)size2;
 
     if ((unsigned long long)nz > cells)
-      rb_raise(rb_eArgError, "sparse matrix nonzero count exceeds dimensions");
+      rb_sp_fscanf_reject(line, "sparse matrix nonzero count exceeds dimensions");
 
+    found = 1;
     break;
   }
+
+  ruby_xfree(line);
+
+  if (!found)
+    rb_raise(rb_eArgError, "invalid sparse matrix header");
 
   if (fseek(fp, start, SEEK_SET) != 0)
     rb_raise(rb_eIOError, "Cannot rewind sparse matrix stream");
