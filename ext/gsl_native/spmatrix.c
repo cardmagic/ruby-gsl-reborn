@@ -623,7 +623,10 @@ static FILE *rb_sp_spill_stream(FILE *src)
     fclose(tmp);
     rb_raise(rb_eIOError, "Cannot read sparse matrix stream");
   }
-  rewind(tmp);
+  if (fseek(tmp, 0, SEEK_SET) != 0) {
+    fclose(tmp);
+    rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+  }
   return tmp;
 }
 
