@@ -448,6 +448,7 @@ static VALUE rb_sp_tree_rebuild(VALUE obj)
 
 typedef struct {
   FILE *fp;
+  FILE *spill;
   int owned;
   int status;
   int close_errno;
@@ -522,6 +523,10 @@ static VALUE rb_sp_io_close(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
 
+  if (io->spill != NULL) {
+    fclose(io->spill);
+    io->spill = NULL;
+  }
   if (io->fp == NULL)
     return Qnil;
   if (io->owned)
@@ -595,6 +600,33 @@ static int rb_sp_parse_ll(const char **pp, long long *out)
   return 1;
 }
 
+/* A pipe or FIFO cannot rewind. Copy it to a temporary file so the header
+   check and gsl_spmatrix_fscanf still see the same bytes. gsl_spmatrix_fscanf
+   reads through EOF, so consuming the original stream matches the old path. */
+static FILE *rb_sp_spill_stream(FILE *src)
+{
+  FILE *tmp = tmpfile();
+  char buf[4096];
+  size_t n;
+
+  if (tmp == NULL)
+    rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+
+  clearerr(src);
+  while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
+    if (fwrite(buf, 1, n, tmp) != n) {
+      fclose(tmp);
+      rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+    }
+  }
+  if (ferror(src)) {
+    fclose(tmp);
+    rb_raise(rb_eIOError, "Cannot read sparse matrix stream");
+  }
+  rewind(tmp);
+  return tmp;
+}
+
 static void rb_sp_fscanf_check_header(FILE *fp)
 {
   char buf[1024];
@@ -641,10 +673,16 @@ static void rb_sp_fscanf_check_header(FILE *fp)
 static VALUE rb_sp_fscanf_body(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
+  FILE *scan = io->fp;
   gsl_spmatrix *created;
 
-  rb_sp_fscanf_check_header(io->fp);
-  created = gsl_spmatrix_fscanf(io->fp);
+  if (ftell(io->fp) < 0) {
+    io->spill = rb_sp_spill_stream(io->fp);
+    scan = io->spill;
+  }
+
+  rb_sp_fscanf_check_header(scan);
+  created = gsl_spmatrix_fscanf(scan);
 
   if (created == NULL)
     rb_raise(rb_eNoMemError, "gsl_spmatrix_fscanf failed");
@@ -681,6 +719,7 @@ static VALUE rb_sp_fscanf(VALUE klass, VALUE io)
   ctx.matrix = NULL;
   ctx.format = NULL;
   ctx.fp = NULL;
+  ctx.spill = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
   ctx.result = Qnil;
@@ -717,6 +756,7 @@ static VALUE rb_sp_fread(VALUE obj, VALUE io)
   ctx.matrix = rb_sp_matrix(obj);
   ctx.format = NULL;
   ctx.fp = NULL;
+  ctx.spill = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
   ctx.result = Qnil;

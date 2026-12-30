@@ -311,6 +311,12 @@ class SpMatrixTest < GSL::TestCase
       File.write(path, "1 1 -4\n")
       assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
 
+      File.write(path, "-1 1 0\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "1 -1 0\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
       File.write(path, "2 2 999999999999\n")
       assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
 
@@ -339,6 +345,18 @@ class SpMatrixTest < GSL::TestCase
       source.fprintf(path, '%.17g')
       loaded = GSL::SpMatrix.fscanf(path)
       assert loaded.equal(source)
+    end
+
+    reader, writer = IO.pipe
+    begin
+      writer.write("% comment\n2 2 1\n1 2 3.5\n")
+      writer.close
+      loaded = GSL::SpMatrix.fscanf(reader)
+      assert_equal [2, 2], loaded.size
+      assert_abs loaded.get(0, 1), 3.5, 1e-12, 'pipe stream still loads'
+    ensure
+      reader.close unless reader.closed?
+      writer.close unless writer.closed?
     end
   end
 
