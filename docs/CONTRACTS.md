@@ -9,9 +9,9 @@ Job names below are the `name:` fields (or job ids) in
 names are the ClusterFuzzLite targets built from `fuzz/` by
 `.clusterfuzzlite/build.sh`.
 
-`typed_io_fuzzer` is not on `main`. LeakSanitizer is not enabled in CI:
-the `Ruby 3.4 ASan/UBSan` jobs and the ClusterFuzzLite targets set
-`detect_leaks=0`. Enabling LeakSanitizer is planned.
+LeakSanitizer is not enabled in CI: the `Ruby 3.4 ASan/UBSan` jobs and
+the ClusterFuzzLite targets set `detect_leaks=0`. Enabling LeakSanitizer
+is planned.
 
 ## Bounded copies into fixed buffers
 
@@ -50,6 +50,11 @@ Enforced by:
   NArray filescan error path, and omits unless NArray is compiled in.
 - ClusterFuzzLite `io_fuzzer`, which drives the file parsers under the
   address sanitizer.
+- ClusterFuzzLite `typed_io_fuzzer`, built from `fuzz/typed_io_fuzzer.c`
+  ([#60](https://github.com/cardmagic/ruby-gsl-reborn/pull/60)). It
+  calls `SpMatrix.fscanf`, `fread`, `fprintf` and `fwrite` on COO, CCS
+  and CRS storage, and `fscanf` / `fread` on `Matrix::Int`,
+  `Matrix::Complex`, `Vector::Complex`, `Block::Int` and `Block::Byte`.
 - The `Ruby 3.4 ASan/UBSan` jobs catch use-after-free and similar
   sanitizer errors on those paths. They do not run LeakSanitizer.
 
@@ -74,11 +79,15 @@ Enforced by:
 - ClusterFuzzLite `numeric_fuzzer`, which calls allocation, element
   access, and subvector views with sizes, indices, and strides taken
   from the input.
+- ClusterFuzzLite `typed_io_fuzzer`, built from `fuzz/typed_io_fuzzer.c`
+  ([#60](https://github.com/cardmagic/ruby-gsl-reborn/pull/60)). It
+  passes the fuzz input to `SpMatrix.fscanf` and `SpMatrix.fread`, and
+  to `fscanf` / `fread` on `Matrix::Int`, `Matrix::Complex`,
+  `Vector::Complex`, `Block::Int` and `Block::Byte`. The harness caps
+  the matrix shapes it allocates; header sizes in the input file still
+  go through `SpMatrix.fscanf`.
 - The `Ruby 3.4 ASan/UBSan` jobs, which fail if an unchecked size still
   produces an out-of-bounds access in a path the suite exercises.
-
-`io_fuzzer` on `main` does not call `SpMatrix.fscanf`. That path is
-covered by the `spmatrix_test.rb` cases above.
 
 Example: [#63](https://github.com/cardmagic/ruby-gsl-reborn/pull/63)
 validates `SpMatrix.fscanf` text header sizes before GSL allocates.
