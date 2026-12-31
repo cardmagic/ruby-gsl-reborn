@@ -52,7 +52,7 @@ done
   -c "$FUZZ/io_fuzzer.c" -o "$WORK/io_fuzzer.o"
 "${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/numeric_fuzzer.c" -o "$WORK/numeric_fuzzer.o"
-$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+"${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/typed_io_fuzzer.c" -o "$WORK/typed_io_fuzzer.o"
 
 RUBY_LINK=(-lm)
