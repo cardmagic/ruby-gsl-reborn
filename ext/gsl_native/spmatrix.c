@@ -632,6 +632,16 @@ static FILE *rb_sp_spill_stream(FILE *src)
   return tmp;
 }
 
+/* gsl_spmatrix_fscanf calls gsl_spmatrix_alloc_nzmax in COO storage
+   before it reads any entry line. That allocates a work buffer of
+   max(size1, size2) doubles plus, for nz entries, two int index arrays,
+   a double data array and an AVL node pool. Estimate that memory and
+   reject a header whose allocation would be unreasonable so a short
+   header cannot make GSL ask malloc for gigabytes. 256 MiB leaves room
+   for text sparse files with millions of entries. */
+#define RB_SP_FSCANF_MAX_ALLOC ((unsigned long long)256 * 1024 * 1024)
+#define RB_SP_FSCANF_NZ_BYTES 64ULL
+
 static void rb_sp_fscanf_check_header(FILE *fp)
 {
   char buf[1024];
@@ -675,6 +685,16 @@ static void rb_sp_fscanf_check_header(FILE *fp)
 
     if ((unsigned long long)nz > cells)
       rb_raise(rb_eArgError, "sparse matrix nonzero count exceeds dimensions");
+
+    {
+      unsigned long long max_dim = (unsigned long long)(size1 > size2 ? size1 : size2);
+      unsigned long long entries = nz > 0 ? (unsigned long long)nz : 1ULL;
+      unsigned long long alloc = max_dim * sizeof(double) +
+                                 entries * RB_SP_FSCANF_NZ_BYTES;
+
+      if (alloc > RB_SP_FSCANF_MAX_ALLOC)
+        rb_raise(rb_eArgError, "sparse matrix header requests too much memory");
+    }
 
     found = 1;
     break;

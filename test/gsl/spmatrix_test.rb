@@ -331,6 +331,29 @@ class SpMatrixTest < GSL::TestCase
     end
   end
 
+  def test_fscanf_rejects_headers_that_request_huge_allocations
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      # gsl_spmatrix_alloc_nzmax sizes its work buffer by the larger
+      # dimension and its entry arrays by nz, so a tiny header can ask
+      # for gigabytes before any entry line is read.
+      [
+        "888888885 3 33\n",
+        "777777777\v777773 0 00\n",
+        "4294967295 1 1\n",
+        "4294967295 4294967295 0\n",
+        "100000000 1 0\n",
+        "1000000 1000000 9000000\n"
+      ].each do |header|
+        File.write(path, header)
+        assert_raise(ArgumentError, "expected ArgumentError for #{header.inspect}") do
+          GSL::SpMatrix.fscanf(path)
+        end
+      end
+    end
+  end
+
   def test_fscanf_skips_blank_lines_before_header
     omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
 
