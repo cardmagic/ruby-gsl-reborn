@@ -91,6 +91,7 @@ Use the accessor macros in `include/rb_gsl_common.h`, such as `Data_Get_Vector` 
 - Guard a newer GSL API with a `GSL_2_x_LATER` macro. `extconf.rb` defines `GSL_2_0_LATER`, `GSL_2_1_LATER`, and the later 2.x names from the linked GSL version. Guard one function or header with `HAVE_*`.
 - The build must stay clean with `-DGSL_DISABLE_DEPRECATED`.
 - Keep `require "gsl"`, `lib/gsl.rb`, and the `GSL` module unchanged. This gem is a drop-in for rb-gsl.
+- C extension boundary contracts are listed in [docs/CONTRACTS.md](docs/CONTRACTS.md).
 
 ### Build configuration
 
