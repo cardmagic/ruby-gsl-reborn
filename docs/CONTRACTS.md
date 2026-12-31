@@ -55,6 +55,11 @@ Enforced by:
   calls `SpMatrix.fscanf`, `fread`, `fprintf` and `fwrite` on COO, CCS
   and CRS storage, and `fscanf` / `fread` on `Matrix::Int`,
   `Matrix::Complex`, `Vector::Complex`, `Block::Int` and `Block::Byte`.
+  That is path coverage under the address sanitizer. The harness turns
+  the GSL error handler off, `gsl_fuzz_reset` closes leftover
+  `/tmp/gsl_fuzz_*` descriptors, and the target sets `detect_leaks=0`,
+  so it does not check that a raise released the `FILE*`. The
+  descriptor-count tests above do that check.
 - The `Ruby 3.4 ASan/UBSan` jobs catch use-after-free and similar
   sanitizer errors on those paths. They do not run LeakSanitizer.
 
