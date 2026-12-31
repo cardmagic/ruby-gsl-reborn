@@ -5,17 +5,17 @@ function compile_and_test {
   rake compile --silent --quiet
   rake test  
 }
-echo "Testing without NMATRIX or NARRAY...\n\n"
+printf '%s\n\n' 'Testing without NMATRIX or NARRAY...'
 unset NMATRIX
 unset NARRAY
 compile_and_test
 
-echo "Testing with NMATRIX=1...\n\n"
+printf '%s\n\n' 'Testing with NMATRIX=1...'
 export NMATRIX=1
 compile_and_test
 unset NMATRIX
 
-echo "Testing with NARRAY=1...\n\n"
+printf '%s\n\n' 'Testing with NARRAY=1...'
 export NARRAY=1
 compile_and_test
 unset NARRAY

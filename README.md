@@ -201,11 +201,11 @@ Upstream notes on NMatrix-compatible methods are in the [SciRuby/rb-gsl docs](ht
 ## Reference
 
 The Ruby/GSL reference manual follows and borrows large parts of the GSL reference manual.
-See the files under `rdoc/`.
+See the files under [`rdoc/`](https://github.com/cardmagic/ruby-gsl-reborn/tree/main/rdoc).
 
 ## Examples
 
-See scripts in the `examples/` and `test/` directories.
+See scripts in the [`examples/`](https://github.com/cardmagic/ruby-gsl-reborn/tree/main/examples) and [`test/`](https://github.com/cardmagic/ruby-gsl-reborn/tree/main/test) directories.
 
 ## Related projects
 

@@ -16,6 +16,7 @@
 #include "include/rb_gsl_array.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <gsl/gsl_spmatrix.h>
@@ -447,6 +448,7 @@ static VALUE rb_sp_tree_rebuild(VALUE obj)
 
 typedef struct {
   FILE *fp;
+  FILE *spill;
   int owned;
   int status;
   int close_errno;
@@ -521,6 +523,10 @@ static VALUE rb_sp_io_close(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
 
+  if (io->spill != NULL) {
+    fclose(io->spill);
+    io->spill = NULL;
+  }
   if (io->fp == NULL)
     return Qnil;
   if (io->owned)
@@ -576,10 +582,124 @@ static VALUE rb_sp_fread_body(VALUE arg)
   return Qnil;
 }
 
+/* gsl_spmatrix_fscanf reads 1024-byte fgets chunks, skips a chunk whose
+   first character is '%', and takes the first other chunk where
+   sscanf("%u %u %u") returns 3. A negative field wraps, and the wrapped
+   nz is passed to gsl_spmatrix_alloc_nzmax. Scan those same chunks, then
+   validate the chunk GSL would accept with signed bounds checks. */
+static int rb_sp_parse_ll(const char **pp, long long *out)
+{
+  char *end = NULL;
+  const char *p = *pp;
+
+  errno = 0;
+  *out = strtoll(p, &end, 10);
+  if (end == p)
+    return 0;
+  if (errno == ERANGE)
+    return -1;
+  *pp = end;
+  return 1;
+}
+
+/* A pipe or FIFO cannot rewind. Copy it to a temporary file so the header
+   check and gsl_spmatrix_fscanf still see the same bytes. gsl_spmatrix_fscanf
+   reads through EOF, so consuming the original stream matches the old path. */
+static FILE *rb_sp_spill_stream(FILE *src)
+{
+  FILE *tmp = tmpfile();
+  char buf[4096];
+  size_t n;
+
+  if (tmp == NULL)
+    rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+
+  clearerr(src);
+  while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
+    if (fwrite(buf, 1, n, tmp) != n) {
+      fclose(tmp);
+      rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+    }
+  }
+  if (ferror(src)) {
+    fclose(tmp);
+    rb_raise(rb_eIOError, "Cannot read sparse matrix stream");
+  }
+  if (fseek(tmp, 0, SEEK_SET) != 0) {
+    fclose(tmp);
+    rb_raise(rb_eIOError, "Cannot buffer sparse matrix stream");
+  }
+  return tmp;
+}
+
+static void rb_sp_fscanf_check_header(FILE *fp)
+{
+  char buf[1024];
+  long start = ftell(fp);
+  int found = 0;
+
+  if (start < 0)
+    rb_raise(rb_eIOError, "Cannot read sparse matrix header");
+
+  /* Same loop as gsl_spmatrix_fscanf: 1024-byte fgets chunks, skip a
+     chunk that starts with '%', and stop at the first chunk sscanf
+     accepts as three unsigned fields. */
+  while (fgets(buf, (int)sizeof(buf), fp) != NULL) {
+    unsigned int size1_u, size2_u, nz_u;
+    const char *p = buf;
+    long long size1, size2, nz;
+    unsigned long long cells;
+
+    if (buf[0] == '%')
+      continue;
+
+    if (sscanf(buf, "%u %u %u", &size1_u, &size2_u, &nz_u) != 3)
+      continue;
+
+    if (rb_sp_parse_ll(&p, &size1) <= 0 ||
+        rb_sp_parse_ll(&p, &size2) <= 0 ||
+        rb_sp_parse_ll(&p, &nz) <= 0)
+      rb_raise(rb_eArgError, "invalid sparse matrix header");
+
+    if (size1 <= 0 || size2 <= 0 ||
+        size1 > (long long)UINT_MAX || size2 > (long long)UINT_MAX)
+      rb_raise(rb_eArgError, "invalid sparse matrix dimensions");
+
+    if (nz < 0 || nz > (long long)UINT_MAX)
+      rb_raise(rb_eArgError, "invalid sparse matrix nonzero count");
+
+    if ((unsigned long long)size1 > ULLONG_MAX / (unsigned long long)size2)
+      cells = ULLONG_MAX;
+    else
+      cells = (unsigned long long)size1 * (unsigned long long)size2;
+
+    if ((unsigned long long)nz > cells)
+      rb_raise(rb_eArgError, "sparse matrix nonzero count exceeds dimensions");
+
+    found = 1;
+    break;
+  }
+
+  if (!found)
+    rb_raise(rb_eArgError, "invalid sparse matrix header");
+
+  if (fseek(fp, start, SEEK_SET) != 0)
+    rb_raise(rb_eIOError, "Cannot rewind sparse matrix stream");
+}
+
 static VALUE rb_sp_fscanf_body(VALUE arg)
 {
   rb_sp_io *io = (rb_sp_io *)arg;
-  gsl_spmatrix *created = gsl_spmatrix_fscanf(io->fp);
+  FILE *scan = io->fp;
+  gsl_spmatrix *created;
+
+  if (ftell(io->fp) < 0) {
+    io->spill = rb_sp_spill_stream(io->fp);
+    scan = io->spill;
+  }
+
+  rb_sp_fscanf_check_header(scan);
+  created = gsl_spmatrix_fscanf(scan);
 
   if (created == NULL)
     rb_raise(rb_eNoMemError, "gsl_spmatrix_fscanf failed");
@@ -616,6 +736,7 @@ static VALUE rb_sp_fscanf(VALUE klass, VALUE io)
   ctx.matrix = NULL;
   ctx.format = NULL;
   ctx.fp = NULL;
+  ctx.spill = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
   ctx.result = Qnil;
@@ -652,6 +773,7 @@ static VALUE rb_sp_fread(VALUE obj, VALUE io)
   ctx.matrix = rb_sp_matrix(obj);
   ctx.format = NULL;
   ctx.fp = NULL;
+  ctx.spill = NULL;
   ctx.owned = 0;
   ctx.status = GSL_SUCCESS;
   ctx.result = Qnil;

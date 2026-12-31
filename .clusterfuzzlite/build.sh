@@ -26,20 +26,31 @@ GSL_CFLAGS="$(pkg-config --cflags gsl 2>/dev/null || true)"
 # interp2d.c, test GSL_2_0_LATER before they include gsl_config.h.
 GSL_DEFS="$(sed -n 's/^#define \([A-Za-z0-9_][A-Za-z0-9_]*\) 1$/-D\1/p' "$EXT/gsl_config.h" | tr '\n' ' ')"
 
+# OSS-Fuzz supplies whitespace-delimited compiler commands and flags.
+# Split those arguments once without expanding filesystem glob patterns.
+read -r -a cc <<< "${CC//$'\n'/ }"
+read -r -a cxx <<< "${CXX//$'\n'/ }"
+# CFLAGS may be empty, but it is provided by the builder, not CXXFLAGS.
+: "${CFLAGS?}"
+read -r -a c_compile_flags <<< "${CFLAGS//$'\n'/ }"
+read -r -a cxx_compile_flags <<< "${CXXFLAGS//$'\n'/ }"
+read -r -a gsl_compile_flags <<< "${GSL_CFLAGS//$'\n'/ }"
+read -r -a gsl_feature_defs <<< "${GSL_DEFS//$'\n'/ }"
+read -r -a fuzzing_engine <<< "${LIB_FUZZING_ENGINE//$'\n'/ }"
+
 OBJS=()
 for src in "$EXT"/*.c; do
   obj="$WORK/$(basename "$src" .c).o"
-  # shellcheck disable=SC2086
-  $CC $CFLAGS -fPIC -I"$EXT" -I"$EXT/include" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
-    $GSL_CFLAGS $GSL_DEFS -c "$src" -o "$obj"
+  "${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$EXT" -I"$EXT/include" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+    "${gsl_compile_flags[@]}" "${gsl_feature_defs[@]}" -c "$src" -o "$obj"
   OBJS+=("$obj")
 done
 
-$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+"${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/gsl_embed.c" -o "$WORK/gsl_embed.o"
-$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+"${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/io_fuzzer.c" -o "$WORK/io_fuzzer.o"
-$CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+"${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/numeric_fuzzer.c" -o "$WORK/numeric_fuzzer.o"
 $CC $CFLAGS -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/typed_io_fuzzer.c" -o "$WORK/typed_io_fuzzer.o"
@@ -60,7 +71,7 @@ for dir in \
 done
 
 if [ -n "$RUBY_LIB_FILE" ]; then
-  RUBY_LINK+=("$RUBY_LIB_FILE" -Wl,-rpath,'$ORIGIN')
+  RUBY_LINK+=("$RUBY_LIB_FILE" "-Wl,-rpath,\$ORIGIN")
 elif [ -f "$RUBY_LIB/libruby-static.a" ]; then
   RUBY_LINK+=("$RUBY_LIB/libruby-static.a" -lz -lrt -lgmp -ldl -lcrypt -lpthread)
 else
@@ -71,16 +82,17 @@ fi
 
 GSL_LIBS=(-lgsl -lgslcblas)
 if pkg-config --exists gsl; then
-  # shellcheck disable=SC2207
-  GSL_LIBS=($(pkg-config --libs gsl))
+  gsl_link_flags="$(pkg-config --libs gsl)"
+  read -r -a GSL_LIBS <<< "${gsl_link_flags//$'\n'/ }"
 fi
 
 # Some clang installs do not search the GCC directory that holds the
 # unversioned libstdc++.so symlink. Add it when the driver cannot find it.
-if ! $CXX -print-file-name=libstdc++.so | grep -q /; then
+if ! "${cxx[@]}" -print-file-name=libstdc++.so | grep -q /; then
   for d in /usr/lib/gcc/x86_64-linux-gnu/* /usr/lib/gcc/aarch64-linux-gnu/*; do
     if [ -e "$d/libstdc++.so" ]; then
       CXXFLAGS="$CXXFLAGS -L$d"
+      cxx_compile_flags+=("-L$d")
       break
     fi
   done
@@ -89,8 +101,8 @@ fi
 link_target() {
   local harness_obj="$1"
   local output="$2"
-  $CXX $CXXFLAGS "$harness_obj" "$WORK/gsl_embed.o" "${OBJS[@]}" \
-    "${GSL_LIBS[@]}" "${RUBY_LINK[@]}" -o "$output" $LIB_FUZZING_ENGINE
+  "${cxx[@]}" "${cxx_compile_flags[@]}" "$harness_obj" "$WORK/gsl_embed.o" "${OBJS[@]}" \
+    "${GSL_LIBS[@]}" "${RUBY_LINK[@]}" -o "$output" "${fuzzing_engine[@]}"
 }
 
 link_target "$WORK/io_fuzzer.o" "$OUT/io_fuzzer"
@@ -119,7 +131,7 @@ copy_libs "$OUT/numeric_fuzzer"
 copy_libs "$OUT/typed_io_fuzzer"
 for lib in "$OUT"/*.so*; do
   [ -e "$lib" ] || continue
-  patchelf --set-rpath '$ORIGIN' "$lib" || true
+  patchelf --set-rpath "\$ORIGIN" "$lib" || true
   copy_libs "$lib"
 done
 
