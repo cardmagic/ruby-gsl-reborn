@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `GSL::SpMatrix.fscanf` checks the text header before GSL allocates. It skips the same non-header lines GSL skips, including blank lines and long `%` comments, then rejects a header whose fields overflow, are negative, or exceed the matrix size. A file with no header raises `ArgumentError` instead of wrapping into a huge allocation.
+- `GSL::SpMatrix.fscanf` checks the text header before GSL allocates. It scans the same 1024-byte chunks as `gsl_spmatrix_fscanf`, then rejects a header whose fields overflow, are negative, or exceed the matrix size. A file with no header raises `ArgumentError` instead of wrapping into a huge allocation.
 - File I/O methods for `Vector`, `Matrix`, `Block`, `Histogram`, `Histogram2d`, `Histogram3d`, and the complex `Vector` and `Matrix` types no longer leak the `FILE` handle when a GSL error raises partway through the call. This covers `fscanf`, `fread`, `fwrite`, `fprintf`, and the `fread2`/`fwrite2` block variants where a type defines them. Each runs its GSL call under an `rb_ensure` guard that closes the handle it opened on every exit path, and a `File` object passed in by the caller is left open.
 
 ## 2.5.0

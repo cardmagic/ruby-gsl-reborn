@@ -355,6 +355,32 @@ class SpMatrixTest < GSL::TestCase
     end
   end
 
+  def test_fscanf_rejects_header_text_in_long_line_continuations
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      # GSL fgets reads 1023 bytes, so the continuation "1 1 -4" is the
+      # chunk GSL would treat as the header.
+      File.write(path, "%#{'x' * 1022}1 1 -4\n2 2 1\n1 2 3.5\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+
+      File.write(path, "#{'y' * 1023}1 1 -4\n2 2 1\n1 2 3.5\n")
+      assert_raise(ArgumentError) { GSL::SpMatrix.fscanf(path) }
+    end
+  end
+
+  def test_fscanf_reads_header_after_long_comment_with_non_numeric_continuation
+    omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
+
+    with_temp('.txt') do |path|
+      File.write(path, "%#{'x' * 1022}not a header\n2 2 1\n1 2 3.5\n")
+      loaded = GSL::SpMatrix.fscanf(path)
+      assert_equal [2, 2], loaded.size
+      assert_equal 1, loaded.nnz
+      assert_abs loaded.get(0, 1), 3.5, 1e-12, 'non-numeric continuation still reaches the header'
+    end
+  end
+
   def test_fscanf_reads_header_after_percent_comments
     omit 'sparse I/O requires GSL 2.2' unless self.class.gsl_at_least?(2, 2)
 
