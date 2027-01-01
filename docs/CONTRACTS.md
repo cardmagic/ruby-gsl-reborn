@@ -86,6 +86,11 @@ Enforced by:
 - ClusterFuzzLite `numeric_fuzzer`, which calls allocation, element
   access, and subvector views with sizes, indices, and strides taken
   from the input.
+- ClusterFuzzLite `linalg_fuzzer`, built from `fuzz/linalg_fuzzer.c`.
+  It caps the matrix, vector, permutation, and combination dimensions
+  it builds at 8 and drives the LU, QR, SV, and Cholesky decompositions
+  and solves, plus permutation and combination operations, with indices
+  taken from the input.
 - ClusterFuzzLite `typed_io_fuzzer`, built from `fuzz/typed_io_fuzzer.c`
   ([#60](https://github.com/cardmagic/ruby-gsl-reborn/pull/60)). It
   passes the fuzz input to `SpMatrix.fscanf` and `SpMatrix.fread`, and
