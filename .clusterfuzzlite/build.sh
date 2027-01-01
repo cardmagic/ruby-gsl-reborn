@@ -54,6 +54,8 @@ done
   -c "$FUZZ/numeric_fuzzer.c" -o "$WORK/numeric_fuzzer.o"
 "${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
   -c "$FUZZ/typed_io_fuzzer.c" -o "$WORK/typed_io_fuzzer.o"
+"${cc[@]}" "${c_compile_flags[@]}" -fPIC -I"$FUZZ" -I"$RUBY_HDR" -I"$RUBY_ARCHHDR" \
+  -c "$FUZZ/linalg_fuzzer.c" -o "$WORK/linalg_fuzzer.o"
 
 RUBY_LINK=(-lm)
 RUBY_LIB_FILE=""
@@ -108,6 +110,7 @@ link_target() {
 link_target "$WORK/io_fuzzer.o" "$OUT/io_fuzzer"
 link_target "$WORK/numeric_fuzzer.o" "$OUT/numeric_fuzzer"
 link_target "$WORK/typed_io_fuzzer.o" "$OUT/typed_io_fuzzer"
+link_target "$WORK/linalg_fuzzer.o" "$OUT/linalg_fuzzer"
 
 # Copy shared libraries the run image will not have, except the C library.
 copy_libs() {
@@ -129,6 +132,7 @@ copy_libs() {
 copy_libs "$OUT/io_fuzzer"
 copy_libs "$OUT/numeric_fuzzer"
 copy_libs "$OUT/typed_io_fuzzer"
+copy_libs "$OUT/linalg_fuzzer"
 for lib in "$OUT"/*.so*; do
   [ -e "$lib" ] || continue
   patchelf --set-rpath "\$ORIGIN" "$lib" || true
@@ -137,7 +141,7 @@ done
 
 # Ruby keeps VM allocations until process shutdown. Disable leak reports
 # and the stack-use-after-return checks that conflict with Ruby's setjmp.
-for target in io_fuzzer numeric_fuzzer typed_io_fuzzer; do
+for target in io_fuzzer numeric_fuzzer typed_io_fuzzer linalg_fuzzer; do
   cat > "$OUT/${target}.options" <<'EOF'
 [asan]
 detect_leaks=0
@@ -148,3 +152,6 @@ done
 
 # Seed corpus with valid sparse text and binary files plus typed dense binaries.
 zip -q -j "$OUT/typed_io_fuzzer_seed_corpus.zip" "$FUZZ/typed_io_seed_corpus"/*
+
+# Seed corpus with shapes that hit square, rectangular, 1x1, and 0x0 cases.
+zip -q -j "$OUT/linalg_fuzzer_seed_corpus.zip" "$FUZZ/linalg_seed_corpus"/*
