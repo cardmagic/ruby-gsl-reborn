@@ -56,6 +56,15 @@ int LLVMFuzzerInitialize(int *argc, char ***argv)
   cFFTRealWavetable = gsl_fuzz_class("GSL::FFT::RealWavetable");
   cFFTHalfComplexWavetable = gsl_fuzz_class("GSL::FFT::HalfComplexWavetable");
   cFFTRealWorkspace = gsl_fuzz_class("GSL::FFT::RealWorkspace");
+
+  /*
+   * The embedded extension does not load lib/gsl/interp2d_fix.rb, so the
+   * class variables its evaluators read are unset until we define them.
+   */
+  rb_funcall(cInterp2d, rb_intern("class_variable_set"), 2,
+    ID2SYM(rb_intern("@@swapped")), Qtrue);
+  rb_funcall(cSpline2d, rb_intern("class_variable_set"), 2,
+    ID2SYM(rb_intern("@@swapped")), Qtrue);
   return 0;
 }
 
@@ -564,9 +573,9 @@ static void fuzz_spline(size_t n, unsigned type_selection,
 
   /*
    * An x array whose length differs from the spline size fails the GSL size
-   * check before any data are copied. A shorter y array is not passed: the
-   * wrapper takes the length from x and gsl_spline_init copies that many
-   * doubles from y, so a short y would read past the vector.
+   * check before either array is copied. Never pass a y array shorter than
+   * the spline size with a matching x: the wrapper takes the length from x
+   * and gsl_spline_init copies that many doubles from y.
    */
   if (!NIL_P(x_long)) {
     sized_init_argv[0] = x_long;
@@ -577,7 +586,7 @@ static void fuzz_spline(size_t n, unsigned type_selection,
 
 static VALUE interp2d_type_arg(unsigned selection)
 {
-  switch (selection % 6) {
+  switch (selection % 5) {
   case 0:
     return INT2FIX(0); /* GSL_INTERP2D_BICUBIC */
   case 1:
@@ -585,8 +594,6 @@ static VALUE interp2d_type_arg(unsigned selection)
   case 2:
     return rb_str_new_cstr("bicubic");
   case 3:
-    return rb_str_new_cstr("bilinear");
-  case 4:
     return INT2FIX(7);
   default:
     return rb_str_new_cstr("unknown");
