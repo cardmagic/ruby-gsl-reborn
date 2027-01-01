@@ -78,4 +78,51 @@ EOF
       end
     end
   end
+
+  def test_alloc_rejects_mismatched_z_length
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    short_z = GSL::Vector.alloc(Array.new(8, 0.0))
+    long_z = GSL::Vector.alloc(Array.new(10, 0.0))
+    assert_raise(ArgumentError) { GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, x, y, short_z) }
+    assert_raise(ArgumentError) { GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, x, y, long_z) }
+  end
+
+  def test_init_rejects_mismatched_lengths
+    i2d = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, 3, 3)
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    z = GSL::Vector.alloc(Array.new(9) { |i| i.to_f })
+    assert_raise(ArgumentError) { i2d.init(GSL::Vector.alloc(0.0, 1.0), y, z) }
+    assert_raise(ArgumentError) { i2d.init(x, GSL::Vector.alloc(0.0, 1.0), z) }
+    assert_raise(ArgumentError) { i2d.init(GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0), y, z) }
+    assert_raise(ArgumentError) { i2d.init(x, y, GSL::Vector.alloc(Array.new(8, 0.0))) }
+    assert_raise(ArgumentError) { i2d.init(x, y, GSL::Vector.alloc(Array.new(10, 0.0))) }
+  end
+
+  def test_init_accepts_matching_lengths
+    i2d = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, 3, 3)
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    z = GSL::Vector.alloc(Array.new(9) { |i| i.to_f })
+    i2d.init(x, y, z)
+    assert_rel 4.0, i2d.eval(1.0, 1.0), 1e-12, 'bilinear center'
+  end
+
+  def test_rejects_non_contiguous_vectors
+    base = GSL::Vector.alloc(*(0..8).map(&:to_f))
+    strided3 = base.subvector(0, 2, 3)
+    long_base = GSL::Vector.alloc(*(0..17).map(&:to_f))
+    strided9 = long_base.subvector(0, 2, 9)
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    z = GSL::Vector.alloc(Array.new(9) { |i| i.to_f })
+    assert_raise(ArgumentError) { GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, strided3, y, z) }
+    assert_raise(ArgumentError) { GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, x, strided3, z) }
+    assert_raise(ArgumentError) { GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, x, y, strided9) }
+    i2d = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, 3, 3)
+    assert_raise(ArgumentError) { i2d.init(strided3, y, z) }
+    assert_raise(ArgumentError) { i2d.init(x, strided3, z) }
+    assert_raise(ArgumentError) { i2d.init(x, y, strided9) }
+  end
 end if GSL::GSL_VERSION >= '2.0'

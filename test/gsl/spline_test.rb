@@ -75,4 +75,70 @@ class SplineTest < GSL::TestCase
     refute accel_ref.weakref_alive?, 'accel wrapper was not collected'
     assert_equal 1, @spline.find(@x, 1.5)
   end
+
+  def test_alloc_rejects_unequal_lengths
+    assert_raise(ArgumentError) do
+      GSL::Spline.alloc('cspline', GSL::Vector.alloc(0.0, 1.0, 2.0), GSL::Vector.alloc(1.0, 4.0))
+    end
+    assert_raise(ArgumentError) do
+      GSL::Spline.alloc('cspline', GSL::Vector.alloc(0.0, 1.0), GSL::Vector.alloc(1.0, 4.0, 9.0))
+    end
+    assert_raise(ArgumentError) do
+      GSL::Spline.alloc('cspline', GSL::Vector.alloc(0), GSL::Vector.alloc(1.0, 4.0, 9.0))
+    end
+  end
+
+  def test_alloc_accepts_matching_lengths
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(1.0, 4.0, 9.0)
+    expected = @spline.eval(0.5)
+    assert_rel expected, GSL::Spline.alloc('cspline', x, y).eval(0.5), 1e-12, 'alloc'
+    assert_rel expected, GSL::Spline.alloc('cspline', x, y, 3).eval(0.5), 1e-12,
+               'matching explicit size'
+  end
+
+  def test_alloc_rejects_conflicting_size
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(1.0, 4.0, 9.0)
+    assert_raise(ArgumentError) { GSL::Spline.alloc('cspline', x, y, 4) }
+    assert_raise(ArgumentError) { GSL::Spline.alloc('cspline', 4, x, y) }
+  end
+
+  def test_alloc_rejects_non_contiguous_vectors
+    base = GSL::Vector.alloc(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+    strided = base.subvector(0, 2, 3)
+    assert_raise(ArgumentError) { GSL::Spline.alloc('cspline', strided, @y) }
+    assert_raise(ArgumentError) { GSL::Spline.alloc('cspline', @x, strided) }
+  end
+
+  def test_init_rejects_mismatched_lengths
+    assert_raise(ArgumentError) { @spline.init(@x, GSL::Vector.alloc(1.0, 4.0)) }
+    assert_raise(ArgumentError) { @spline.init(@x, GSL::Vector.alloc(1.0, 4.0, 9.0, 16.0)) }
+    assert_raise(ArgumentError) { @spline.init(@x.to_a, [1.0, 4.0]) }
+    assert_raise(ArgumentError) { @spline.init(@x.to_a, [1.0, 4.0, 9.0, 16.0]) }
+    assert_raise(ArgumentError) { @spline.init([0.0, 1.0], [1.0, 4.0]) }
+    assert_raise(ArgumentError) do
+      @spline.init(GSL::Vector.alloc(0.0, 1.0), GSL::Vector.alloc(1.0, 4.0))
+    end
+    assert_raise(ArgumentError) { @spline.init(GSL::Vector.alloc(0), @y) }
+    assert_raise(ArgumentError) { @spline.init([], []) }
+  end
+
+  def test_init_accepts_arrays_and_vectors
+    expected = @spline.eval(0.5)
+    @spline.init(@x.to_a, @y.to_a)
+    assert_rel expected, @spline.eval(0.5), 1e-12, 'array input'
+    @spline.init(@x, @y)
+    assert_rel expected, @spline.eval(0.5), 1e-12, 'vector input'
+  end
+
+  def test_init_rejects_mismatched_narray_lengths
+    omit 'NArray support not compiled in' unless GSL.have_narray?
+    expected = @spline.eval(0.5)
+    x = NArray.to_na([0.0, 1.0, 2.0])
+    assert_raise(ArgumentError) { @spline.init(x, NArray.to_na([1.0, 4.0])) }
+    assert_raise(ArgumentError) { @spline.init(x, NArray.to_na([1.0, 4.0, 9.0, 16.0])) }
+    @spline.init(x, NArray.to_na([1.0, 4.0, 9.0]))
+    assert_rel expected, @spline.eval(0.5), 1e-12, 'narray input'
+  end
 end
