@@ -60,11 +60,16 @@ int LLVMFuzzerInitialize(int *argc, char ***argv)
   /*
    * The embedded extension does not load lib/gsl/interp2d_fix.rb, so the
    * class variables its evaluators read are unset until we define them.
+   * Older GSL builds lack these classes; gsl_fuzz_class returns nil then.
    */
-  rb_funcall(cInterp2d, rb_intern("class_variable_set"), 2,
-    ID2SYM(rb_intern("@@swapped")), Qtrue);
-  rb_funcall(cSpline2d, rb_intern("class_variable_set"), 2,
-    ID2SYM(rb_intern("@@swapped")), Qtrue);
+  if (!NIL_P(cInterp2d)) {
+    rb_funcall(cInterp2d, rb_intern("class_variable_set"), 2,
+      ID2SYM(rb_intern("@@swapped")), Qtrue);
+  }
+  if (!NIL_P(cSpline2d)) {
+    rb_funcall(cSpline2d, rb_intern("class_variable_set"), 2,
+      ID2SYM(rb_intern("@@swapped")), Qtrue);
+  }
   return 0;
 }
 
@@ -160,7 +165,11 @@ static VALUE build_monotonic_vector(size_t n, int reverse,
   VALUE argv[1];
   size_t i;
 
-  for (i = 0; i < n && i < MAX_MONO; i++) {
+  if (n > MAX_MONO) {
+    return Qnil;
+  }
+
+  for (i = 0; i < n; i++) {
     double step = 0.25 + fmod(fabs(gsl_fuzz_double(data, size, offset)), 1.5);
     acc += step;
     values[i] = acc;
@@ -637,6 +646,11 @@ static void fuzz_interp2d(size_t xsize, size_t ysize, unsigned type_selection,
   qx_vector = build_query_vector(2, xlo, xhi, data, size, offset);
   qy_vector = build_query_vector(2, ylo, yhi, data, size, offset);
 
+  /*
+   * Only eval receives mismatched lengths. The init wrappers pass the array
+   * lengths to GSL without checking them against the grid, so a mismatch
+   * would read past the shorter array instead of raising.
+   */
   /* Interp2d: allocate by size, then initialize with full-length arrays. */
   init_args[0] = type_arg;
   init_args[1] = SIZET2NUM(xsize);
@@ -651,10 +665,6 @@ static void fuzz_interp2d(size_t xsize, size_t ysize, unsigned type_selection,
   }
 
   /* Interp2d: allocate with arrays directly. */
-  eval_args[0] = type_arg;
-  eval_args[1] = x;
-  eval_args[2] = y;
-  eval_args[3] = z;
   active = Qnil;
   if (have_grid) {
     VALUE alloc_args[4];
