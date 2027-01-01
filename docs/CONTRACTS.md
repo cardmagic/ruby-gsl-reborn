@@ -98,6 +98,13 @@ Enforced by:
   `Vector::Complex`, `Block::Int` and `Block::Byte`. The harness caps
   the matrix shapes it allocates; header sizes in the input file still
   go through `SpMatrix.fscanf`.
+- ClusterFuzzLite `fft_interp_fuzzer`, built from
+  `fuzz/fft_interp_fuzzer.c`. It caps FFT lengths, interpolation point
+  counts, and 2-D grid sizes at small bounds and drives the complex,
+  real, and half-complex FFT transforms, the FFT wavetable and
+  workspace allocators, and 1-D and 2-D interpolation and spline
+  alloc/init/eval/find paths with fuzz-chosen lengths, strides, array
+  sizes, and query points, including the size-mismatch checks.
 - The `Ruby 3.4 ASan/UBSan` jobs, which fail if an unchecked size still
   produces an out-of-bounds access in a path the suite exercises.
 
