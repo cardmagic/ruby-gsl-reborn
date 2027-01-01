@@ -285,9 +285,10 @@ static void fuzz_permutation(size_t n, const uint8_t *data, size_t size, size_t 
   (void)gsl_fuzz_call(perm, rb_intern("reverse"), 0, NULL);
 
   /* The remaining operations index the permutation by value; an
-     out-of-range or duplicate value would read and write past the ends
-     of the vectors they permute. #valid returns the GSL status code,
-     where zero means the entries form a true permutation. */
+     out-of-range value reads and writes past the ends of the vectors
+     they permute, and a duplicate value loops forever. #valid checks
+     the entries through GSL, whose error handler raises for both
+     cases; gsl_fuzz_call turns that exception into nil. */
   gate = gsl_fuzz_call(perm, rb_intern("valid"), 0, NULL);
   if (NIL_P(gate) || !RB_INTEGER_TYPE_P(gate) || NUM2INT(gate) != 0) {
     return;
