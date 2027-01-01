@@ -209,32 +209,61 @@ static VALUE rb_gsl_interp_find(VALUE obj, VALUE vv, VALUE xx)
 {
   rb_gsl_interp *rgi = NULL;
   double *ptr = NULL, x;
-  size_t size, stride, index;
+  size_t size, stride, index, owner_size;
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
+  owner_size = rgi->p->size;
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (rgi->a->cache >= size - 1) gsl_interp_accel_reset(rgi->a);
   x = NUM2DBL(xx);
   index = gsl_interp_accel_find(rgi->a, ptr, size, x);
+  /* A lookup in a longer vector can leave a cache index past the
+     interpolation's own array, which eval reuses this accelerator with. */
+  if (owner_size < 2 || rgi->a->cache >= owner_size - 1) gsl_interp_accel_reset(rgi->a);
   RB_GC_GUARD(vv);
   return INT2FIX((int) index);
+}
+
+/* Accelerator wrappers from Interp#accel and Spline#accel keep their owner
+   in the __gsl_parent__ ivar set by rb_gsl_keep_parent. Return the length
+   of the array that owner evaluates on, or 0 when the parent is unknown. */
+static size_t rb_gsl_interp_accel_owner_size(VALUE obj)
+{
+  VALUE parent = rb_ivar_get(obj, rb_intern("__gsl_parent__"));
+  rb_gsl_interp *interp;
+  rb_gsl_spline *spline;
+
+  if (!RB_TYPE_P(parent, T_DATA) || !RTYPEDDATA_P(parent)) return 0;
+  if (rb_typeddata_is_kind_of(parent, &rb_gsl_interp_data_type)) {
+    TypedData_Get_Struct(parent, rb_gsl_interp, &rb_gsl_interp_data_type, interp);
+    return interp->p->size;
+  }
+  if (rb_typeddata_is_kind_of(parent, &rb_gsl_spline_data_type)) {
+    TypedData_Get_Struct(parent, rb_gsl_spline, &rb_gsl_spline_data_type, spline);
+    return spline->s->size;
+  }
+  return 0;
 }
 
 static VALUE rb_gsl_interp_accel_find(VALUE obj, VALUE vv, VALUE xx)
 {
   gsl_interp_accel *a = NULL;
   double x, *ptr = NULL;
-  size_t size, stride, index;
+  size_t size, stride, index, owner_size;
   Need_Float(xx);
   TypedData_Get_Struct(obj, gsl_interp_accel, &gsl_interp_accel_data_type, a);
+  owner_size = rb_gsl_interp_accel_owner_size(obj);
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (a->cache >= size - 1) gsl_interp_accel_reset(a);
   x = NUM2DBL(xx);
   index = gsl_interp_accel_find(a, ptr, size, x);
+  /* A lookup in a vector longer than the owner's array leaves a cache
+     index that eval could read past the owner's array; clear it. */
+  if (owner_size < 2 || a->cache >= owner_size - 1) gsl_interp_accel_reset(a);
   RB_GC_GUARD(vv);
   return INT2FIX((int) index);
 }

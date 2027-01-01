@@ -84,11 +84,16 @@ static VALUE rb_gsl_spline2d_init(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr
 static VALUE rb_gsl_spline2d_accel(VALUE self)
 {
   rb_gsl_spline2d *rgs = NULL;
-  VALUE ary = rb_ary_new();
+  VALUE ary, accel;
   TypedData_Get_Struct(self, rb_gsl_spline2d, &rb_gsl_spline2d_data_type, rgs);
 
-  rb_ary_push(ary, TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_data_type, rgs->xacc));
-  rb_ary_push(ary, TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_data_type, rgs->yacc));
+  ary = rb_ary_new();
+  accel = TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_borrowed_data_type, rgs->xacc);
+  rb_gsl_keep_parent(accel, self);
+  rb_ary_push(ary, accel);
+  accel = TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_borrowed_data_type, rgs->yacc);
+  rb_gsl_keep_parent(accel, self);
+  rb_ary_push(ary, accel);
 
   return ary;
 }

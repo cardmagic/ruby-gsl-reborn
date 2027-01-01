@@ -473,10 +473,14 @@ static void fuzz_interp(size_t n, unsigned type_selection,
   (void)call_method(active, "eval_integ", 4, integ_args);
   (void)call_method(active, "eval_integ_e", 4, integ_args);
 
-  if (n > 0) {
-    call2(active, "find", x, q_arg);
-    call2(active, "accel_find", x, q_arg);
-  }
+  call2(active, "find", x, q_arg);
+  call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "accel_find", x_long, rb_float_new(hi + 1.0));
+  eval_args[0] = x;
+  eval_args[1] = y;
+  eval_args[2] = q_arg;
+  (void)call_method(active, "eval", 3, eval_args);
   call0(active, "name");
   call0(active, "min_size");
   call0(active, "info");
@@ -572,10 +576,11 @@ static void fuzz_spline(size_t n, unsigned type_selection,
   call1(active, "eval", q_vector);
   call2(active, "eval_integ", a_arg, b_arg);
   call2(active, "eval_integ_e", a_arg, b_arg);
-  if (n > 0) {
-    call2(active, "find", x, q_arg);
-    call2(active, "accel_find", x, q_arg);
-  }
+  call2(active, "find", x, q_arg);
+  call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "accel_find", x_long, rb_float_new(hi + 1.0));
+  call1(active, "eval", q_arg);
   call0(active, "name");
   call0(active, "min_size");
   call0(active, "info");

@@ -257,15 +257,21 @@ static VALUE rb_gsl_spline_find(VALUE obj, VALUE vv, VALUE xx)
 {
   rb_gsl_spline *sp = NULL;
   double *ptr = NULL, x;
-  size_t size, stride;
+  size_t size, stride, index, owner_size;
+  Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
+  owner_size = sp->s->size;
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (sp->a->cache >= size - 1) gsl_interp_accel_reset(sp->a);
-  //  x = RFLOAT(xx)->value;
   x = NUM2DBL(xx);
-  return INT2FIX(gsl_interp_accel_find(sp->a, ptr, size, x));
+  index = gsl_interp_accel_find(sp->a, ptr, size, x);
+  /* A lookup in a longer vector can leave a cache index past the spline's
+     own array, which eval reuses this accelerator with. */
+  if (owner_size < 2 || sp->a->cache >= owner_size - 1) gsl_interp_accel_reset(sp->a);
+  RB_GC_GUARD(vv);
+  return INT2FIX((int) index);
 }
 
 static VALUE rb_gsl_spline_eval_e(VALUE obj, VALUE xx)

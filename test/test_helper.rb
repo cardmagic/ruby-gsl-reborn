@@ -9,6 +9,7 @@ if ENV['COVERAGE']
 end
 
 require 'test/unit'
+require 'weakref'
 begin
   require 'narray'
 rescue LoadError => e
@@ -80,6 +81,24 @@ class GSL::TestCase < Test::Unit::TestCase
         break
       end
     end
+  end
+
+  # Force several full GC cycles with allocation churn so an object that
+  # only a native owner keeps alive is collected if the reference is missing.
+  def collect_garbage
+    3.times do
+      GC.start(full_mark: true, immediate_sweep: true)
+      Array.new(32) { GSL::Vector.alloc(16).set_all(1.0) }
+    end
+  end
+
+  # Build the object on a short-lived thread so no stale VALUE stays on the
+  # calling thread's stack: Ruby 3.2 x86_64 Linux scans the stack
+  # conservatively and can otherwise keep a wrapper alive past GC.
+  def weakref_from_short_lived_thread
+    ref = nil
+    Thread.new { ref = WeakRef.new(yield) }.join
+    ref
   end
 
 end

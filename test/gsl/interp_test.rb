@@ -1,5 +1,4 @@
 require 'test_helper'
-require 'weakref'
 
 class InterpTest < GSL::TestCase
 
@@ -23,22 +22,6 @@ class InterpTest < GSL::TestCase
 
     res = GSL::Interp.bsearch(x_array, -10.0, 0, 4)
     refute res != 0, 'out of bounds bsearch -'
-  end
-
-  def collect_garbage
-    3.times do
-      GC.start(full_mark: true, immediate_sweep: true)
-      Array.new(32) { GSL::Vector.alloc(16).set_all(1.0) }
-    end
-  end
-
-  # Run the C call on a short-lived thread so no stale VALUE stays on the
-  # calling thread's stack: Ruby 3.2 x86_64 Linux scans the stack
-  # conservatively and can otherwise keep the wrapper alive past GC.
-  def build_accel_ref(interp)
-    ref = nil
-    Thread.new { ref = WeakRef.new(interp.accel) }.join
-    ref
   end
 
   def test_find_rejects_short_vector
@@ -68,6 +51,18 @@ class InterpTest < GSL::TestCase
     assert_equal 0, interp.accel.find(two, 0.5)
   end
 
+  def test_find_on_longer_vector_does_not_poison_eval
+    x = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0)
+    interp = GSL::Interp.alloc('linear', x.size)
+    interp.init(x, y)
+    long_x = GSL::Vector.alloc(*(0...10).map(&:to_f))
+    assert_equal 8, interp.find(long_x, 8.5)
+    assert_rel 0.5, interp.eval(x, y, 0.5), 1e-12, 'eval after longer-vector find'
+    assert_equal 8, interp.accel.find(long_x, 8.5)
+    assert_rel 0.5, interp.eval(x, y, 0.5), 1e-12, 'eval after longer-vector accel find'
+  end
+
   def test_accel_outlives_interp
     interp = GSL::Interp.alloc('linear', 5)
     accel = interp.accel
@@ -82,7 +77,7 @@ class InterpTest < GSL::TestCase
   def test_parent_survives_accel_wrapper_collection
     x_array = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
     interp = GSL::Interp.alloc('linear', x_array.size)
-    accel_ref = build_accel_ref(interp)
+    accel_ref = weakref_from_short_lived_thread { interp.accel }
     collect_garbage
     refute accel_ref.weakref_alive?, 'accel wrapper was not collected'
     assert_equal 1, interp.find(x_array, 1.5)
