@@ -130,7 +130,9 @@ static VALUE rb_gsl_spline_accel(VALUE obj)
 {
   rb_gsl_spline *rgi = NULL;
   TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgi);
-  return TypedData_Wrap_Struct(cgsl_interp_accel, &gsl_interp_accel_data_type, rgi->a);
+  return rb_gsl_keep_parent(
+      TypedData_Wrap_Struct(cgsl_interp_accel, &gsl_interp_accel_borrowed_data_type, rgi->a),
+      obj);
 }
 
 static VALUE rb_gsl_spline_evaluate(VALUE obj, VALUE xx,
@@ -258,6 +260,9 @@ static VALUE rb_gsl_spline_find(VALUE obj, VALUE vv, VALUE xx)
   size_t size, stride;
   TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   ptr = get_vector_ptr(vv, &stride, &size);
+  if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
+  if (sp->a->cache >= size - 1) gsl_interp_accel_reset(sp->a);
   //  x = RFLOAT(xx)->value;
   x = NUM2DBL(xx);
   return INT2FIX(gsl_interp_accel_find(sp->a, ptr, size, x));

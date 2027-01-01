@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'weakref'
 
 class InterpTest < GSL::TestCase
 
@@ -22,6 +23,65 @@ class InterpTest < GSL::TestCase
 
     res = GSL::Interp.bsearch(x_array, -10.0, 0, 4)
     refute res != 0, 'out of bounds bsearch -'
+  end
+
+  def collect_garbage
+    3.times do
+      GC.start(full_mark: true, immediate_sweep: true)
+      Array.new(32) { GSL::Vector.alloc(16).set_all(1.0) }
+    end
+  end
+
+  def build_accel_ref(interp)
+    accel = interp.accel
+    WeakRef.new(accel)
+  end
+
+  def test_find_rejects_short_vector
+    interp = GSL::Interp.alloc('linear', 2)
+    [0, 1].each do |n|
+      assert_raise(ArgumentError) { interp.find(GSL::Vector.alloc(n), 0.0) }
+      assert_raise(ArgumentError) { interp.accel.find(GSL::Vector.alloc(n), 0.0) }
+    end
+  end
+
+  def test_find_returns_interval_index
+    x_array = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
+    interp = GSL::Interp.alloc('linear', x_array.size)
+    assert_equal 0, interp.find(x_array, 0.0)
+    assert_equal 1, interp.find(x_array, 1.5)
+    assert_equal 1, interp.accel.find(x_array, 1.5)
+    assert_equal 3, interp.find(x_array, 3.5)
+  end
+
+  def test_find_resets_stale_accel_cache_for_shorter_vector
+    five = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
+    interp = GSL::Interp.alloc('linear', five.size)
+    assert_equal 3, interp.find(five, 3.5)
+    two = GSL::Vector.alloc(0.0, 1.0)
+    assert_equal 0, interp.find(two, 0.5)
+    assert_equal 3, interp.find(five, 3.5)
+    assert_equal 0, interp.accel.find(two, 0.5)
+  end
+
+  def test_accel_outlives_interp
+    interp = GSL::Interp.alloc('linear', 5)
+    accel = interp.accel
+    interp_ref = WeakRef.new(interp)
+    interp = nil
+    collect_garbage
+    assert interp_ref.weakref_alive?, 'parent was collected while its accel was reachable'
+    x_array = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
+    assert_equal 1, accel.find(x_array, 1.5)
+  end
+
+  def test_parent_survives_accel_wrapper_collection
+    x_array = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
+    interp = GSL::Interp.alloc('linear', x_array.size)
+    accel_ref = build_accel_ref(interp)
+    collect_garbage
+    refute accel_ref.weakref_alive?, 'accel wrapper was not collected'
+    assert_equal 1, interp.find(x_array, 1.5)
   end
 
 end

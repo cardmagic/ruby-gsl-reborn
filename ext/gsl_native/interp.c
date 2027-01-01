@@ -200,7 +200,9 @@ static VALUE rb_gsl_interp_accel(VALUE obj)
 {
   rb_gsl_interp *rgi = NULL;
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
-  return TypedData_Wrap_Struct(cgsl_interp_accel, &gsl_interp_accel_data_type, rgi->a);
+  return rb_gsl_keep_parent(
+      TypedData_Wrap_Struct(cgsl_interp_accel, &gsl_interp_accel_borrowed_data_type, rgi->a),
+      obj);
 }
 
 static VALUE rb_gsl_interp_find(VALUE obj, VALUE vv, VALUE xx)
@@ -211,6 +213,9 @@ static VALUE rb_gsl_interp_find(VALUE obj, VALUE vv, VALUE xx)
   Need_Float(xx);
   TypedData_Get_Struct(obj, rb_gsl_interp, &rb_gsl_interp_data_type, rgi);
   ptr = get_vector_ptr(vv, &stride, &size);
+  if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
+  if (rgi->a->cache >= size - 1) gsl_interp_accel_reset(rgi->a);
   x = NUM2DBL(xx);
   index = gsl_interp_accel_find(rgi->a, ptr, size, x);
   RB_GC_GUARD(vv);
@@ -225,6 +230,9 @@ static VALUE rb_gsl_interp_accel_find(VALUE obj, VALUE vv, VALUE xx)
   Need_Float(xx);
   TypedData_Get_Struct(obj, gsl_interp_accel, &gsl_interp_accel_data_type, a);
   ptr = get_vector_ptr(vv, &stride, &size);
+  if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
+  if (a->cache >= size - 1) gsl_interp_accel_reset(a);
   x = NUM2DBL(xx);
   index = gsl_interp_accel_find(a, ptr, size, x);
   RB_GC_GUARD(vv);

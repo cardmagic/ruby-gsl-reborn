@@ -65,6 +65,7 @@ extern const rb_data_type_t gsl_histogram_range_data_type;
 /* Interpolation & Splines */
 extern const rb_data_type_t gsl_interp_data_type;
 extern const rb_data_type_t gsl_interp_accel_data_type;
+extern const rb_data_type_t gsl_interp_accel_borrowed_data_type;
 extern const rb_data_type_t gsl_spline_data_type;
 extern const rb_data_type_t gsl_bspline_workspace_data_type;
 
