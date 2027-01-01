@@ -92,6 +92,7 @@ Use the accessor macros in `include/rb_gsl_common.h`, such as `Data_Get_Vector` 
 - The build must stay clean with `-DGSL_DISABLE_DEPRECATED`.
 - Keep `require "gsl"`, `lib/gsl.rb`, and the `GSL` module unchanged. This gem is a drop-in for rb-gsl.
 - C extension boundary contracts are listed in [docs/CONTRACTS.md](docs/CONTRACTS.md).
+- Contract-first verification is recorded in [ADR 0001](docs/adr/0001-contract-first-verification.md).
 
 ### Build configuration
 

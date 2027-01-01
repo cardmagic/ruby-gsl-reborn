@@ -13,6 +13,8 @@ LeakSanitizer is not enabled in CI: the `Ruby 3.4 ASan/UBSan` jobs and
 the ClusterFuzzLite targets set `detect_leaks=0`. Enabling LeakSanitizer
 is planned.
 
+The verification policy for these contracts is [ADR 0001: Contract-first verification](adr/0001-contract-first-verification.md).
+
 ## Bounded copies into fixed buffers
 
 Every copy into a fixed buffer is bounded and raises on overflow.
