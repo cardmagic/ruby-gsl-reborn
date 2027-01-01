@@ -406,6 +406,9 @@ static void fuzz_interp(size_t n, unsigned type_selection,
   VALUE y_long = build_vector(n + 1, data, size, offset);
   VALUE x_long = build_monotonic_vector(n + 1, 0, data, size, offset, NULL, NULL);
   VALUE x_reversed = build_monotonic_vector(n, 1, data, size, offset, NULL, NULL);
+  VALUE empty_x;
+  VALUE one_x;
+  VALUE strided_x;
   VALUE q_arg;
   VALUE q_array;
   VALUE q_vector;
@@ -451,6 +454,10 @@ static void fuzz_interp(size_t n, unsigned type_selection,
     return;
   }
 
+  empty_x = build_vector(0, data, size, offset);
+  one_x = build_monotonic_vector(1, 0, data, size, offset, NULL, NULL);
+  strided_x = (n >= 2) ? make_strided_view(x, n, data, size, offset) : Qnil;
+
   eval_args[0] = x;
   eval_args[1] = y;
   eval_args[2] = q_arg;
@@ -473,10 +480,22 @@ static void fuzz_interp(size_t n, unsigned type_selection,
   (void)call_method(active, "eval_integ", 4, integ_args);
   (void)call_method(active, "eval_integ_e", 4, integ_args);
 
-  if (n > 0) {
-    call2(active, "find", x, q_arg);
-    call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x, q_arg);
+  call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "accel_find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "find", empty_x, q_arg);
+  call2(active, "accel_find", empty_x, q_arg);
+  call2(active, "find", one_x, q_arg);
+  call2(active, "accel_find", one_x, q_arg);
+  if (!NIL_P(strided_x)) {
+    call2(active, "find", strided_x, q_arg);
+    call2(active, "accel_find", strided_x, q_arg);
   }
+  eval_args[0] = x;
+  eval_args[1] = y;
+  eval_args[2] = q_arg;
+  (void)call_method(active, "eval", 3, eval_args);
   call0(active, "name");
   call0(active, "min_size");
   call0(active, "info");
@@ -520,6 +539,9 @@ static void fuzz_spline(size_t n, unsigned type_selection,
   VALUE x = build_monotonic_vector(n, 0, data, size, offset, &lo, &hi);
   VALUE y = build_vector(n, data, size, offset);
   VALUE x_long = build_monotonic_vector(n + 1, 0, data, size, offset, NULL, NULL);
+  VALUE empty_x;
+  VALUE one_x;
+  VALUE strided_x;
   VALUE q_arg;
   VALUE q_array;
   VALUE q_vector;
@@ -562,6 +584,10 @@ static void fuzz_spline(size_t n, unsigned type_selection,
     return;
   }
 
+  empty_x = build_vector(0, data, size, offset);
+  one_x = build_monotonic_vector(1, 0, data, size, offset, NULL, NULL);
+  strided_x = (n >= 2) ? make_strided_view(x, n, data, size, offset) : Qnil;
+
   call1(active, "eval", q_arg);
   call1(active, "eval_e", q_arg);
   call1(active, "eval_deriv", q_arg);
@@ -572,10 +598,19 @@ static void fuzz_spline(size_t n, unsigned type_selection,
   call1(active, "eval", q_vector);
   call2(active, "eval_integ", a_arg, b_arg);
   call2(active, "eval_integ_e", a_arg, b_arg);
-  if (n > 0) {
-    call2(active, "find", x, q_arg);
-    call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x, q_arg);
+  call2(active, "accel_find", x, q_arg);
+  call2(active, "find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "accel_find", x_long, rb_float_new(hi + 1.0));
+  call2(active, "find", empty_x, q_arg);
+  call2(active, "accel_find", empty_x, q_arg);
+  call2(active, "find", one_x, q_arg);
+  call2(active, "accel_find", one_x, q_arg);
+  if (!NIL_P(strided_x)) {
+    call2(active, "find", strided_x, q_arg);
+    call2(active, "accel_find", strided_x, q_arg);
   }
+  call1(active, "eval", q_arg);
   call0(active, "name");
   call0(active, "min_size");
   call0(active, "info");
