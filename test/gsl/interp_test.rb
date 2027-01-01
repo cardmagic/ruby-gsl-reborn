@@ -32,6 +32,17 @@ class InterpTest < GSL::TestCase
     end
   end
 
+  def test_find_rejects_non_contiguous_vector
+    interp = GSL::Interp.alloc('linear', 3)
+    base = GSL::Vector.alloc(*(0...6).map(&:to_f))
+    strided = base.subvector(0, 2, 3)
+    reversed = base.subvector(5, -1, 3)
+    assert_raise(ArgumentError, 'strided') { interp.find(strided, 3.5) }
+    assert_raise(ArgumentError, 'strided accel') { interp.accel.find(strided, 3.5) }
+    assert_raise(ArgumentError, 'reversed') { interp.find(reversed, 3.5) }
+    assert_raise(ArgumentError, 'reversed accel') { interp.accel.find(reversed, 3.5) }
+  end
+
   def test_find_returns_interval_index
     x_array = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0)
     interp = GSL::Interp.alloc('linear', x_array.size)

@@ -113,7 +113,7 @@
 #   This is how lookups are performed during evaluation
 #   of an interpolation. The function returns an index <tt>i</tt> such that
 #   <tt>xa[i] <= x < xa[i+1]</tt>.
-#   Raises <tt>ArgumentError</tt> if <tt>xa</tt> has fewer than two elements.
+#   Raises <tt>ArgumentError</tt> if <tt>xa</tt> has fewer than two elements or is not contiguous.
 #
 #
 # == Evaluation of Interpolating Functions
@@ -219,7 +219,7 @@
 #   This is how lookups are performed during evaluation
 #   of an interpolation. The function returns an index <tt>i</tt> such that
 #   <tt>xa[i] <= x < xa[i+1]</tt>.
-#   Raises <tt>ArgumentError</tt> if <tt>xa</tt> has fewer than two elements.
+#   Raises <tt>ArgumentError</tt> if <tt>xa</tt> has fewer than two elements or is not contiguous.
 #
 # See also the GSL manual and the examples in <tt>examples/</tt>
 #

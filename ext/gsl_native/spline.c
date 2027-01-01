@@ -263,6 +263,7 @@ static VALUE rb_gsl_spline_find(VALUE obj, VALUE vv, VALUE xx)
   owner_size = sp->s->size;
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (sp->a->cache >= size - 1) gsl_interp_accel_reset(sp->a);
   x = NUM2DBL(xx);

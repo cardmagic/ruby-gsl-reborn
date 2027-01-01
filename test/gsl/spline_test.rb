@@ -15,6 +15,16 @@ class SplineTest < GSL::TestCase
     end
   end
 
+  def test_find_rejects_non_contiguous_vector
+    base = GSL::Vector.alloc(*(0...6).map(&:to_f))
+    strided = base.subvector(0, 2, 3)
+    reversed = base.subvector(5, -1, 3)
+    assert_raise(ArgumentError, 'strided') { @spline.find(strided, 1.5) }
+    assert_raise(ArgumentError, 'strided accel') { @spline.accel.find(strided, 1.5) }
+    assert_raise(ArgumentError, 'reversed') { @spline.find(reversed, 1.5) }
+    assert_raise(ArgumentError, 'reversed accel') { @spline.accel.find(reversed, 1.5) }
+  end
+
   def test_find_returns_interval_index
     assert_equal 0, @spline.find(@x, 0.5)
     assert_equal 1, @spline.find(@x, 1.5)

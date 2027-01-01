@@ -215,6 +215,7 @@ static VALUE rb_gsl_interp_find(VALUE obj, VALUE vv, VALUE xx)
   owner_size = rgi->p->size;
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (rgi->a->cache >= size - 1) gsl_interp_accel_reset(rgi->a);
   x = NUM2DBL(xx);
@@ -257,6 +258,7 @@ static VALUE rb_gsl_interp_accel_find(VALUE obj, VALUE vv, VALUE xx)
   owner_size = rb_gsl_interp_accel_owner_size(obj);
   ptr = get_vector_ptr(vv, &stride, &size);
   if (size < 2) rb_raise(rb_eArgError, "vector must have at least two elements");
+  if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
   /* gsl_interp_accel_find reads x_array[cache + 1] before checking bounds */
   if (a->cache >= size - 1) gsl_interp_accel_reset(a);
   x = NUM2DBL(xx);
