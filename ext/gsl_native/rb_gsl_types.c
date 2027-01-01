@@ -474,8 +474,8 @@ const rb_data_type_t gsl_interp_accel_data_type = {
     .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
-/* Accelerators returned by Interp#accel, Spline#accel and Spline2d#accel are
-   owned by their parent, which the wrapper keeps alive. */
+/* Accelerators returned by Interp#accel and Spline#accel are owned by their
+   parent, which the wrapper keeps alive. */
 const rb_data_type_t gsl_interp_accel_borrowed_data_type = {
     .wrap_struct_name = "GSL::Interp::Accel::Borrowed",
     .function = {

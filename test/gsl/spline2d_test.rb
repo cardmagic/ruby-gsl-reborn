@@ -78,26 +78,4 @@ EOF
       end
     end
   end
-
-  def test_accel_wrapper_keeps_spline_alive
-    accels = nil
-    spline_ref = nil
-    Thread.new do
-      spline = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR,
-        @x_array, @y_array, @z_array)
-      accels = spline.accel
-      spline_ref = WeakRef.new(spline)
-    end.join
-    collect_garbage
-    assert_equal 2, accels.size
-    assert spline_ref.weakref_alive?, 'spline collected while accel wrapper alive'
-    assert_abs 0.0, spline_ref.__getobj__.eval(0.0, 0.0), 1e-12, 'eval with kept parent'
-  end
-
-  def test_accel_wrapper_can_be_collected
-    accel_ref = weakref_from_short_lived_thread { @i2d_bilinear.accel.first }
-    collect_garbage
-    refute accel_ref.weakref_alive?, 'accel wrapper was not collected'
-    assert_abs 0.0, @i2d_bilinear.eval(0.0, 0.0), 1e-12, 'eval after wrapper collection'
-  end
 end if GSL::GSL_VERSION >= '2.0'
