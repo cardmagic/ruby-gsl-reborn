@@ -32,9 +32,13 @@ class InterpTest < GSL::TestCase
     end
   end
 
+  # Run the C call on a short-lived thread so no stale VALUE stays on the
+  # calling thread's stack: Ruby 3.2 x86_64 Linux scans the stack
+  # conservatively and can otherwise keep the wrapper alive past GC.
   def build_accel_ref(interp)
-    accel = interp.accel
-    WeakRef.new(accel)
+    ref = nil
+    Thread.new { ref = WeakRef.new(interp.accel) }.join
+    ref
   end
 
   def test_find_rejects_short_vector
