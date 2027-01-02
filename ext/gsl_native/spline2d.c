@@ -30,7 +30,8 @@ static VALUE rb_gsl_spline2d_alloc(int argc, VALUE *argv, VALUE self)
   rb_gsl_spline2d *sp = NULL;
   const gsl_interp2d_type *T = NULL;
   double *xptr = NULL, *yptr = NULL, *zptr = NULL;
-  size_t sizex = 0, sizey = 0, sizez = 0, stride = 1;
+  size_t sizex = 0, sizey = 0, sizez = 0, expected_size = 0;
+  size_t stridex = 1, stridey = 1, stridez = 1;
 
   T = get_interp2d_type(argv[0]);
   if (argc == 3) { // type, sizex, sizey
@@ -38,9 +39,11 @@ static VALUE rb_gsl_spline2d_alloc(int argc, VALUE *argv, VALUE self)
     sizey = FIX2INT(argv[2]);
   }
   else if (argc == 4) { // type, xarr, yarr, zarr
-    xptr = get_vector_ptr(argv[1], &stride, &sizex);
-    yptr = get_vector_ptr(argv[2], &stride, &sizey);
-    zptr = get_vector_ptr(argv[3], &stride, &sizez);
+    xptr = get_vector_ptr(argv[1], &stridex, &sizex);
+    yptr = get_vector_ptr(argv[2], &stridey, &sizey);
+    zptr = get_vector_ptr(argv[3], &stridez, &sizez);
+    if (stridex != 1 || stridey != 1 || stridez != 1)
+      rb_raise(rb_eArgError, "vector must be contiguous");
   }
   else {
     rb_raise(rb_eRuntimeError, "Expected args: (interp2d type, xn, yn) \
@@ -48,6 +51,10 @@ static VALUE rb_gsl_spline2d_alloc(int argc, VALUE *argv, VALUE self)
   }
 
   if (sizex == 0 || sizey == 0) rb_raise(rb_eRuntimeError, "Spline2d size not given.");
+  expected_size = rb_gsl_mul_size(sizex, sizey);
+  if (argc == 4 && sizez != expected_size)
+    rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
+             sizez, sizex, sizey, expected_size);
   sp = ALLOC(rb_gsl_spline2d);
   sp->s = gsl_spline2d_alloc(T, sizex, sizey);
   sp->xacc = gsl_interp_accel_alloc();
@@ -70,12 +77,25 @@ static VALUE rb_gsl_spline2d_init(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr
 {
   rb_gsl_spline2d *rgs = NULL;
   double *xptr = NULL, *yptr = NULL, *zptr = NULL;
-  size_t xsize, ysize, zsize, stride;
-  xptr = get_vector_ptr(xarr, &stride, &xsize);
-  yptr = get_vector_ptr(yarr, &stride, &ysize);
-  zptr = get_vector_ptr(zarr, &stride, &zsize);
+  size_t xsize, ysize, zsize, expected_size;
+  size_t stridex, stridey, stridez;
+  xptr = get_vector_ptr(xarr, &stridex, &xsize);
+  yptr = get_vector_ptr(yarr, &stridey, &ysize);
+  zptr = get_vector_ptr(zarr, &stridez, &zsize);
+  if (stridex != 1 || stridey != 1 || stridez != 1)
+    rb_raise(rb_eArgError, "vector must be contiguous");
 
   TypedData_Get_Struct(self, rb_gsl_spline2d, &rb_gsl_spline2d_data_type, rgs);
+  if (xsize != rgs->s->interp_object.xsize || ysize != rgs->s->interp_object.ysize) {
+    rb_raise(rb_eArgError, "input size %zu x %zu does not match Spline2d size %zu x %zu",
+             xsize, ysize, rgs->s->interp_object.xsize,
+             rgs->s->interp_object.ysize);
+  }
+  expected_size = rb_gsl_mul_size(xsize, ysize);
+  if (zsize != expected_size) {
+    rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
+             zsize, xsize, ysize, expected_size);
+  }
   gsl_spline2d_init(rgs->s, xptr, yptr, zptr, xsize, ysize);
 
   return self;

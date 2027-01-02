@@ -20,33 +20,46 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
   rb_gsl_spline *sp = NULL;
   const gsl_interp_type *T = NULL;
   double *ptrx = NULL, *ptry = NULL;
-  size_t sizex = 0, sizey = 0, size = 0, stride = 1;
-  int i;
+  size_t sizex = 0, sizey = 0, size = 0, given_size = 0, stride = 1;
+  int have_size = 0, have_x = 0, have_y = 0, i;
   for (i = 0; i < argc; i++) {
     switch (TYPE(argv[i])) {
     case T_STRING:
       T = get_interp_type(argv[i]);
       break;
     case T_FIXNUM:
-      if (T) size = FIX2INT(argv[i]);
-      else T = get_interp_type(argv[i]);
+      if (T) {
+        given_size = FIX2INT(argv[i]);
+        have_size = 1;
+      } else T = get_interp_type(argv[i]);
       break;
     default:
-      if (ptrx == NULL) {
+      if (!have_x) {
         ptrx = get_vector_ptr(argv[i], &stride, &sizex);
+        have_x = 1;
+        if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
       } else {
         ptry = get_vector_ptr(argv[i], &stride, &sizey);
+        have_y = 1;
+        if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
         size = GSL_MIN_INT(sizex, sizey);
       }
       break;
     }
   }
+  if (have_size) size = given_size;
+  if (have_x && have_y && sizex != sizey)
+    rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",
+             sizex, sizey);
+  if (have_x && have_y && have_size && given_size != sizex)
+    rb_raise(rb_eArgError, "spline size %zu does not match data length %zu",
+             given_size, sizex);
   if (size == 0) rb_raise(rb_eRuntimeError, "spline size is not given.");
   sp = ALLOC(rb_gsl_spline);
   if (T == NULL) T = gsl_interp_cspline;
   sp->s = gsl_spline_alloc(T, size);
   sp->a = gsl_interp_accel_alloc();
-  if (ptrx && ptry) gsl_spline_init(sp->s, ptrx, ptry, size);
+  if (have_x && have_y) gsl_spline_init(sp->s, ptrx, ptry, size);
   return TypedData_Wrap_Struct(klass, &rb_gsl_spline_data_type, sp);
 }
 
@@ -57,72 +70,124 @@ void rb_gsl_spline_free(rb_gsl_spline *sp)
   free((rb_gsl_spline *) sp);
 }
 
+/* The array inputs are copied into temporary GSL vectors before
+   gsl_spline_init. rb_ensure frees both temporaries when an element does not
+   convert to Float or gsl_spline_init raises. */
+typedef struct {
+  gsl_spline *p;
+  VALUE xxa;
+  VALUE yya;
+  size_t size;
+  double *ptr1;
+  double *ptr2;
+  int flagx;
+  int flagy;
+  gsl_vector *xa;
+  gsl_vector *ya;
+} rb_gsl_spline_init_ctx;
+
+static VALUE rb_gsl_spline_init_body(VALUE arg)
+{
+  rb_gsl_spline_init_ctx *c = (rb_gsl_spline_init_ctx *) arg;
+  size_t i;
+  if (c->flagx) {
+    c->xa = gsl_vector_alloc(c->size);
+    for (i = 0; i < c->size; i++)
+      gsl_vector_set(c->xa, i, NUM2DBL(rb_ary_entry(c->xxa, i)));
+    c->ptr1 = c->xa->data;
+  }
+  if (c->flagy) {
+    c->ya = gsl_vector_alloc(c->size);
+    for (i = 0; i < c->size; i++)
+      gsl_vector_set(c->ya, i, NUM2DBL(rb_ary_entry(c->yya, i)));
+    c->ptr2 = c->ya->data;
+  }
+  gsl_spline_init(c->p, c->ptr1, c->ptr2, c->size);
+  return Qnil;
+}
+
+static VALUE rb_gsl_spline_init_free(VALUE arg)
+{
+  rb_gsl_spline_init_ctx *c = (rb_gsl_spline_init_ctx *) arg;
+  if (c->xa != NULL) {
+    gsl_vector_free(c->xa);
+    c->xa = NULL;
+  }
+  if (c->ya != NULL) {
+    gsl_vector_free(c->ya);
+    c->ya = NULL;
+  }
+  return Qnil;
+}
+
 static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
 {
   rb_gsl_spline *sp = NULL;
   gsl_spline *p = NULL;
   gsl_vector *xa = NULL, *ya = NULL;
-  size_t i, size;
-  int flagx = 0, flagy = 0;
+  rb_gsl_spline_init_ctx ctx;
+  size_t size, ysize = 0;
   double *ptr1 = NULL, *ptr2 = NULL;
   TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   p = sp->s;
   if (TYPE(xxa) == T_ARRAY) {
-    //    size = RARRAY(xxa)->len;
     size = RARRAY_LEN(xxa);
-    xa = gsl_vector_alloc(size);
-    for (i = 0; i < size; i++) gsl_vector_set(xa, i, NUM2DBL(rb_ary_entry(xxa, i)));
-    ptr1 = xa->data;
-    flagx = 1;
-  } else if (VECTOR_P(xxa)) {
-    TypedData_Get_Struct(xxa, gsl_vector, &gsl_vector_data_type, xa);
-    size = xa->size;
-    ptr1 = xa->data;
-#ifdef HAVE_NARRAY_H
-  } else if (NA_IsNArray(xxa)) {
-    struct NARRAY *nax = NULL;
-    GetNArray(xxa, nax);
-    size = nax->total;
-    ptr1 = (double *) nax->ptr;
-#endif
 #ifdef HAVE_NMATRIX_H
   } else if (NM_IsNMatrix(xxa)) {
     NM_DENSE_STORAGE *nmx = NULL;
     nmx = NM_STORAGE_DENSE(xxa);
+    if (nmx->dtype != FLOAT64)
+      rb_raise(rb_eTypeError, "NMatrix must be :float64");
     size = NM_DENSE_COUNT(xxa);
     ptr1 = (double *) nmx->elements;
 #endif
-
   } else {
-    rb_raise(rb_eTypeError, "not a vector");
+    Data_Get_Vector(xxa, xa);
+    if (xa->stride != 1)
+      rb_raise(rb_eArgError, "vector must be contiguous");
+    size = xa->size;
+    ptr1 = xa->data;
   }
   if (TYPE(yya) == T_ARRAY) {
-    ya = gsl_vector_alloc(size);
-    for (i = 0; i < size; i++) gsl_vector_set(ya, i, NUM2DBL(rb_ary_entry(yya, i)));
-    ptr2 = ya->data;
-    flagy = 1;
-#ifdef HAVE_NARRAY_H
-  } else if (NA_IsNArray(yya)) {
-    struct NARRAY *nay = NULL;
-    GetNArray(yya, nay);
-    ptr2 = (double *) nay->ptr;
-#endif
-
+    ysize = RARRAY_LEN(yya);
 #ifdef HAVE_NMATRIX_H
   } else if (NM_IsNMatrix(yya)) {
     NM_DENSE_STORAGE *nmy;
     nmy = NM_STORAGE_DENSE(yya);
+    if (nmy->dtype != FLOAT64)
+      rb_raise(rb_eTypeError, "NMatrix must be :float64");
+    ysize = NM_DENSE_COUNT(yya);
     ptr2 = (double *) nmy->elements;
 #endif
-  } else if (VECTOR_P(yya)) {
-    TypedData_Get_Struct(yya, gsl_vector, &gsl_vector_data_type, ya);
-    ptr2 = ya->data;
   } else {
-    rb_raise(rb_eTypeError, "not a vector");
+    Data_Get_Vector(yya, ya);
+    if (ya->stride != 1)
+      rb_raise(rb_eArgError, "vector must be contiguous");
+    ysize = ya->size;
+    ptr2 = ya->data;
   }
-  gsl_spline_init(p, ptr1, ptr2, size);
-  if (flagx == 1) gsl_vector_free(xa);
-  if (flagy == 1) gsl_vector_free(ya);
+  if (ysize != size) {
+    rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",
+             size, ysize);
+  }
+  if (p->size != size) {
+    rb_raise(rb_eArgError, "data length %zu does not match spline size %zu",
+             size, p->size);
+  }
+  ctx.p = p;
+  ctx.xxa = xxa;
+  ctx.yya = yya;
+  ctx.size = size;
+  ctx.ptr1 = ptr1;
+  ctx.ptr2 = ptr2;
+  ctx.flagx = (TYPE(xxa) == T_ARRAY);
+  ctx.flagy = (TYPE(yya) == T_ARRAY);
+  ctx.xa = NULL;
+  ctx.ya = NULL;
+  rb_ensure(rb_gsl_spline_init_body, (VALUE) &ctx,
+            rb_gsl_spline_init_free, (VALUE) &ctx);
+  RB_GC_GUARD(xxa);
+  RB_GC_GUARD(yya);
   return obj;
 }
 
