@@ -150,6 +150,13 @@ class SplineTest < GSL::TestCase
     assert_raise(ArgumentError) { @spline.init(@x, strided) }
   end
 
+  def test_init_releases_temporaries_on_array_element_error
+    expected = @spline.eval(0.5)
+    assert_raise(TypeError) { @spline.init([0.0, 1.0, '2.0'], @y) }
+    assert_raise(TypeError) { @spline.init(@x, [1.0, '4.0', 9.0]) }
+    assert_rel expected, @spline.eval(0.5), 1e-12, 'spline remains usable'
+  end
+
   def test_init_rejects_mismatched_narray_lengths
     omit 'NArray support not compiled in' unless GSL.have_narray?
     expected = @spline.eval(0.5)

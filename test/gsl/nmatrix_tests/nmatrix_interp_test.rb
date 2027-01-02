@@ -42,4 +42,12 @@ class NMatrixInterpTest < GSL::TestCase
     assert yi.class == NMatrix
     assert_rel yi[0], 1.5, 0.0001, 'yi[0]'
   end
+
+  def test_spline_init_rejects_non_float64_nmatrix
+    x = NMatrix.new([3], [0.0, 1.0, 2.0], dtype: :float64)
+    y = NMatrix.new([3], [1, 4, 9], dtype: :int32)
+    spline = GSL::Spline.alloc('cspline', 3)
+    assert_raise(TypeError) { spline.init(x, y) }
+    assert_raise(TypeError) { spline.init(y, x) }
+  end
 end
