@@ -136,6 +136,40 @@ ysize:       41
     assert_rel 4.0, i2d.eval(x, y, z, 1.0, 1.0), 1e-12, 'bilinear center'
   end
 
+  def test_alloc_and_init_accept_rectangular_grid
+    x = GSL::Vector.alloc(0.0, 1.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0)
+    z = GSL::Vector.alloc(Array.new(8) { |i| i.to_f })
+    i2d = GSL::Interp2d.alloc(GSL::Interp2d::BILINEAR, x, y, z)
+    assert_match(/^xsize:\s+2$/, i2d.info)
+    assert_match(/^ysize:\s+4$/, i2d.info)
+    i2d = GSL::Interp2d.alloc(GSL::Interp2d::BILINEAR, 2, 4)
+    i2d.init(x, y, z)
+    assert_match(/^xsize:\s+2$/, i2d.info)
+    assert_match(/^ysize:\s+4$/, i2d.info)
+  end
+
+  def test_rejects_mismatched_rectangular_grid
+    x = GSL::Vector.alloc(0.0, 1.0)
+    y = GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0)
+    z = GSL::Vector.alloc(Array.new(8) { |i| i.to_f })
+    assert_raise(ArgumentError) do
+      GSL::Interp2d.alloc(GSL::Interp2d::BILINEAR, x, y, GSL::Vector.alloc(Array.new(6, 0.0)))
+    end
+    assert_raise(ArgumentError) do
+      GSL::Interp2d.alloc(GSL::Interp2d::BILINEAR, x, y, GSL::Vector.alloc(Array.new(9, 0.0)))
+    end
+    i2d = GSL::Interp2d.alloc(GSL::Interp2d::BILINEAR, 2, 4)
+    assert_raise(ArgumentError) { i2d.init(y, x, z) }
+    assert_raise(ArgumentError) do
+      i2d.init(x, y, GSL::Vector.alloc(Array.new(7, 0.0)))
+    end
+    assert_raise(ArgumentError) do
+      i2d.init(x, GSL::Vector.alloc(0.0, 1.0, 2.0, 3.0, 4.0),
+               GSL::Vector.alloc(Array.new(10, 0.0)))
+    end
+  end
+
   def test_rejects_non_contiguous_vectors
     base = GSL::Vector.alloc(*(0..8).map(&:to_f))
     strided3 = base.subvector(0, 2, 3)

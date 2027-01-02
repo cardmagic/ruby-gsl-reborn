@@ -166,4 +166,10 @@ class SplineTest < GSL::TestCase
     @spline.init(x, NArray.to_na([1.0, 4.0, 9.0]))
     assert_rel expected, @spline.eval(0.5), 1e-12, 'narray input'
   end
+
+  def test_init_rejects_non_dfloat_narray
+    omit 'NArray support not compiled in' unless GSL.have_narray?
+    assert_raise(TypeError) { @spline.init(NArray.int(3).fill(1), @y) }
+    assert_raise(TypeError) { @spline.init(@x, NArray.int(3).fill(4)) }
+  end
 end
