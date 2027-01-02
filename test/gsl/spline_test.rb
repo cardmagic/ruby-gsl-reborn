@@ -132,6 +132,24 @@ class SplineTest < GSL::TestCase
     assert_rel expected, @spline.eval(0.5), 1e-12, 'vector input'
   end
 
+  def test_init_accepts_contiguous_views
+    expected = @spline.eval(0.5)
+    xbase = GSL::Vector.alloc(0.0, 1.0, 2.0, 5.0)
+    ybase = GSL::Vector.alloc(1.0, 4.0, 9.0, 10.0)
+    xview = xbase.subvector(0, 1, 3)
+    yview = ybase.subvector(0, 1, 3)
+    assert_kind_of GSL::Vector::View, xview
+    @spline.init(xview, yview)
+    assert_rel expected, @spline.eval(0.5), 1e-12, 'contiguous view input'
+  end
+
+  def test_init_rejects_non_contiguous_views
+    base = GSL::Vector.alloc(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+    strided = base.subvector(0, 2, 3)
+    assert_raise(ArgumentError) { @spline.init(strided, @y) }
+    assert_raise(ArgumentError) { @spline.init(@x, strided) }
+  end
+
   def test_init_rejects_mismatched_narray_lengths
     omit 'NArray support not compiled in' unless GSL.have_narray?
     expected = @spline.eval(0.5)

@@ -46,14 +46,12 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
     }
   }
   if (have_size) size = given_size;
-  if (ptrx && ptry) {
-    if (sizex != sizey)
-      rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",
-               sizex, sizey);
-    if (have_size && given_size != sizex)
-      rb_raise(rb_eArgError, "spline size %zu does not match data length %zu",
-               given_size, sizex);
-  }
+  if (ptrx && ptry && sizex != sizey)
+    rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",
+             sizex, sizey);
+  if (ptrx && ptry && have_size && given_size != sizex)
+    rb_raise(rb_eArgError, "spline size %zu does not match data length %zu",
+             given_size, sizex);
   if (size == 0) rb_raise(rb_eRuntimeError, "spline size is not given.");
   sp = ALLOC(rb_gsl_spline);
   if (T == NULL) T = gsl_interp_cspline;
@@ -82,17 +80,6 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
   p = sp->s;
   if (TYPE(xxa) == T_ARRAY) {
     size = RARRAY_LEN(xxa);
-  } else if (VECTOR_P(xxa)) {
-    TypedData_Get_Struct(xxa, gsl_vector, &gsl_vector_data_type, xa);
-    size = xa->size;
-    ptr1 = xa->data;
-#ifdef HAVE_NARRAY_H
-  } else if (NA_IsNArray(xxa)) {
-    struct NARRAY *nax = NULL;
-    GetNArray(xxa, nax);
-    size = nax->total;
-    ptr1 = (double *) nax->ptr;
-#endif
 #ifdef HAVE_NMATRIX_H
   } else if (NM_IsNMatrix(xxa)) {
     NM_DENSE_STORAGE *nmx = NULL;
@@ -100,24 +87,15 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
     size = NM_DENSE_COUNT(xxa);
     ptr1 = (double *) nmx->elements;
 #endif
-
   } else {
-    rb_raise(rb_eTypeError, "not a vector");
+    Data_Get_Vector(xxa, xa);
+    if (xa->stride != 1)
+      rb_raise(rb_eArgError, "vector must be contiguous");
+    size = xa->size;
+    ptr1 = xa->data;
   }
   if (TYPE(yya) == T_ARRAY) {
     ysize = RARRAY_LEN(yya);
-  } else if (VECTOR_P(yya)) {
-    TypedData_Get_Struct(yya, gsl_vector, &gsl_vector_data_type, ya);
-    ysize = ya->size;
-    ptr2 = ya->data;
-#ifdef HAVE_NARRAY_H
-  } else if (NA_IsNArray(yya)) {
-    struct NARRAY *nay = NULL;
-    GetNArray(yya, nay);
-    ysize = nay->total;
-    ptr2 = (double *) nay->ptr;
-#endif
-
 #ifdef HAVE_NMATRIX_H
   } else if (NM_IsNMatrix(yya)) {
     NM_DENSE_STORAGE *nmy;
@@ -126,7 +104,11 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
     ptr2 = (double *) nmy->elements;
 #endif
   } else {
-    rb_raise(rb_eTypeError, "not a vector");
+    Data_Get_Vector(yya, ya);
+    if (ya->stride != 1)
+      rb_raise(rb_eArgError, "vector must be contiguous");
+    ysize = ya->size;
+    ptr2 = ya->data;
   }
   if (ysize != size) {
     rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",

@@ -33,7 +33,7 @@ static VALUE rb_gsl_interp2d_alloc(int argc, VALUE *argv, VALUE self)
   rb_gsl_interp2d *sp = NULL;
   const gsl_interp2d_type *T = NULL;
   double *xptr = NULL, *yptr = NULL, *zptr = NULL;
-  size_t sizex = 0, sizey = 0, sizez = 0;
+  size_t sizex = 0, sizey = 0, sizez = 0, expected_size = 0;
   size_t stridex = 1, stridey = 1, stridez = 1;
 
   T = get_interp2d_type(argv[0]);
@@ -54,9 +54,11 @@ static VALUE rb_gsl_interp2d_alloc(int argc, VALUE *argv, VALUE self)
   }
 
   if (sizex == 0 || sizey == 0) rb_raise(rb_eRuntimeError, "Interp2d size not given.");
-  if (argc == 4 && sizez != sizex * sizey) {
-    rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
-             sizez, sizex, sizey, sizex * sizey);
+  if (argc == 4) {
+    expected_size = rb_gsl_mul_size(sizex, sizey);
+    if (sizez != expected_size)
+      rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
+               sizez, sizex, sizey, expected_size);
   }
   sp = ALLOC(rb_gsl_interp2d);
   sp->p = gsl_interp2d_alloc(T, sizex, sizey);
@@ -72,7 +74,7 @@ static VALUE rb_gsl_interp2d_init(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr
 {
   rb_gsl_interp2d *rgi = NULL;
   double *xptr = NULL, *yptr = NULL, *zptr = NULL;
-  size_t xsize, ysize, zsize;
+  size_t xsize, ysize, zsize, expected_size;
   size_t stridex, stridey, stridez;
   xptr = get_vector_ptr(xarr, &stridex, &xsize);
   yptr = get_vector_ptr(yarr, &stridey, &ysize);
@@ -85,9 +87,10 @@ static VALUE rb_gsl_interp2d_init(VALUE self, VALUE xarr, VALUE yarr, VALUE zarr
     rb_raise(rb_eArgError, "input size %zu x %zu does not match Interp2d size %zu x %zu",
              xsize, ysize, rgi->p->xsize, rgi->p->ysize);
   }
-  if (zsize != xsize * ysize) {
+  expected_size = rb_gsl_mul_size(xsize, ysize);
+  if (zsize != expected_size) {
     rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
-             zsize, xsize, ysize, xsize * ysize);
+             zsize, xsize, ysize, expected_size);
   }
   gsl_interp2d_init(rgi->p, xptr, yptr, zptr, xsize, ysize);
 
