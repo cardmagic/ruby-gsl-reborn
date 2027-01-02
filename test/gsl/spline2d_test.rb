@@ -159,4 +159,32 @@ EOF
     assert_raise(ArgumentError) { i2d.init(x, strided3, z) }
     assert_raise(ArgumentError) { i2d.init(x, y, strided9) }
   end
+
+  def test_collecting_accel_wrappers_keeps_spline_usable
+    spline = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, @x_array, @y_array, @z_array)
+    accel_ref = weakref_from_short_lived_thread { spline.accel }
+    collect_garbage
+    refute accel_ref.weakref_alive?, 'accel wrapper array was not collected'
+    assert_rel saddle(1.0, 2.0), spline.eval(1.0, 2.0), 1e-12,
+               'eval after accel wrappers were collected'
+    spline = nil
+    collect_garbage
+  end
+
+  def test_accel_wrappers_keep_spline_alive
+    holder = []
+    spline_ref = weakref_from_short_lived_thread do
+      spline = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, @x_array, @y_array, @z_array)
+      accels = spline.accel
+      assert_equal 2, accels.size
+      accels.each { |accel| assert_kind_of(GSL::Interp2d::Accel, accel) }
+      holder[0] = accels
+      spline
+    end
+    collect_garbage
+    assert spline_ref.weakref_alive?, 'spline was collected while its accel wrappers were reachable'
+    holder.clear
+    collect_garbage
+    refute spline_ref.weakref_alive?, 'spline was not collected after its accel wrappers were released'
+  end
 end if GSL::GSL_VERSION >= '2.0'
