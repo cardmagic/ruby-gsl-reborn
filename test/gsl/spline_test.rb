@@ -153,7 +153,7 @@ class SplineTest < GSL::TestCase
   def test_init_releases_temporaries_on_array_element_error
     expected = @spline.eval(0.5)
     assert_raise(TypeError) { @spline.init([0.0, 1.0, '2.0'], @y) }
-    assert_raise(TypeError) { @spline.init(@x, [1.0, '4.0', 9.0]) }
+    assert_raise(TypeError) { @spline.init(@x.to_a, [1.0, '4.0', 9.0]) }
     assert_rel expected, @spline.eval(0.5), 1e-12, 'spline remains usable'
   end
 

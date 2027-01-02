@@ -21,7 +21,7 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
   const gsl_interp_type *T = NULL;
   double *ptrx = NULL, *ptry = NULL;
   size_t sizex = 0, sizey = 0, size = 0, given_size = 0, stride = 1;
-  int have_size = 0, i;
+  int have_size = 0, have_x = 0, have_y = 0, i;
   for (i = 0; i < argc; i++) {
     switch (TYPE(argv[i])) {
     case T_STRING:
@@ -34,11 +34,13 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
       } else T = get_interp_type(argv[i]);
       break;
     default:
-      if (ptrx == NULL) {
+      if (!have_x) {
         ptrx = get_vector_ptr(argv[i], &stride, &sizex);
+        have_x = 1;
         if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
       } else {
         ptry = get_vector_ptr(argv[i], &stride, &sizey);
+        have_y = 1;
         if (stride != 1) rb_raise(rb_eArgError, "vector must be contiguous");
         size = GSL_MIN_INT(sizex, sizey);
       }
@@ -46,10 +48,10 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
     }
   }
   if (have_size) size = given_size;
-  if (ptrx && ptry && sizex != sizey)
+  if (have_x && have_y && sizex != sizey)
     rb_raise(rb_eArgError, "x and y must have the same length (%zu != %zu)",
              sizex, sizey);
-  if (ptrx && ptry && have_size && given_size != sizex)
+  if (have_x && have_y && have_size && given_size != sizex)
     rb_raise(rb_eArgError, "spline size %zu does not match data length %zu",
              given_size, sizex);
   if (size == 0) rb_raise(rb_eRuntimeError, "spline size is not given.");
@@ -57,7 +59,7 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
   if (T == NULL) T = gsl_interp_cspline;
   sp->s = gsl_spline_alloc(T, size);
   sp->a = gsl_interp_accel_alloc();
-  if (ptrx && ptry) gsl_spline_init(sp->s, ptrx, ptry, size);
+  if (have_x && have_y) gsl_spline_init(sp->s, ptrx, ptry, size);
   return TypedData_Wrap_Struct(klass, &rb_gsl_spline_data_type, sp);
 }
 

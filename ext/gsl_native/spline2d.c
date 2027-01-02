@@ -51,13 +51,10 @@ static VALUE rb_gsl_spline2d_alloc(int argc, VALUE *argv, VALUE self)
   }
 
   if (sizex == 0 || sizey == 0) rb_raise(rb_eRuntimeError, "Spline2d size not given.");
-  if (argc == 4) {
-    expected_size = rb_gsl_mul_size(sizex, sizey);
-    if (sizez != expected_size) {
-      rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
-               sizez, sizex, sizey, expected_size);
-    }
-  }
+  expected_size = rb_gsl_mul_size(sizex, sizey);
+  if (argc == 4 && sizez != expected_size)
+    rb_raise(rb_eArgError, "z length %zu does not match %zu x %zu = %zu",
+             sizez, sizex, sizey, expected_size);
   sp = ALLOC(rb_gsl_spline2d);
   sp->s = gsl_spline2d_alloc(T, sizex, sizey);
   sp->xacc = gsl_interp_accel_alloc();
