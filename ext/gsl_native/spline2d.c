@@ -108,7 +108,8 @@ static VALUE rb_gsl_spline2d_accel(VALUE self)
   TypedData_Get_Struct(self, rb_gsl_spline2d, &rb_gsl_spline2d_data_type, rgs);
 
   /* The spline owns both accelerators and frees them in rb_gsl_spline2d_free;
-     each wrapper is a view that keeps the spline alive instead of freeing it. */
+     each wrapper is a view that keeps the spline alive instead of freeing the
+     accelerator. */
   ary = rb_ary_new();
   xacc = rb_gsl_keep_parent(
       TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_borrowed_data_type, rgs->xacc),
@@ -118,7 +119,6 @@ static VALUE rb_gsl_spline2d_accel(VALUE self)
       TypedData_Wrap_Struct(cgsl_interp2d_accel, &gsl_interp_accel_borrowed_data_type, rgs->yacc),
       self);
   rb_ary_push(ary, yacc);
-  RB_GC_GUARD(ary);
 
   return ary;
 }

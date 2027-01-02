@@ -172,19 +172,18 @@ EOF
   end
 
   def test_accel_wrappers_keep_spline_alive
-    holder = {}
+    holder = []
     spline_ref = weakref_from_short_lived_thread do
       spline = GSL::Spline2d.alloc(GSL::Interp2d::BILINEAR, @x_array, @y_array, @z_array)
-      holder[:accels] = spline.accel
+      accels = spline.accel
+      assert_equal 2, accels.size
+      accels.each { |accel| assert_kind_of(GSL::Interp2d::Accel, accel) }
+      holder[0] = accels
       spline
     end
-    accels = holder[:accels]
-    assert_equal 2, accels.size
-    accels.each { |accel| assert_kind_of(GSL::Interp2d::Accel, accel) }
     collect_garbage
     assert spline_ref.weakref_alive?, 'spline was collected while its accel wrappers were reachable'
     holder.clear
-    accels = nil
     collect_garbage
     refute spline_ref.weakref_alive?, 'spline was not collected after its accel wrappers were released'
   end
